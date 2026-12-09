@@ -238,3 +238,32 @@ def evidence_for_symbol(records: Iterable[Mapping[str, Any]], symbol: str) -> li
         if not tagged or tagged == target:
             selected.append(dict(item))
     return selected
+
+def score_forecast_outcome(
+    probability_up: float,
+    forecast_price: float,
+    outcome_price: float,
+) -> dict[str, Any]:
+    """Score a matured up/down forecast against its realized price outcome.
+
+    This evaluates direction only (not return magnitude or trading profit).
+    Inputs must be finite positive prices and a probability in [0, 1].
+    """
+    probability = float(probability_up)
+    start = float(forecast_price)
+    finish = float(outcome_price)
+    if not 0.0 <= probability <= 1.0:
+        raise ValueError("probability_up must be between 0 and 1")
+    if start <= 0 or finish <= 0:
+        raise ValueError("forecast and outcome prices must be positive")
+    if not all(map(lambda value: value == value and abs(value) != float("inf"), (probability, start, finish))):
+        raise ValueError("forecast inputs must be finite numbers")
+
+    realized_up = int(finish > start)
+    return {
+        "realized_up": realized_up,
+        "realized_direction": "UP" if realized_up else ("DOWN" if finish < start else "FLAT"),
+        "realized_return_pct": ((finish / start) - 1.0) * 100.0,
+        "realized_brier": (probability - realized_up) ** 2,
+        "outcome_price": finish,
+    }
