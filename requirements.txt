@@ -1,7 +1,7 @@
 
 streamlit
 pandas
-plotly
+feedparser
 yfinance
-requests
-python-dotenv
+
+
