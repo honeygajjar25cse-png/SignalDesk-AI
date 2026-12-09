@@ -34,12 +34,24 @@ flowchart TD
 | AI Research | Price history, technical indicators and news headlines | Not a full fundamental valuation; news is not independently verified |
 | Agent Debate | Rule-based Bull, Bear, Neutral and Judge perspectives | These are deterministic rules, not independent LLM agents |
 | Forecast Centre | NumPy logistic model with chronological walk-forward testing | Experimental historical model; probability may be poorly calibrated |
-| Forecast History | Logs forecast runs and validation metrics in the current session | Does not yet score forecasts after their horizon matures |
+| Forecast History | Logs forecast runs and checks whether a forecast horizon has matured, then scores its realized direction with Brier score and hit rate | Session-scoped; outcome checks depend on later Yahoo Finance prices and are not proof of predictive skill |
 | Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and instruction-like content | Screening is not fact-checking and does not fetch source pages |
 | News Verification | Screens Google News RSS headlines for selected warning signals | Does not authenticate publishers or verify article contents |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments | Records are session-scoped and assessments are user-entered |
 | Paper Portfolio | Simulated cash, holdings, trades and P/L | No real orders; state may reset with the session |
 | Risk Manager | Exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector classification is not connected |
+
+## A 90-second judge walkthrough
+
+1. Open **AI Research** and enter a ticker such as `RELIANCE.NS`.
+2. Open **Intelligence Trace** and submit a clearly sourced claim with its exact passage.
+3. Inspect the screening flags; explain that a flag is a review prompt, not a truth verdict.
+4. Open **Evidence Centre** and review the passage. Keep it marked **Not reviewed** until a human assesses it.
+5. Open **Agent Debate** and show how the same evidence context is displayed beside the rule-based Bull, Bear, Neutral and Judge perspectives.
+6. Open **Forecast Centre** to show the chronological walk-forward evaluation and benchmark comparison.
+7. Open **Paper Portfolio** and **Risk Manager** to demonstrate virtual-only trading, concentration checks and stress scenarios.
+
+For the demo, use a real source that you have opened and checked yourself. Do not invent a citation or describe the deterministic debate as independent AI agents.
 
 ## Evidence and safety principles
 
