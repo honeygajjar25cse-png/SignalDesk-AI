@@ -6,11 +6,13 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 from uuid import uuid4
+from html import escape
 
 from intelligence_engine import (
     screen_claim,
     summarize_evidence,
     evidence_for_symbol,
+    validate_source_url,
 )
 
 # ----------------------------------------
@@ -1082,17 +1084,21 @@ if st.session_state.active_page == "AI Research":
                 article_link = article.get("link", "")
                 published = article.get("published", "Date unavailable")
                 source = article.get("source", {}).get("title", "News source")
+                safe_headline = escape(headline)
+                safe_source = escape(source)
+                safe_published = escape(published)
+                safe_article_link = escape(article_link, quote=True)
 
                 st.markdown(f"""
                 <div class="panel">
-                    <div class="mini-label">{source}</div>
+                    <div class="mini-label">{safe_source}</div>
                     <div class="panel-title" style="margin-top:8px;">
-                        {headline}
+                        {safe_headline}
                     </div>
                     <div class="panel-subtitle" style="margin-top:8px;">
-                        {published}
+                        {safe_published}
                     </div>
-                    <a href="{article_link}" target="_blank"
+                    <a href="{safe_article_link}" target="_blank"
                        style="color:#83b7ff;font-size:13px;">
                        Read original article ↗
                     </a>
@@ -1811,8 +1817,10 @@ elif st.session_state.active_page == "Intelligence Trace":
             with st.expander(f"{screening['screening_label']} · {item['claim'][:100]}"):
                 st.caption(f"Submitted: {item['created_at']} · Related symbol: {item['symbol'] or 'Not specified'}")
                 st.markdown(f"**Source:** {item['source_title'] or 'Not supplied'}")
-                if item["source_url"]:
+                if item["source_url"] and screening["source_url_format_valid"]:
                     st.markdown(f"[Open submitted source]({item['source_url']})")
+                elif item["source_url"]:
+                    st.caption("Submitted source URL is not in an accepted format and is not linked.")
                 if item["excerpt"]:
                     st.markdown("**Submitted passage**")
                     st.write(item["excerpt"])
@@ -2131,8 +2139,8 @@ elif st.session_state.active_page == "Evidence Centre":
         elif not source_title.strip():
             st.error("Please enter the source title.")
 
-        elif not source_url.startswith(("https://", "http://")):
-            st.error("Please enter a valid source URL.")
+        elif not validate_source_url(source_url)[0]:
+            st.error("Please enter a complete http:// or https:// source URL.")
 
         elif not passage.strip():
             st.error("Please add the relevant source passage.")
