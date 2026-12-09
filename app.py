@@ -2648,7 +2648,7 @@ elif st.session_state.active_page == "Risk Manager":
     # Risk limits
     st.subheader("⚙️ Risk Limits")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
 
     with col1:
         max_stock_exposure = st.number_input(
@@ -2674,10 +2674,20 @@ elif st.session_state.active_page == "Risk Manager":
             format_func=lambda x: f"{x}% market fall"
         )
 
+    with col4:
+        risk_free_rate = st.number_input(
+            "Annual risk-free assumption (%)",
+            min_value=0.0,
+            max_value=20.0,
+            value=0.0,
+            step=0.25
+        )
+
     st.markdown("---")
 
     # Retrieve holdings and prices
     risk_rows = []
+    risk_return_series = {}
     total_holdings_value = 0.0
 
     for symbol, details in positions.items():
@@ -2709,6 +2719,7 @@ elif st.session_state.active_page == "Risk Manager":
             daily_returns = pd.Series(dtype=float)
 
         market_value = quantity * current_price
+        risk_return_series[symbol] = daily_returns.rename(symbol)
 
         total_holdings_value += market_value
 
@@ -2798,69 +2809,82 @@ elif st.session_state.active_page == "Risk Manager":
             "yet been connected."
         )
 
-        # Portfolio historical drawdown
+        # Static-current-weight portfolio return proxy
         st.markdown("---")
-        st.subheader("📉 Historical Drawdown")
+        st.subheader("📉 Portfolio performance and risk")
 
-        drawdown_values = []
+        has_complete_history = (
+            bool(positions)
+            and all(len(series) > 2 for series in risk_return_series.values())
+        )
 
-        for symbol, details in positions.items():
+        if has_complete_history:
+            combined_returns = pd.concat(
+                [risk_return_series[symbol] for symbol in positions],
+                axis=1,
+                join="inner"
+            ).dropna()
 
-            try:
+            if len(combined_returns) >= 30:
+                current_weights = {
+                    row["Symbol"]: (
+                        row["Market Value"] / total_value if total_value else 0.0
+                    )
+                    for row in risk_rows
+                }
 
-                history = yf.Ticker(symbol).history(period="1y")
-
-                if not history.empty:
-
-                    close = history["Close"].dropna()
-
-                    normalized = (
-                        close / close.iloc[0]
-                    ) * details["quantity"] * details["average_price"]
-
-                    drawdown_values.append(
-                        normalized.rename(symbol)
+                portfolio_returns = pd.Series(0.0, index=combined_returns.index)
+                for symbol in positions:
+                    portfolio_returns = (
+                        portfolio_returns
+                        + combined_returns[symbol] * current_weights.get(symbol, 0.0)
                     )
 
-            except Exception:
-                pass
+                equity_index = (1 + portfolio_returns).cumprod()
+                drawdown = (
+                    equity_index / equity_index.cummax() - 1
+                ) * 100
 
-        if drawdown_values:
+                daily_risk_free = (
+                    (1 + risk_free_rate / 100) ** (1 / 252) - 1
+                )
+                excess_returns = portfolio_returns - daily_risk_free
+                return_volatility = float(portfolio_returns.std())
 
-            combined = pd.concat(
-                drawdown_values,
-                axis=1
-            ).dropna(how="all")
+                sharpe_ratio = (
+                    float(excess_returns.mean() / return_volatility * (252 ** 0.5))
+                    if return_volatility > 0 else None
+                )
+                maximum_drawdown = float(drawdown.min())
 
-            historical_portfolio = combined.sum(axis=1)
+                risk_metric_a, risk_metric_b = st.columns(2)
+                risk_metric_a.metric(
+                    "Approx. annualised Sharpe",
+                    f"{sharpe_ratio:.2f}" if sharpe_ratio is not None else "N/A"
+                )
+                risk_metric_b.metric(
+                    "Proxy maximum drawdown",
+                    f"{maximum_drawdown:.2f}%"
+                )
 
-            running_peak = historical_portfolio.cummax()
-
-            drawdown = (
-                (historical_portfolio - running_peak)
-                / running_peak
-            ) * 100
-
-            maximum_drawdown = float(drawdown.min())
-
-            st.metric(
-                "Estimated Maximum Drawdown",
-                f"{maximum_drawdown:.2f}%"
-            )
-
-            st.line_chart(drawdown.rename("Drawdown (%)"))
-
-            st.caption(
-                "This is an illustrative holdings-only historical "
-                "drawdown. It does not reconstruct the exact portfolio "
-                "history or include past cash flows and trade dates."
-            )
-
+                st.line_chart(
+                    pd.DataFrame({
+                        "Growth of ₹1 (proxy)": equity_index,
+                        "Drawdown (%)": drawdown
+                    }),
+                    use_container_width=True
+                )
+                st.caption(
+                    "Approximation: current portfolio weights are held constant over the overlapping "
+                    "historical return window; cash is assumed to earn 0%; the selected annual risk-free "
+                    "assumption is used only in Sharpe calculation. This does not reconstruct actual "
+                    "trade dates, deposits, withdrawals or rebalancing."
+                )
+            else:
+                st.info("At least 30 overlapping daily return observations are needed for the portfolio risk proxy.")
         else:
-
             st.info(
-                "Historical drawdown will appear when price history "
-                "is available for your holdings."
+                "Portfolio Sharpe and drawdown need usable one-year price history for every current holding."
             )
 
         # Stress testing
