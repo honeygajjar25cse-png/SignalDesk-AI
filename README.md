@@ -114,7 +114,7 @@ On Windows, activate the environment with:
 
 ## Run the tests
 
-The evidence screening helpers have standard-library unit tests:
+Evidence screening, Gemini response handling, SQLite workspace isolation and paper-trade risk rules have standard-library unit tests:
 
 ```bash
 python -m unittest discover -s tests -v
