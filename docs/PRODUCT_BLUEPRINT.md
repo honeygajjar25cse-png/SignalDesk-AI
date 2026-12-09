@@ -44,7 +44,7 @@ The system must not call an allegation true merely because it appears in multipl
 - **AI Research** — company snapshot, historical chart, technical indicators, headlines and linked evidence context.
 - **Agent Debate** — separate bullish, bearish and neutral arguments, followed by a judge summary.
 - **Forecast Centre** — direction, probability, horizon, walk-forward test and benchmark comparison.
-- **Forecast History** — audit log of generated forecasts; future work should add matured outcome scoring.
+- **Forecast History** — audit log of generated forecasts with session-scoped matured-outcome checks (realized direction, Brier score and hit rate).
 - **Intelligence Trace** — claim intake, screening reasons, source metadata and duplicate detection.
 - **News Verification** — headline feed screening and review guidance.
 - **Evidence Centre** — searchable source passages and human assessment states.
@@ -132,11 +132,13 @@ New file: `intelligence_engine.py`
 - Evidence summaries distinguish supporting, partial, contradicting, insufficient and unreviewed assessments.
 - Evidence context is not silently used to alter the quantitative forecast.
 
-### D. Forecast History
+### D. Forecast History and accountability
 
 - Records forecast runs with ticker, horizon, timestamp, probability, direction, Brier score, baseline Brier, accuracy and sample size.
 - Avoids creating duplicate records on ordinary Streamlit reruns.
-- Clearly labels the log as session-scoped and not yet a realized-outcome scorecard.
+- Includes a user-triggered matured-outcome check for 5, 20 and 60 trading-session horizons.
+- Scores realized direction with Brier score and direction hit rate only after the full horizon is available.
+- Outcome checks are session-scoped, depend on subsequent Yahoo Finance prices and do not prove predictive skill.
 
 ### E. Documentation and tests
 
@@ -150,8 +152,8 @@ The order below is intentional. Complete the highest-risk foundations before add
 
 ### P0 — Required before judging
 
-- [ ] Run unit tests and fix all failures.
-- [ ] Run the Streamlit app from a clean environment.
+- [x] Run automated unit tests and Python compilation in GitHub Actions (latest checked run passed).
+- [ ] Run the Streamlit app from a clean environment and complete a manual browser smoke test.
 - [ ] Test every navigation route and Back button.
 - [ ] Test no-data and invalid-ticker states.
 - [ ] Test an unverified fraud allegation; the app must not label it confirmed.
