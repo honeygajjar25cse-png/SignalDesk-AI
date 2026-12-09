@@ -32,14 +32,14 @@ flowchart TD
 |---|---|---|
 | Dashboard | Market overview, watchlist and workspace navigation | Market quotes may be delayed or unavailable |
 | AI Research | Price history, technical indicators and news headlines | Not a full fundamental valuation; news is not independently verified |
-| Agent Debate | Rule-based Bull, Bear, Neutral and Judge perspectives | These are deterministic rules, not independent LLM agents |
+| Agent Debate | Deterministic technical baseline plus optional Gemini Bull, Bear, Skeptic and Judge role calls | Gemini calls use one configured model in separate prompts; not independent models, and AI probabilities are not calibrated |
 | Forecast Centre | NumPy logistic model with chronological walk-forward testing | Experimental historical model; probability may be poorly calibrated |
 | Forecast History | Logs forecast runs and checks whether a forecast horizon has matured, then scores its realized direction with Brier score and hit rate | Session-scoped; outcome checks depend on later Yahoo Finance prices and are not proof of predictive skill |
 | Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and instruction-like content | Screening is not fact-checking and does not fetch source pages |
 | News Verification | Screens Google News RSS headlines for selected warning signals | Does not authenticate publishers or verify article contents |
-| Evidence Centre | Stores source titles, URLs, passages and human-entered assessments | Records are session-scoped and assessments are user-entered |
-| Paper Portfolio | Simulated cash, holdings, trades and P/L with a configurable single-stock limit enforced at buy time | No real orders; state may reset with the session |
-| Risk Manager | Exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector classification is not connected |
+| Evidence Centre | Stores source titles, URLs, passages and human-entered assessments in a workspace-scoped SQLite store | Records are not independently authenticated; hosted local storage may reset when the app container is rebuilt |
+| Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
+| Risk Manager | Stock and sector exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector labels are manually selected and not independently verified |
 
 ## A 90-second judge walkthrough
 
@@ -52,6 +52,23 @@ flowchart TD
 7. Open **Paper Portfolio** and **Risk Manager** to demonstrate virtual-only trading, concentration checks and stress scenarios.
 
 For the demo, use a real source that you have opened and checked yourself. Do not invent a citation or describe the deterministic debate as independent AI agents.
+
+## Optional Gemini AI debate
+
+The Agent Debate page includes an optional four-role LLM workflow: Bull, Bear, Skeptic and Judge. It makes four separate calls to the same configured Gemini model. It is not four independent models, and the model's subjective probability is not a calibrated forecast.
+
+To enable it, add these values in **Streamlit Community Cloud → App settings → Secrets** (never commit an API key to GitHub):
+
+```toml
+GEMINI_API_KEY = "your-own-api-key"
+GEMINI_MODEL = "gemini-2.5-flash"
+```
+
+Without a key, the deterministic technical debate remains available. The AI workflow bounds supplied evidence, treats source passages as untrusted data, and only displays citation IDs that were present in the supplied evidence records.
+
+## Workspace storage
+
+The app uses a small SQLite database to save evidence, claim records, forecast history, watchlist and paper-portfolio state for the active Streamlit workspace. This supports persistence across normal reruns in that workspace. It is not a user-account database or a managed cloud database; a new browser workspace is isolated, and Streamlit Community Cloud may reset local files when its container is rebuilt. Use managed database storage before production use.
 
 ## Evidence and safety principles
 
@@ -109,6 +126,6 @@ The app is designed for Streamlit Community Cloud. Set the repository to this pr
 
 ## Current engineering status
 
-This is an evolving hackathon prototype, not a production financial product. The app currently uses Streamlit session state for user-created records, so data is not durable across all sessions or restarts. Before production use, add authentication, durable database storage, audit logging, secrets management, rate limiting, monitoring, stronger data validation and independent security review.
+This is an evolving hackathon prototype, not a production financial product. The app uses workspace-scoped SQLite on the local app filesystem for user-created records. This is not guaranteed durable across hosted container rebuilds or separate browser workspaces. Before production use, add authentication, durable database storage, audit logging, secrets management, rate limiting, monitoring, stronger data validation and independent security review.
 
 See [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md) for the product architecture, implementation backlog, judging strategy and demo plan.
