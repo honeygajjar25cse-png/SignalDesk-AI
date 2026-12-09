@@ -5,6 +5,13 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from datetime import datetime
+from uuid import uuid4
+
+from intelligence_engine import (
+    screen_claim,
+    summarize_evidence,
+    evidence_for_symbol,
+)
 
 # ----------------------------------------
 # PAGE CONFIGURATION
@@ -32,6 +39,15 @@ if "active_page" not in st.session_state:
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
+
+if "evidence_records" not in st.session_state:
+    st.session_state.evidence_records = []
+
+if "claim_records" not in st.session_state:
+    st.session_state.claim_records = []
+
+if "forecast_history" not in st.session_state:
+    st.session_state.forecast_history = []
 
 # -----------------------------------------
 # CUSTOM DESIGN
@@ -374,6 +390,8 @@ with st.sidebar:
         "AI Research",
         "Agent Debate",
         "Forecast Centre",
+        "Forecast History",
+        "Intelligence Trace",
         "News Verification",
         "Evidence Centre",
         "Paper Portfolio",
@@ -451,6 +469,12 @@ page_themes = {
         "glow": "rgba(151, 112, 255, .24)",
         "deep": "#211a3c",
         "secondary": "#30234f"
+    },
+    "Intelligence Trace": {
+        "accent": "#4f9ee8",
+        "glow": "rgba(79, 158, 232, .18)",
+        "deep": "#152b42",
+        "secondary": "#1e4566"
     },
     "News Verification": {
         "accent": "#ffc66d",
@@ -1585,6 +1609,23 @@ elif st.session_state.active_page == "Forecast Centre":
             st.line_chart(close.tail(180), use_container_width=True)
 
             st.markdown('<div class="section-heading">🧠 How to interpret this result</div>', unsafe_allow_html=True)
+            forecast_key = f"{symbol}|{horizon}|{str(close.index[-1])}"
+            if not any(item.get("run_key") == forecast_key for item in st.session_state.forecast_history):
+                st.session_state.forecast_history.append({
+                    "run_key": forecast_key,
+                    "symbol": symbol,
+                    "horizon": horizon,
+                    "run_time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "price_date": str(close.index[-1]),
+                    "latest_close": latest,
+                    "probability_up": probability_up,
+                    "direction": direction,
+                    "brier_score": results["brier_score"],
+                    "baseline_brier": results["baseline_brier"],
+                    "accuracy": results["accuracy"],
+                    "test_count": results["test_count"],
+                })
+
             if results["brier_score"] < results["baseline_brier"]:
                 st.success("The model scored better than the simple historical base-rate benchmark on this test sample.")
             else:
@@ -1624,6 +1665,151 @@ elif st.session_state.active_page == "Forecast Centre":
         st.info("Choose a stock and horizon, then run the forecast and historical backtest.")
 
     st.button("← Back to Dashboard", key="back_to_dashboard_forecast", on_click=go_to_dashboard)
+
+elif st.session_state.active_page == "Forecast History":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / MODEL AUDIT</div>
+        <h1>Forecast history.<br>Accountability over hindsight.</h1>
+        <p>Review forecasts generated during this app session, including their probability, horizon and historical validation metrics.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    history_rows = st.session_state.get("forecast_history", [])
+    if history_rows:
+        history_df = pd.DataFrame(history_rows)
+        history_df = history_df[[
+            "run_time", "symbol", "horizon", "direction",
+            "probability_up", "brier_score", "baseline_brier",
+            "accuracy", "test_count", "price_date"
+        ]].copy()
+        history_df["probability_up"] = (history_df["probability_up"] * 100).round(1).astype(str) + "%"
+        history_df["accuracy"] = (history_df["accuracy"] * 100).round(1).astype(str) + "%"
+        st.dataframe(history_df, use_container_width=True, hide_index=True)
+        st.caption("These are saved forecast runs, not realized outcomes. A forecast is not marked correct until its full horizon has elapsed and the outcome is checked.")
+        if st.button("Clear session forecast log", type="secondary"):
+            st.session_state.forecast_history = []
+            st.rerun()
+    else:
+        st.info("No forecast runs have been recorded in this session yet. Run a forecast in Forecast Centre first.")
+
+    st.caption("Forecast history is currently session-scoped and may reset when the app session ends. It is an audit log, not proof of predictive skill.")
+
+elif st.session_state.active_page == "Intelligence Trace":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / EVIDENCE INTELLIGENCE</div>
+        <h1>Trace the claim.<br>Challenge the story.</h1>
+        <p>Submit a financial claim, attach its source and passage, and inspect transparent screening signals before treating it as fact.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info("This workspace screens text and source metadata. It does not independently fetch, authenticate or fact-check the article. A flag is not proof of falsehood; a clean screen is not proof of truth.")
+
+    with st.form("intelligence_trace_form", clear_on_submit=True):
+        trace_claim = st.text_area(
+            "What is the financial claim?",
+            placeholder="Example: Company XYZ has announced a major acquisition..."
+        )
+        trace_symbol = st.text_input(
+            "Related company or ticker (optional)",
+            placeholder="Example: RELIANCE.NS"
+        )
+        trace_source = st.text_input(
+            "Publisher or source title",
+            placeholder="Example: Company investor relations announcement"
+        )
+        trace_url = st.text_input(
+            "Original source URL",
+            placeholder="https://..."
+        )
+        trace_excerpt = st.text_area(
+            "Exact source passage (optional but recommended)",
+            placeholder="Paste the passage that supports or contextualizes the claim."
+        )
+        trace_submit = st.form_submit_button("Screen this claim", use_container_width=True)
+
+    if trace_submit:
+        if not trace_claim.strip():
+            st.error("Enter a claim before screening.")
+        else:
+            screening = screen_claim(
+                trace_claim,
+                trace_source,
+                trace_url,
+                trace_excerpt,
+                st.session_state.claim_records
+            )
+            record = {
+                "record_id": str(uuid4()),
+                "claim": trace_claim.strip(),
+                "symbol": trace_symbol.strip().upper(),
+                "source_title": trace_source.strip(),
+                "source_url": trace_url.strip(),
+                "excerpt": trace_excerpt.strip(),
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "screening": screening,
+            }
+            st.session_state.claim_records.insert(0, record)
+
+            if trace_excerpt.strip() and trace_source.strip() and screening["source_url_format_valid"]:
+                st.session_state.evidence_records.append({
+                    "record_id": record["record_id"],
+                    "claim": record["claim"],
+                    "symbol": record["symbol"],
+                    "source_title": record["source_title"],
+                    "source_url": record["source_url"],
+                    "passage": record["excerpt"],
+                    "evidence_type": "User-submitted source",
+                    "status": "Not reviewed",
+                    "created_at": record["created_at"],
+                })
+            st.rerun()
+
+    st.markdown("---")
+    st.subheader("Screening results and claim audit trail")
+    trace_records = st.session_state.get("claim_records", [])
+
+    if not trace_records:
+        st.info("No claims submitted yet. Add a claim above to create the first intelligence trace.")
+    else:
+        t1, t2, t3 = st.columns(3)
+        t1.metric("Claims submitted", len(trace_records))
+        t2.metric("Need review", sum(1 for item in trace_records if item["screening"]["screening_label"] != "NO RULES TRIGGERED"))
+        t3.metric("Possible duplicates", sum(1 for item in trace_records if item["screening"].get("duplicate")))
+
+        for item in trace_records:
+            screening = item["screening"]
+            with st.expander(f"{screening['screening_label']} · {item['claim'][:100]}"):
+                st.caption(f"Submitted: {item['created_at']} · Related symbol: {item['symbol'] or 'Not specified'}")
+                st.markdown(f"**Source:** {item['source_title'] or 'Not supplied'}")
+                if item["source_url"]:
+                    st.markdown(f"[Open submitted source]({item['source_url']})")
+                if item["excerpt"]:
+                    st.markdown("**Submitted passage**")
+                    st.write(item["excerpt"])
+                if screening["flags"]:
+                    for flag in screening["flags"]:
+                        if flag["severity"] == "high":
+                            st.error(flag["message"])
+                        else:
+                            st.warning(flag["message"])
+                else:
+                    st.success("No configured screening rule was triggered. Independent verification is still required.")
+                st.caption(screening["disclaimer"])
+
+        if st.button("Re-screen all submitted claims"):
+            for item in st.session_state.claim_records:
+                others = [other for other in st.session_state.claim_records if other["record_id"] != item["record_id"]]
+                item["screening"] = screen_claim(
+                    item["claim"], item["source_title"], item["source_url"],
+                    item["excerpt"], others
+                )
+            st.rerun()
+
+    st.caption("Claim records and evidence records are stored in Streamlit session state in this version. They may reset when the session ends. Source URLs are format-checked only; the app does not fetch their contents.")
 
 elif st.session_state.active_page == "News Verification":
 
