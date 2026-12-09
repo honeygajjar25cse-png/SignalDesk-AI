@@ -2982,8 +2982,8 @@ elif st.session_state.active_page == "Risk Manager":
 
     st.caption(
         "SignalDesk AI Risk Manager | Educational simulation only. "
-        "Sector limits are displayed as settings but are not enforced "
-        "until sector classification is implemented."
+        "Sector exposure is not currently calculated because reliable "
+        "sector classification is not connected."
     )
 
 elif st.session_state.active_page != "Dashboard":
