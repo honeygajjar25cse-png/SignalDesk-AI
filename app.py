@@ -747,6 +747,8 @@ st.markdown("""
     box-shadow: 0 8px 26px rgba(26, 48, 78, .055) !important;
 }
 .panel { padding: 20px !important; }
+.panel [style*="color:white"], .panel [style*="color: white"] { color: #1d2d43 !important; }
+.panel [style*="color:#c0cde2"], .panel [style*="color:#b9c7dd"], .panel [style*="color:#91a2bf"], .panel [style*="color:#b4c2dc"] { color: #52647b !important; }
 .metric-card { min-height: 118px; padding: 18px !important; }
 .metric-value { letter-spacing: -.04em; }
 .stButton > button, .stFormSubmitButton > button {
