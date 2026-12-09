@@ -2036,7 +2036,7 @@ elif st.session_state.active_page == "Forecast History":
     else:
         st.info("No forecast runs have been recorded in this session yet. Run a forecast in Forecast Centre first.")
 
-    st.caption("Forecast history is currently session-scoped and may reset when the app session ends. It is an audit log, not proof of predictive skill.")
+    st.caption("Forecast history is saved in the active workspace's local SQLite store. Hosted container rebuilds may reset local files. It is an audit log, not proof of predictive skill.")
 
 elif st.session_state.active_page == "Intelligence Trace":
 
@@ -2153,9 +2153,10 @@ elif st.session_state.active_page == "Intelligence Trace":
                     item["claim"], item["source_title"], item["source_url"],
                     item["excerpt"], others
                 )
+            persist_workspace_state("claim_records")
             st.rerun()
 
-    st.caption("Claim records and evidence records are stored in Streamlit session state in this version. They may reset when the session ends. Source URLs are format-checked only; the app does not fetch their contents.")
+    st.caption("Claim and evidence records are saved in the active workspace's local SQLite store. Hosted container rebuilds may reset local files. Source URLs are format-checked only; the app does not fetch their contents.")
 
 elif st.session_state.active_page == "News Verification":
 
@@ -2552,10 +2553,9 @@ elif st.session_state.active_page == "Evidence Centre":
     st.markdown("---")
 
     st.caption(
-        "Evidence records are currently stored in Streamlit session "
-        "state. They may disappear when the app session restarts. "
-        "The assessment is entered by the user and is not independently "
-        "verified by this module."
+        "Evidence records are saved in the active workspace's local SQLite store. "
+        "Hosted container rebuilds may reset local files. Assessments are user-entered "
+        "and are not independently verified by this module."
     )
 
 elif st.session_state.active_page == "Paper Portfolio":
