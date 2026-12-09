@@ -13,6 +13,7 @@ from intelligence_engine import (
     summarize_evidence,
     evidence_for_symbol,
     validate_source_url,
+    score_forecast_outcome,
 )
 
 # ----------------------------------------
@@ -1704,22 +1705,89 @@ elif st.session_state.active_page == "Forecast History":
     <div class="hero">
         <div class="hero-kicker">SIGNALDESK AI / MODEL AUDIT</div>
         <h1>Forecast history.<br>Accountability over hindsight.</h1>
-        <p>Review forecasts generated during this app session, including their probability, horizon and historical validation metrics.</p>
+        <p>Track forecasts, check matured outcomes and measure realized probability error instead of relying only on backtests.</p>
     </div>
     """, unsafe_allow_html=True)
 
     history_rows = st.session_state.get("forecast_history", [])
     if history_rows:
+        if st.button("Check matured forecast outcomes", type="primary", use_container_width=True):
+            horizon_sessions = {"1 Week": 5, "4 Weeks": 20, "3 Months": 60}
+            checked, pending, failed = 0, 0, 0
+            with st.spinner("Checking future adjusted prices for saved forecasts..."):
+                for item in st.session_state.forecast_history:
+                    try:
+                        sessions = horizon_sessions.get(item.get("horizon"))
+                        if not sessions:
+                            item["outcome_status"] = "Unsupported horizon"
+                            continue
+                        forecast_date = pd.Timestamp(item["price_date"]).date()
+                        start_date = forecast_date + pd.Timedelta(days=1)
+                        end_date = forecast_date + pd.Timedelta(days=max(180, sessions * 3))
+                        future = yf.Ticker(item["symbol"]).history(
+                            start=start_date.strftime("%Y-%m-%d"),
+                            end=end_date.strftime("%Y-%m-%d"),
+                            auto_adjust=True
+                        )
+                        if future.empty:
+                            item["outcome_status"] = "Price data unavailable"
+                            pending += 1
+                            continue
+                        future = future[future.index.date > forecast_date]
+                        if len(future) < sessions:
+                            item["outcome_status"] = "Awaiting full horizon"
+                            pending += 1
+                            continue
+                        outcome_price = float(future["Close"].iloc[sessions - 1])
+                        scored = score_forecast_outcome(
+                            item["probability_up"],
+                            item["latest_close"],
+                            outcome_price
+                        )
+                        item.update(scored)
+                        item["outcome_date"] = str(future.index[sessions - 1].date())
+                        item["outcome_status"] = "MATURED"
+                        checked += 1
+                    except Exception as error:
+                        item["outcome_status"] = "Check failed"
+                        item["outcome_error"] = str(error)[:180]
+                        failed += 1
+            st.success(f"Outcome check complete: {checked} matured, {pending} awaiting data, {failed} could not be checked.")
+            st.rerun()
+
+        matured = [item for item in history_rows if item.get("outcome_status") == "MATURED"]
+        if matured:
+            avg_realized_brier = float(np.mean([item["realized_brier"] for item in matured]))
+            correct = sum(
+                1 for item in matured
+                if (item["probability_up"] >= 0.5 and item["realized_up"] == 1)
+                or (item["probability_up"] < 0.5 and item["realized_up"] == 0)
+            )
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Matured forecasts", len(matured))
+            m2.metric("Realized Brier score", f"{avg_realized_brier:.3f}", help="Lower is better; 0 is perfect.")
+            m3.metric("Direction hit rate", f"{correct / len(matured) * 100:.1f}%")
+            st.caption("These are observed outcomes for forecasts saved in this session. Small samples are noisy and are not proof of future predictive skill.")
+
+        display_columns = [
+            "run_time", "symbol", "horizon", "direction", "probability_up",
+            "brier_score", "baseline_brier", "accuracy", "test_count",
+            "price_date", "outcome_status", "realized_direction",
+            "realized_return_pct", "realized_brier", "outcome_date"
+        ]
         history_df = pd.DataFrame(history_rows)
-        history_df = history_df[[
-            "run_time", "symbol", "horizon", "direction",
-            "probability_up", "brier_score", "baseline_brier",
-            "accuracy", "test_count", "price_date"
-        ]].copy()
-        history_df["probability_up"] = (history_df["probability_up"] * 100).round(1).astype(str) + "%"
-        history_df["accuracy"] = (history_df["accuracy"] * 100).round(1).astype(str) + "%"
+        history_df = history_df[[column for column in display_columns if column in history_df.columns]].copy()
+        if "probability_up" in history_df:
+            history_df["probability_up"] = (history_df["probability_up"] * 100).round(1).astype(str) + "%"
+        for column in ("accuracy",):
+            if column in history_df:
+                history_df[column] = (history_df[column] * 100).round(1).astype(str) + "%"
+        if "realized_return_pct" in history_df:
+            history_df["realized_return_pct"] = history_df["realized_return_pct"].map(lambda value: f"{value:.2f}%" if pd.notna(value) else "—")
+        if "realized_brier" in history_df:
+            history_df["realized_brier"] = history_df["realized_brier"].map(lambda value: f"{value:.3f}" if pd.notna(value) else "—")
         st.dataframe(history_df, use_container_width=True, hide_index=True)
-        st.caption("These are saved forecast runs, not realized outcomes. A forecast is not marked correct until its full horizon has elapsed and the outcome is checked.")
+        st.caption("A forecast is scored only after its complete trading-session horizon is available. Outcome checks use subsequent adjusted closing prices from Yahoo Finance.")
         if st.button("Clear session forecast log", type="secondary"):
             st.session_state.forecast_history = []
             st.rerun()
