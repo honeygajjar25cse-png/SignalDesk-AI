@@ -7,6 +7,10 @@ import numpy as np
 from datetime import datetime
 from uuid import uuid4
 from html import escape
+import os
+
+from ai_agents import run_multi_agent_debate, AgentProviderError
+from storage import init_storage, load_state, save_state
 
 from intelligence_engine import (
     screen_claim,
@@ -29,11 +33,59 @@ st.set_page_config(
 )
 
 # -----------------------------------------
-# SESSION STATE
+# SESSION STATE + SQLITE WORKSPACE STORAGE
 # -----------------------------------------
 
-if "watchlist" not in st.session_state:
-    st.session_state.watchlist = ["RELIANCE.NS", "TCS.NS", "INFY.NS"]
+if "workspace_id" not in st.session_state:
+    st.session_state.workspace_id = str(uuid4())
+
+try:
+    init_storage()
+    _storage_available = True
+except Exception as storage_error:
+    _storage_available = False
+    st.warning(f"Local workspace storage is unavailable: {storage_error}")
+
+_persisted_defaults = {
+    "watchlist": ["RELIANCE.NS", "TCS.NS", "INFY.NS"],
+    "evidence_records": [],
+    "claim_records": [],
+    "forecast_history": [],
+    "paper_cash": 1000000.0,
+    "paper_positions": {},
+    "paper_transactions": [],
+    "risk_max_stock_exposure": 20,
+    "risk_max_sector_exposure": 40,
+    "ai_debate_results": {},
+}
+for _state_key, _default_value in _persisted_defaults.items():
+    if _state_key not in st.session_state:
+        if _storage_available:
+            try:
+                st.session_state[_state_key] = load_state(
+                    st.session_state.workspace_id, _state_key, _default_value
+                )
+            except Exception:
+                st.session_state[_state_key] = _default_value
+        else:
+            st.session_state[_state_key] = _default_value
+
+
+def persist_workspace_state(state_key):
+    """Save one state value without crashing the research workspace."""
+    if not _storage_available:
+        return False
+    try:
+        save_state(
+            st.session_state.workspace_id,
+            state_key,
+            st.session_state[state_key],
+        )
+        return True
+    except Exception as storage_error:
+        st.warning(f"Could not save {state_key} to local SQLite storage: {storage_error}")
+        return False
+
 
 if "selected_stock" not in st.session_state:
     st.session_state.selected_stock = ""
@@ -43,18 +95,6 @@ if "active_page" not in st.session_state:
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
-
-if "evidence_records" not in st.session_state:
-    st.session_state.evidence_records = []
-
-if "claim_records" not in st.session_state:
-    st.session_state.claim_records = []
-
-if "forecast_history" not in st.session_state:
-    st.session_state.forecast_history = []
-
-if "risk_max_stock_exposure" not in st.session_state:
-    st.session_state.risk_max_stock_exposure = 20
 
 # -----------------------------------------
 # CUSTOM DESIGN
