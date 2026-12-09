@@ -492,6 +492,7 @@ def run_walk_forward_forecast(close, horizon_days):
 
     test_start = max(130, len(close) - 140)
     test_probabilities = []
+    test_baseline_probabilities = []
     test_outcomes = []
 
     for position in range(test_start, len(close) - horizon_days):
@@ -516,6 +517,8 @@ def run_walk_forward_forecast(close, horizon_days):
         if not np.isfinite(actual_return):
             continue
         test_probabilities.append(probability)
+        # A fair benchmark uses only the training sample available at that date.
+        test_baseline_probabilities.append(float(np.mean(y_all[train_indices])))
         test_outcomes.append(1.0 if actual_return > 0 else 0.0)
 
     if len(test_probabilities) < 20:
@@ -523,10 +526,11 @@ def run_walk_forward_forecast(close, horizon_days):
 
     probabilities = np.asarray(test_probabilities, dtype=float)
     outcomes = np.asarray(test_outcomes, dtype=float)
+    baseline_probabilities = np.asarray(test_baseline_probabilities, dtype=float)
     brier_score = float(np.mean((probabilities - outcomes) ** 2))
     accuracy = float(np.mean((probabilities >= 0.5) == (outcomes == 1)))
     base_rate = float(np.mean(outcomes))
-    baseline_brier = float(np.mean((base_rate - outcomes) ** 2))
+    baseline_brier = float(np.mean((baseline_probabilities - outcomes) ** 2))
 
     # Train the current model only on fully matured historical labels.
     matured_mask = original_positions + horizon_days < len(close)
