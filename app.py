@@ -1049,6 +1049,330 @@ elif st.session_state.active_page == "Agent Debate":
         st.session_state.active_page = "Dashboard"
         st.rerun()
 
+# -----------------------------------------
+# FORECAST CENTRE
+# -----------------------------------------
+
+elif st.session_state.active_page == "Forecast Centre":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / PREDICTIVE INTELLIGENCE</div>
+        <h1>See beyond<br>the market.</h1>
+        <p>Explore possible market directions, historical momentum,
+        forecast scenarios and the evidence behind every estimate.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-heading">🎯 Configure your forecast</div>',
+        unsafe_allow_html=True
+    )
+
+    with st.form("forecast_form"):
+        c1, c2 = st.columns([3, 1])
+
+        with c1:
+            forecast_symbol = st.text_input(
+                "Stock symbol",
+                value=st.session_state.selected_stock or "RELIANCE.NS"
+            )
+
+        with c2:
+            horizon = st.selectbox(
+                "Forecast period",
+                ["1 Week", "4 Weeks", "3 Months"]
+            )
+
+        generate_forecast = st.form_submit_button(
+            "Generate Forecast ✦",
+            use_container_width=True
+        )
+
+    if generate_forecast:
+        if forecast_symbol.strip():
+            st.session_state.selected_stock = forecast_symbol.strip().upper()
+            st.session_state.forecast_horizon = horizon
+            st.session_state.forecast_ready = True
+            st.rerun()
+        else:
+            st.warning("Enter a stock symbol.")
+
+    if "forecast_ready" not in st.session_state:
+        st.session_state.forecast_ready = False
+
+    if "forecast_horizon" not in st.session_state:
+        st.session_state.forecast_horizon = "4 Weeks"
+
+    if st.session_state.forecast_ready:
+
+        symbol = st.session_state.selected_stock
+        horizon = st.session_state.forecast_horizon
+
+        days_map = {
+            "1 Week": 5,
+            "4 Weeks": 20,
+            "3 Months": 60
+        }
+
+        forecast_days = days_map[horizon]
+
+        with st.spinner("Analysing historical market behaviour..."):
+            try:
+                history = yf.Ticker(symbol).history(period="2y")
+            except Exception:
+                history = pd.DataFrame()
+
+        if history.empty or len(history) < 30:
+
+            st.error("Not enough historical data to generate a forecast.")
+
+        else:
+
+            close = history["Close"].dropna()
+
+            latest = float(close.iloc[-1])
+            previous = float(close.iloc[-6]) if len(close) >= 6 else latest
+
+            daily_returns = close.pct_change().dropna()
+
+            recent_returns = daily_returns.tail(30)
+
+            recent_momentum = (
+                float(close.iloc[-1] / close.iloc[-21] - 1)
+                if len(close) > 21 else 0
+            )
+
+            volatility = float(daily_returns.tail(30).std())
+
+            # SIMPLE HISTORICAL TREND MODEL
+            average_daily_return = float(recent_returns.mean())
+
+            # Clip extreme returns to reduce the effect of outliers.
+            average_daily_return = max(
+                min(average_daily_return, 0.03), -0.03
+            )
+
+            estimated_return = (
+                (1 + average_daily_return) ** forecast_days
+            ) - 1
+
+            projected_price = latest * (1 + estimated_return)
+
+            # Direction based on historical average.
+            if estimated_return > 0.005:
+                direction = "BULLISH"
+                direction_color = "#39d6a0"
+            elif estimated_return < -0.005:
+                direction = "BEARISH"
+                direction_color = "#ff7185"
+            else:
+                direction = "NEUTRAL"
+                direction_color = "#f3c66b"
+
+            # A simple, uncalibrated directional score.
+            # This is deliberately not called a probability.
+            signal_strength = min(
+                90,
+                max(
+                    50,
+                    50 + abs(average_daily_return) /
+                    (volatility + 0.000001) * 10
+                )
+            )
+
+            estimated_volatility = volatility * (forecast_days ** 0.5)
+
+            upper_price = latest * (
+                1 + estimated_return + estimated_volatility
+            )
+
+            lower_price = latest * (
+                1 + estimated_return - estimated_volatility
+            )
+
+            st.markdown(
+                '<div class="section-heading">🔮 Forecast results</div>',
+                unsafe_allow_html=True
+            )
+
+            a, b, c, d = st.columns(4)
+
+            with a:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">MARKET DIRECTION</div>
+                    <div class="metric-value" style="color:{direction_color};">
+                        {direction}
+                    </div>
+                    <div class="metric-change neutral">{horizon}</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with b:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">LATEST PRICE</div>
+                    <div class="metric-value">₹{latest:,.2f}</div>
+                    <div class="metric-change neutral">Latest available close</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with c:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">MODEL ESTIMATE</div>
+                    <div class="metric-value">₹{projected_price:,.2f}</div>
+                    <div class="metric-change neutral">Illustrative estimate</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with d:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">ESTIMATED CHANGE</div>
+                    <div class="metric-value">{estimated_return * 100:+.2f}%</div>
+                    <div class="metric-change neutral">Historical average-return model</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            # FORECAST VISUAL
+            st.markdown(
+                '<div class="section-heading">📈 Price projection</div>',
+                unsafe_allow_html=True
+            )
+
+            forecast_chart = pd.DataFrame({
+                "Historical Price": close.tail(60).reset_index(drop=True)
+            })
+
+            forecast_path = [
+                latest * ((1 + average_daily_return) ** i)
+                for i in range(1, forecast_days + 1)
+            ]
+
+            st.line_chart(forecast_chart, use_container_width=True)
+
+            st.markdown("""
+            <div class="panel">
+                <div class="panel-title">Illustrative future scenarios</div>
+                <div class="panel-subtitle">
+                    A range derived from recent historical volatility,
+                    not a guaranteed price target.
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            scenario_cols = st.columns(3)
+
+            with scenario_cols[0]:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">LOWER SCENARIO</div>
+                    <div class="metric-value" style="color:#ff7185;">
+                        ₹{lower_price:,.2f}
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with scenario_cols[1]:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">MODEL ESTIMATE</div>
+                    <div class="metric-value" style="color:#83b7ff;">
+                        ₹{projected_price:,.2f}
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with scenario_cols[2]:
+                st.markdown(f"""
+                <div class="metric-card">
+                    <div class="metric-name">UPPER SCENARIO</div>
+                    <div class="metric-value" style="color:#39d6a0;">
+                        ₹{upper_price:,.2f}
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+            # REASONS
+            st.markdown(
+                '<div class="section-heading">🧠 Why did the model reach this view?</div>',
+                unsafe_allow_html=True
+            )
+
+            reasons = []
+
+            if recent_momentum > 0:
+                reasons.append(
+                    f"Recent 20-session momentum is positive "
+                    f"({recent_momentum * 100:.2f}%)."
+                )
+            elif recent_momentum < 0:
+                reasons.append(
+                    f"Recent 20-session momentum is negative "
+                    f"({recent_momentum * 100:.2f}%)."
+                )
+            else:
+                reasons.append("Recent momentum is approximately flat.")
+
+            if average_daily_return > 0:
+                reasons.append(
+                    "The recent average daily return is positive."
+                )
+            elif average_daily_return < 0:
+                reasons.append(
+                    "The recent average daily return is negative."
+                )
+            else:
+                reasons.append(
+                    "The recent average daily return is close to zero."
+                )
+
+            if volatility > 0.025:
+                reasons.append(
+                    "Recent daily volatility is high, widening the scenario range."
+                )
+            else:
+                reasons.append(
+                    "Recent daily volatility is relatively lower than the model's high-volatility threshold."
+                )
+
+            st.markdown('<div class="panel">', unsafe_allow_html=True)
+
+            for reason in reasons:
+                st.markdown(f"• {reason}")
+
+            st.markdown("</div>", unsafe_allow_html=True)
+
+            # RISK NOTICE
+            st.markdown("""
+            <div class="panel">
+                <div class="panel-title">⚠️ Forecast limitations</div>
+                <div class="panel-subtitle" style="line-height:1.9;">
+                    • This is a simple historical average-return model.<br>
+                    • It does not use company financial statements or news.<br>
+                    • The scenario range is not a statistical confidence interval.<br>
+                    • Signal strength is not a calibrated probability.<br>
+                    • The model can be wrong, especially during sudden market events.
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            st.caption(
+                "Source: Yahoo Finance historical prices. "
+                "For educational research only, not investment advice."
+            )
+
+    else:
+        st.info(
+            "Choose a stock and forecast period, then click Generate Forecast."
+        )
+
+    if st.button("← Back to Dashboard"):
+        st.session_state.active_page = "Dashboard"
+        st.rerun()
+
 elif st.session_state.active_page != "Dashboard":
 
     st.markdown(f"""
