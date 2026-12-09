@@ -193,7 +193,7 @@ The order below is intentional. Complete the highest-risk foundations before add
 - [x] Calculate proxy maximum drawdown from the same weighted return series.
 - [ ] Reconstruct daily paper-portfolio equity using actual transaction dates and historical prices.
 - [ ] Include cash flows, deposits, withdrawals and rebalancing in the account equity curve.
-- [ ] Enforce the selected risk-manager single-stock exposure limit directly in the paper-trade workflow.
+- [x] Enforce the selected risk-manager single-stock exposure limit directly in the paper-trade workflow.
 - [ ] Add sector exposure only after a reliable, transparent sector mapping is available.
 - Test rate, broad-market, and concentrated-position shocks separately.
 - Label all stress tests as scenarios, not predictions.
