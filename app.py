@@ -724,6 +724,56 @@ div[data-testid="stSidebar"] [role="radiogroup"] label[data-checked="true"] {
 [data-testid="stTable"] {
     background: #ffffff !important;
 }
+
+</style>
+""", unsafe_allow_html=True)
+
+# -----------------------------------------
+# PRODUCT POLISH: RESPONSIVE, EVIDENCE-FIRST VISUAL SYSTEM
+# -----------------------------------------
+
+st.markdown("""
+<style>
+.block-container { max-width: 1480px; padding-left: clamp(1rem, 3vw, 2.8rem); padding-right: clamp(1rem, 3vw, 2.8rem); }
+.hero { border-radius: 26px !important; padding: clamp(25px, 4vw, 48px) !important; position: relative; }
+.hero h1 { font-size: clamp(2.2rem, 5vw, 4rem) !important; letter-spacing: -0.055em; max-width: 780px; }
+.hero p { max-width: 690px; font-size: 1rem !important; }
+.section-heading { margin-top: 2rem !important; margin-bottom: .9rem !important; font-size: 1.2rem !important; letter-spacing: -.02em; }
+.metric-card, .panel, .stock-chip {
+    border-radius: 18px !important;
+    box-shadow: 0 8px 26px rgba(26, 48, 78, .055) !important;
+}
+.panel { padding: 20px !important; }
+.metric-card { min-height: 118px; padding: 18px !important; }
+.metric-value { letter-spacing: -.04em; }
+.stButton > button, .stFormSubmitButton > button {
+    border-radius: 12px !important; min-height: 44px; font-weight: 700 !important;
+    transition: transform .18s ease, box-shadow .18s ease !important;
+}
+.stButton > button:hover, .stFormSubmitButton > button:hover {
+    transform: translateY(-1px); box-shadow: 0 9px 22px rgba(30, 55, 90, .13) !important;
+}
+.stTextInput input, .stTextArea textarea, .stNumberInput input {
+    border-radius: 12px !important; min-height: 44px;
+}
+div[data-testid="stExpander"] { border: 1px solid #e2e9f2; border-radius: 14px; background: #fff; }
+div[data-testid="stDataFrame"] { border: 1px solid #e2e9f2; border-radius: 14px; overflow: hidden; }
+.signal-kicker { color: #4779b9; font-size: 11px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+.signal-pill { display: inline-block; padding: 7px 11px; border: 1px solid #dce7f5; border-radius: 999px; background: rgba(255,255,255,.78); color: #385574; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.signal-stat { background: #fff; border: 1px solid #e3eaf3; border-radius: 16px; padding: 16px 17px; min-height: 100px; box-shadow: 0 8px 22px rgba(36,58,86,.04); }
+.signal-stat strong { display:block; color:#1d2d43; font-size:19px; letter-spacing:-.03em; margin:7px 0 3px; }
+.signal-stat span { color:#718096; font-size:11px; line-height:1.5; }
+.workflow-card { background:#fff; border:1px solid #e2e9f2; border-radius:16px; padding:17px; min-height:150px; box-shadow:0 7px 20px rgba(36,58,86,.04); }
+.workflow-card .step { color:#4779b9; font-size:10px; font-weight:800; letter-spacing:.15em; }
+.workflow-card h4 { color:#1d2d43; font-size:15px; margin:9px 0 6px; }
+.workflow-card p { color:#718096; font-size:12px; line-height:1.6; margin:0; }
+.sidebar-brand-mark { width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:linear-gradient(135deg,#397ed5,#8b72e8); color:white; font-weight:900; margin-right:9px; }
+.footer { line-height:1.8; }
+@media (max-width: 760px) {
+  .hero { padding: 24px !important; }
+  .hero-orb { width: 100px; height: 100px; right: 3%; opacity: .55; }
+  .section-heading { font-size: 1.05rem !important; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -3127,250 +3177,200 @@ elif st.session_state.active_page != "Dashboard":
 now = datetime.now().strftime("%A, %d %B %Y")
 
 st.markdown(f"""
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 18px;">
     <div>
-        <div class="mini-label">YOUR FINANCIAL COMMAND CENTRE</div>
-        <div style="font-size:13px;color:#8294b3;margin-top:5px;">{now}</div>
+        <div class="signal-kicker">SIGNALDESK AI / RESEARCH WORKSPACE</div>
+        <div style="font-size:13px;color:#718096;margin-top:5px;">{now} · Evidence before conviction</div>
     </div>
-    <div style="background:#13233b;border:1px solid #2c4265;padding:9px 14px;border-radius:30px;color:#8dbaff;font-size:12px;">
-        ✦ EVIDENCE-DRIVEN RESEARCH
-    </div>
+    <span class="signal-pill">✦ EVIDENCE-FIRST INTELLIGENCE</span>
 </div>
 """, unsafe_allow_html=True)
-
-# HERO SECTION
 
 st.markdown("""
 <div class="hero">
     <div class="hero-orb"></div>
-    <div class="hero-kicker">✦ THINK BEYOND THE MARKET</div>
-    <h1>Research smarter.<br>Invest with evidence.</h1>
+    <div class="hero-kicker">THE NEXT GENERATION OF FINANCIAL RESEARCH</div>
+    <h1>Don't just follow the signal.<br>Interrogate the evidence.</h1>
     <p>
-        Explore companies, compare market perspectives, screen suspicious
-        information and understand portfolio risk — all in one place.
+        SignalDesk brings market research, claim screening, competing perspectives,
+        probability-based forecasts and paper-portfolio risk into one transparent workflow.
+        Every conclusion should be questioned. Every source should be traceable.
     </p>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:18px;">
+        <span class="signal-pill">SOURCE-AWARE</span>
+        <span class="signal-pill">UNCERTAINTY-LED</span>
+        <span class="signal-pill">PAPER-TRADING ONLY</span>
+    </div>
 </div>
 """, unsafe_allow_html=True)
 
-# STOCK SEARCH
+hero_action_a, hero_action_b, hero_action_c = st.columns([1, 1, 1.2])
+with hero_action_a:
+    st.button("⌕  Start company research", key="hero_start_research", use_container_width=True,
+              on_click=navigate_to_page, args=("AI Research",))
+with hero_action_b:
+    st.button("◎  Inspect a claim", key="hero_claim_review", use_container_width=True,
+              on_click=navigate_to_page, args=("Intelligence Trace",))
+with hero_action_c:
+    st.button("↗  Open the forecast centre", key="hero_forecast", use_container_width=True,
+              on_click=navigate_to_page, args=("Forecast Centre",))
 
-st.markdown('<div class="section-heading">⌕ What do you want to research?</div>',
-            unsafe_allow_html=True)
+st.markdown('<div class="section-heading">A research desk built around trust</div>', unsafe_allow_html=True)
+pillar_cols = st.columns(4)
+pillars = [
+    ("10", "Connected workspaces", "A single flow from research to portfolio risk."),
+    ("Evidence-first", "Claim intelligence", "Source passages stay visible beside conclusions."),
+    ("Walk-forward", "Forecast evaluation", "Chronological testing with benchmark comparison."),
+    ("Paper-only", "Risk-aware practice", "Explore decisions without placing real orders.")
+]
+for col, item in zip(pillar_cols, pillars):
+    with col:
+        st.markdown(f"""
+        <div class="signal-stat">
+            <span>{item[1].upper()}</span>
+            <strong>{item[0]}</strong>
+            <span>{item[2]}</span>
+        </div>
+        """, unsafe_allow_html=True)
 
+st.markdown('<div class="section-heading">Find a company to investigate</div>', unsafe_allow_html=True)
 with st.form("stock_search_form"):
     search_col, button_col = st.columns([4, 1])
-
     with search_col:
         stock_symbol = st.text_input(
             "Company or stock symbol",
+            value=st.session_state.get("selected_stock", ""),
             placeholder="Try RELIANCE.NS, TCS.NS, INFY.NS or AAPL..."
         )
-
     with button_col:
         st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-        start_research = st.form_submit_button(
-            "✦ Start Research",
-            use_container_width=True
-        )
-
+        start_research = st.form_submit_button("Start research →", use_container_width=True)
     if start_research:
         cleaned_symbol = stock_symbol.strip().upper()
-
         if cleaned_symbol:
             st.session_state.selected_stock = cleaned_symbol
             navigate_to_page("AI Research")
             st.rerun()
         else:
-            st.warning("Please enter a company or stock symbol.")
+            st.warning("Enter a company symbol to continue.")
 
-if st.session_state.selected_stock:
-    st.caption(
-        f"Current research symbol: {st.session_state.selected_stock}"
-    )
+st.caption("For NSE listings, use the .NS suffix (for example, RELIANCE.NS). Quotes are provided by Yahoo Finance and may be delayed or unavailable.")
 
-st.caption(
-    "Indian stocks: add .NS for NSE symbols, for example RELIANCE.NS. "
-    "Submitting a symbol opens the AI Research workspace."
-)
-
-# MARKET OVERVIEW
-
-st.markdown('<div class="section-heading">◈ Market pulse</div>',
-            unsafe_allow_html=True)
-
-st.caption("Market quotes are retrieved from Yahoo Finance and may be delayed or unavailable.")
-
+st.markdown('<div class="section-heading">Market pulse</div>', unsafe_allow_html=True)
+st.caption("Latest available index quotes · Not an execution feed or investment recommendation.")
 market_cols = st.columns(4)
-
-market_items = [
-    ("NIFTY 50", "^NSEI"),
-    ("SENSEX", "^BSESN"),
-    ("S&P 500", "^GSPC"),
-    ("NASDAQ", "^IXIC")
-]
-
+market_items = [("NIFTY 50", "^NSEI"), ("SENSEX", "^BSESN"), ("S&P 500", "^GSPC"), ("NASDAQ", "^IXIC")]
 for col, item in zip(market_cols, market_items):
     with col:
         show_market_card(item[0], item[1])
 
-# MAIN CONTENT COLUMNS
-
-st.markdown('<div class="section-heading">✧ Your research workspace</div>',
-            unsafe_allow_html=True)
-
-left_col, right_col = st.columns([1.55, 1])
+st.markdown('<div class="section-heading">Your research desk</div>', unsafe_allow_html=True)
+left_col, right_col = st.columns([1.45, 1])
 
 with left_col:
     st.markdown("""
     <div class="panel">
-        <div class="panel-title">📈 Market explorer</div>
-        <div class="panel-subtitle">Explore recent NIFTY 50 price movement</div>
+        <div class="panel-title">◈ NIFTY 50 market explorer</div>
+        <div class="panel-subtitle">One-month historical closing-price view · Source: Yahoo Finance</div>
     </div>
     """, unsafe_allow_html=True)
-
     chart_data = get_chart_data("^NSEI")
-
     if not chart_data.empty:
-        st.line_chart(
-            chart_data,
-            y="Close",
-            use_container_width=True
-        )
-        st.caption("Source: Yahoo Finance • Approximate one-month historical view")
+        st.line_chart(chart_data, y="Close", use_container_width=True)
     else:
-        st.warning("The market chart could not be loaded. Please try again later.")
+        st.warning("The market chart is temporarily unavailable. Other research tools remain accessible.")
 
     st.markdown("""
     <div class="panel">
-        <div class="panel-title">🧠 How SignalDesk AI works</div>
-        <div class="panel-subtitle">A research process designed to challenge assumptions</div>
-        <br>
-        <div style="color:#8bbaff;font-size:13px;font-weight:700;">01 — RESEARCH</div>
-        <div style="color:#c0cde2;font-size:13px;">Collect market information, company news and evidence.</div>
-        <br>
-        <div style="color:#ad91ff;font-size:13px;font-weight:700;">02 — DEBATE</div>
-        <div style="color:#c0cde2;font-size:13px;">Compare rule-based bullish, bearish and neutral signals.</div>
-        <br>
-        <div style="color:#49d6a5;font-size:13px;font-weight:700;">03 — VERIFY & FORECAST</div>
-        <div style="color:#c0cde2;font-size:13px;">Check sources, assess risk and produce a reasoned forecast.</div>
+        <div class="panel-title">The SignalDesk decision path</div>
+        <div class="panel-subtitle">A visible chain from raw information to a reviewable decision</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px;">
+            <div class="workflow-card"><div class="step">01 / CAPTURE</div><h4>Collect the claim</h4><p>Record the exact headline, ticker, source and relevant passage.</p></div>
+            <div class="workflow-card"><div class="step">02 / SCREEN</div><h4>Challenge the source</h4><p>Flag urgency, promotional language, duplicates and suspicious instructions.</p></div>
+            <div class="workflow-card"><div class="step">03 / ASSESS</div><h4>Review the evidence</h4><p>Keep supporting, contradicting and unreviewed material distinct.</p></div>
+            <div class="workflow-card"><div class="step">04 / QUANTIFY</div><h4>Measure uncertainty</h4><p>Compare forecasts and inspect portfolio exposure and stress scenarios.</p></div>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
 with right_col:
     st.markdown("""
     <div class="panel">
-        <div class="panel-title">⭐ Your watchlist</div>
-        <div class="panel-subtitle">Keep an eye on companies you follow</div>
+        <div class="panel-title">★ Watchlist</div>
+        <div class="panel-subtitle">Your selected companies at a glance</div>
     </div>
     """, unsafe_allow_html=True)
-
-    new_watch = st.text_input(
-        "Add a stock symbol",
-        placeholder="Example: WIPRO.NS",
-        key="new_watch_input"
-    )
-
-    if st.button("＋ Add to watchlist", use_container_width=True):
+    new_watch = st.text_input("Add a stock symbol", placeholder="Example: WIPRO.NS", key="new_watch_input")
+    if st.button("＋ Add to watchlist", use_container_width=True, key="add_watchlist_dashboard"):
         new_watch = new_watch.strip().upper()
-
         if new_watch and new_watch not in st.session_state.watchlist:
             st.session_state.watchlist.append(new_watch)
             st.rerun()
         elif new_watch:
             st.warning("This stock is already in your watchlist.")
-
     if st.session_state.watchlist:
         for i, stock in enumerate(st.session_state.watchlist):
             price, change, percent = get_market_quote(stock)
-
             if price is None:
-                price_text = "Price unavailable"
-                change_text = "—"
-                change_class = "neutral"
+                price_text, change_text, change_class = "Price unavailable", "—", "neutral"
             else:
                 price_text = f"₹{price:,.2f}"
                 change_text = f"{percent:+.2f}%"
                 change_class = "positive" if percent >= 0 else "negative"
-
             st.markdown(f"""
             <div class="stock-chip">
-                <div style="display:flex;justify-content:space-between;">
-                    <div>
-                        <div class="stock-symbol">{stock}</div>
-                        <div class="stock-note">{price_text}</div>
-                    </div>
-                    <div class="{change_class}" style="font-weight:700;">
-                        {change_text}
-                    </div>
+                <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                    <div><div class="stock-symbol">{escape(stock)}</div><div class="stock-note">{price_text}</div></div>
+                    <div class="{change_class}" style="font-weight:800;">{change_text}</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
-
             if st.button("Remove " + stock, key=f"remove_{i}"):
                 st.session_state.watchlist.remove(stock)
                 st.rerun()
     else:
-        st.info("Your watchlist is empty. Add a stock symbol above.")
+        st.info("Your watchlist is empty. Add a symbol to begin.")
 
     st.markdown("""
     <div class="panel">
-        <div class="panel-title">🛡️ Research principles</div>
-        <div style="color:#b9c7dd;font-size:13px;line-height:1.8;">
-            ✓ Evidence before opinions<br>
-            ✓ Verify news before trusting it<br>
-            ✓ Show uncertainty honestly<br>
-            ✓ Paper trading only<br>
-            ✓ Explain risks in simple language
+        <div class="panel-title">What makes this different?</div>
+        <div style="color:#52647b;font-size:13px;line-height:1.9;">
+            ✓ Sources and passages stay visible<br>
+            ✓ Suspicious claims are flagged, not declared false<br>
+            ✓ Forecasts are estimates, not promises<br>
+            ✓ Risk scenarios are explained<br>
+            ✓ Real-money trading is disabled
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-# BOTTOM FEATURE CARDS
-
-st.markdown('<div class="section-heading">⚡ Explore the intelligence tools</div>',
-            unsafe_allow_html=True)
-
+st.markdown('<div class="section-heading">Explore the intelligence workspaces</div>', unsafe_allow_html=True)
 feature_cols = st.columns(3)
-
 features = [
-    ("🤖", "Multi-Agent Debate", "Let different AI perspectives challenge the same stock thesis.", "Agent Debate"),
-    ("🔍", "News Integrity", "Identify suspicious claims, rumours and unverified headlines.", "News Verification"),
-    ("📊", "Risk Intelligence", "Understand volatility, drawdowns and portfolio exposure.", "Risk Manager")
+    ("01", "Research & evidence", "Explore a company and inspect the source material linked to its research.", "AI Research"),
+    ("02", "Bull / bear debate", "Compare rule-based bullish, bearish and neutral perspectives before the judge summary.", "Agent Debate"),
+    ("03", "News integrity", "Screen headlines and submitted claims for manipulation signals and missing context.", "News Verification"),
+    ("04", "Forecast accountability", "Review walk-forward metrics and check matured forecast outcomes.", "Forecast History"),
+    ("05", "Paper portfolio", "Simulate positions with virtual capital and inspect your holdings.", "Paper Portfolio"),
+    ("06", "Risk manager", "Explore concentration, historical volatility and illustrative stress scenarios.", "Risk Manager")
 ]
-
-for col, feature in zip(feature_cols, features):
-    with col:
+for idx, feature in enumerate(features):
+    with feature_cols[idx % 3]:
         st.markdown(f"""
-        <div class="panel" style="min-height:160px;">
-            <div style="font-size:27px;">{feature[0]}</div>
-            <div class="panel-title" style="margin-top:10px;">{feature[1]}</div>
-            <div class="panel-subtitle" style="line-height:1.7;">{feature[2]}</div>
+        <div class="panel" style="min-height:150px;">
+            <div class="signal-kicker">{feature[0]} / WORKSPACE</div>
+            <div class="panel-title" style="margin-top:9px;">{feature[1]}</div>
+            <div class="panel-subtitle" style="line-height:1.7;margin-top:7px;">{feature[2]}</div>
         </div>
         """, unsafe_allow_html=True)
-
-        st.button(
-            "Explore →",
-            key=f"feature_{feature[3]}",
-            use_container_width=True,
-            on_click=navigate_to_page,
-            args=(feature[3],)
-        )
-
-# FOOTER
+        st.button("Open workspace →", key=f"workspace_{feature[3]}", use_container_width=True,
+                  on_click=navigate_to_page, args=(feature[3],))
 
 st.markdown("""
 <hr>
 <div class="footer">
-    <b>SIGNALDESK AI</b> &nbsp; | &nbsp; Intelligence over speculation.<br><br>
-    For educational and research purposes only. Not investment advice.
-    No real-money trading is supported.
+    <b>SIGNALDESK AI</b> &nbsp; · &nbsp; Intelligence over speculation.<br>
+    Educational research prototype only. Not investment advice. Forecasts are experimental estimates.
+    No real-money trading is supported. Market data may be delayed or unavailable.
 </div>
 """, unsafe_allow_html=True)
-
-       
-   
-
-
-                
-              
-                           
