@@ -1,0 +1,57 @@
+import unittest
+from unittest.mock import patch
+
+from ai_agents import (
+    AgentProviderError,
+    _clean_agent_output,
+    _extract_json,
+    run_multi_agent_debate,
+)
+
+
+class AIAgentTests(unittest.TestCase):
+    def test_extract_json_from_plain_and_fenced_output(self):
+        self.assertEqual(_extract_json('{"stance":"BULLISH"}')["stance"], "BULLISH")
+        self.assertEqual(_extract_json('```json\n{"stance":"BEARISH"}\n```')["stance"], "BEARISH")
+
+    def test_invalid_json_raises_provider_error(self):
+        with self.assertRaises(AgentProviderError):
+            _extract_json("not json")
+
+    def test_citations_are_restricted_to_supplied_record_ids(self):
+        result = _clean_agent_output(
+            {
+                "stance": "MIXED",
+                "summary": "Conflicting material.",
+                "cited_record_ids": ["evidence-1", "invented-id"],
+                "key_points": ["Point one"],
+            },
+            {"evidence-1"},
+        )
+        self.assertEqual(result["cited_record_ids"], ["evidence-1"])
+        self.assertEqual(result["key_points"], ["Point one"])
+
+    def test_four_role_calls_produce_judge_and_transparency_note(self):
+        fake = {
+            "stance": "UNRESOLVED",
+            "summary": "Insufficient evidence.",
+            "key_points": ["Need primary filings."],
+            "uncertainties": ["Source authenticity."],
+            "cited_record_ids": ["e1"],
+            "probability_up": 0.52,
+        }
+        with patch("ai_agents._call_gemini", return_value=fake) as call:
+            result = run_multi_agent_debate(
+                "test-key",
+                "ABC",
+                {"momentum_pct": 1.2},
+                [{"record_id": "e1", "passage": "Revenue grew."}],
+            )
+        self.assertEqual(call.call_count, 4)
+        self.assertEqual(set(result["roles"]), {"Bull", "Bear", "Skeptic"})
+        self.assertEqual(result["judge"]["probability_up"], 0.52)
+        self.assertIn("not four independent models", result["note"])
+
+
+if __name__ == "__main__":
+    unittest.main()
