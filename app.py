@@ -2747,7 +2747,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                     current_position["quantity"] * buy_price
                 )
                 maximum_position = (
-                    INITIAL_CAPITAL * max_stock_exposure / 100
+                    total_portfolio_value * max_stock_exposure / 100
                 )
 
                 new_position_value = current_position_value + trade_cost
@@ -2762,7 +2762,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                         other_price = get_paper_price(other_symbol) or other_details["average_price"]
                         current_sector_value += other_details["quantity"] * other_price
                 new_sector_value = current_sector_value + trade_cost
-                maximum_sector_value = INITIAL_CAPITAL * max_sector_exposure / 100
+                maximum_sector_value = total_portfolio_value * max_sector_exposure / 100
 
                 if trade_cost > cash:
 
@@ -2985,8 +2985,8 @@ elif st.session_state.active_page == "Paper Portfolio":
 
     st.caption(
         "Educational simulation only. No real orders are placed. "
-        "Market prices may be delayed. Portfolio data is stored "
-        "in Streamlit session state and may reset when the session ends."
+        "Market prices may be delayed. Portfolio state is saved to a local "
+        "workspace SQLite file; hosted container rebuilds may reset that file."
     )
 
 elif st.session_state.active_page == "Risk Manager":
@@ -3383,8 +3383,7 @@ elif st.session_state.active_page == "Risk Manager":
 
     st.caption(
         "SignalDesk AI Risk Manager | Educational simulation only. "
-        "Sector exposure is not currently calculated because reliable "
-        "sector classification is not connected."
+        "Sector labels are manually selected and are not automatically verified."
     )
 
 elif st.session_state.active_page != "Dashboard":
