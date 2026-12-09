@@ -39,7 +39,7 @@ flowchart TD
 | News Verification | Screens Google News RSS headlines for selected warning signals | Does not authenticate publishers or verify article contents |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments | Records are session-scoped and assessments are user-entered |
 | Paper Portfolio | Simulated cash, holdings, trades and P/L | No real orders; state may reset with the session |
-| Risk Manager | Exposure, volatility, drawdown illustration and stress scenarios | Sector classification and transaction-level historical equity reconstruction are not yet implemented |
+| Risk Manager | Exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector classification is not connected |
 
 ## Evidence and safety principles
 
