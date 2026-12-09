@@ -3543,6 +3543,7 @@ with right_col:
         new_watch = new_watch.strip().upper()
         if new_watch and new_watch not in st.session_state.watchlist:
             st.session_state.watchlist.append(new_watch)
+            persist_workspace_state("watchlist")
             st.rerun()
         elif new_watch:
             st.warning("This stock is already in your watchlist.")
@@ -3565,6 +3566,7 @@ with right_col:
             """, unsafe_allow_html=True)
             if st.button("Remove " + stock, key=f"remove_{i}"):
                 st.session_state.watchlist.remove(stock)
+                persist_workspace_state("watchlist")
                 st.rerun()
     else:
         st.info("Your watchlist is empty. Add a symbol to begin.")
