@@ -395,8 +395,7 @@ with st.sidebar:
         "News Verification",
         "Evidence Centre",
         "Paper Portfolio",
-        "Risk Manager",
-        "Forecast History"
+        "Risk Manager"
     ]
 
     selected_page = st.radio(
@@ -1102,6 +1101,20 @@ if st.session_state.active_page == "AI Research":
         else:
             st.info("No news articles were returned. Try again later.")
 
+        # Evidence context is displayed alongside research; it does not change technical indicators.
+        research_evidence = evidence_for_symbol(st.session_state.get("evidence_records", []), symbol)
+        if research_evidence:
+            st.markdown('<div class="section-heading">📚 Linked evidence context</div>', unsafe_allow_html=True)
+            research_evidence_summary = summarize_evidence(research_evidence)
+            st.metric("Evidence records available", research_evidence_summary["total"])
+            st.warning(f"{research_evidence_summary['balance']}. Assessments are user-entered and require human review; this context does not alter the technical signals.")
+            for evidence_item in research_evidence[:5]:
+                with st.expander(evidence_item.get("source_title", "Evidence source")):
+                    st.write(evidence_item.get("claim", ""))
+                    st.write(evidence_item.get("passage", ""))
+                    if evidence_item.get("source_url"):
+                        st.markdown(f"[Open source]({evidence_item['source_url']})")
+
         # RESEARCH SUMMARY
         st.markdown('<div class="section-heading">✦ Research desk summary</div>',
                     unsafe_allow_html=True)
@@ -1424,6 +1437,19 @@ elif st.session_state.active_page == "Agent Debate":
                     st.markdown(f"⚪ {point}")
 
                 st.markdown("</div>", unsafe_allow_html=True)
+
+            # Show relevant human-entered evidence alongside the technical debate.
+            debate_evidence = evidence_for_symbol(st.session_state.get("evidence_records", []), symbol)
+            if debate_evidence:
+                st.markdown('<div class="section-heading">📚 Evidence available to the Judge</div>', unsafe_allow_html=True)
+                debate_summary = summarize_evidence(debate_evidence)
+                st.info(f"{debate_summary['balance']} · {debate_summary['total']} evidence record(s). Assessments are user-entered and require human review.")
+                for evidence_item in debate_evidence[:5]:
+                    with st.expander(evidence_item.get("source_title", "Evidence source")):
+                        st.write(evidence_item.get("claim", ""))
+                        st.write(evidence_item.get("passage", ""))
+                        if evidence_item.get("source_url"):
+                            st.markdown(f"[Open source]({evidence_item['source_url']})")
 
             # JUDGE VERDICT
             st.markdown(
@@ -2049,6 +2075,11 @@ elif st.session_state.active_page == "Evidence Centre":
             placeholder="Example: The company reported higher revenue..."
         )
 
+        evidence_symbol = st.text_input(
+            "Related company or ticker (optional)",
+            placeholder="Example: TCS.NS"
+        )
+
         source_title = st.text_input(
             "Source or document title",
             placeholder="Example: Quarterly results announcement"
@@ -2109,7 +2140,10 @@ elif st.session_state.active_page == "Evidence Centre":
         else:
 
             record = {
+                "record_id": str(uuid4()),
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "claim": claim.strip(),
+                "symbol": evidence_symbol.strip().upper(),
                 "source_title": source_title.strip(),
                 "source_url": source_url.strip(),
                 "passage": passage.strip(),
@@ -2130,21 +2164,16 @@ elif st.session_state.active_page == "Evidence Centre":
 
     total = len(records)
 
-    supported = sum(
-        1 for item in records
-        if item["status"] == "Supports the claim"
-    )
-
-    contradicted = sum(
-        1 for item in records
-        if item["status"] == "Contradicts the claim"
-    )
+    evidence_summary = summarize_evidence(records)
+    supported = evidence_summary["counts"]["Supports the claim"]
+    contradicted = evidence_summary["counts"]["Contradicts the claim"]
 
     col1, col2, col3 = st.columns(3)
 
     col1.metric("Total records", total)
     col2.metric("Supporting records", supported)
     col3.metric("Contradicting records", contradicted)
+    st.info(f"Evidence balance: {evidence_summary['balance']}. {evidence_summary['note']}")
 
     if not records:
 
@@ -2163,7 +2192,7 @@ elif st.session_state.active_page == "Evidence Centre":
         filtered_records = [
             item for item in records
             if search_term.lower() in (
-                item["claim"] + " " + item["source_title"]
+                item["claim"] + " " + item["source_title"] + " " + item.get("symbol", "")
             ).lower()
         ]
 
@@ -2174,6 +2203,7 @@ elif st.session_state.active_page == "Evidence Centre":
             ):
 
                 st.markdown(f"**Source:** {item['source_title']}")
+                st.caption(f"Related symbol: {item.get('symbol') or 'Not specified'}")
 
                 st.markdown(f"**Type:** {item['evidence_type']}")
 
