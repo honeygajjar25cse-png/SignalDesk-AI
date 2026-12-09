@@ -2648,7 +2648,7 @@ elif st.session_state.active_page == "Risk Manager":
     # Risk limits
     st.subheader("⚙️ Risk Limits")
 
-    col1, col2, col3, col4 = st.columns(4)
+    col1, col2, col3 = st.columns(3)
 
     with col1:
         max_stock_exposure = st.number_input(
@@ -2659,14 +2659,6 @@ elif st.session_state.active_page == "Risk Manager":
         )
 
     with col2:
-        max_sector_exposure = st.number_input(
-            "Maximum sector exposure (%)",
-            min_value=10,
-            max_value=100,
-            value=40
-        )
-
-    with col3:
         stress_loss = st.selectbox(
             "Stress test scenario",
             [-5, -10, -15, -20, -30],
@@ -2674,7 +2666,7 @@ elif st.session_state.active_page == "Risk Manager":
             format_func=lambda x: f"{x}% market fall"
         )
 
-    with col4:
+    with col3:
         risk_free_rate = st.number_input(
             "Annual risk-free assumption (%)",
             min_value=0.0,
@@ -2682,6 +2674,8 @@ elif st.session_state.active_page == "Risk Manager":
             value=0.0,
             step=0.25
         )
+
+    st.caption("Sector exposure is not shown as an enforced limit because reliable sector classification is not connected.")
 
     st.markdown("---")
 
@@ -2868,10 +2862,11 @@ elif st.session_state.active_page == "Risk Manager":
                 )
 
                 st.line_chart(
-                    pd.DataFrame({
-                        "Growth of ₹1 (proxy)": equity_index,
-                        "Drawdown (%)": drawdown
-                    }),
+                    equity_index.rename("Growth of ₹1 (proxy)"),
+                    use_container_width=True
+                )
+                st.line_chart(
+                    drawdown.rename("Drawdown (%)"),
                     use_container_width=True
                 )
                 st.caption(
