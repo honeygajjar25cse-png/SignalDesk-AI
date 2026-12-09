@@ -2526,6 +2526,7 @@ elif st.session_state.active_page == "Paper Portfolio":
             "Symbol": symbol,
             "Quantity": quantity,
             "Average Buy Price": round(average_price, 2),
+            "Sector": details.get("sector", "Other / Unclassified"),
             "Latest Price": round(current_price, 2),
             "Current Value": round(current_value, 2),
             "P/L": round(profit_loss, 2)
@@ -2590,6 +2591,19 @@ elif st.session_state.active_page == "Paper Portfolio":
                 value=1,
                 step=1
             )
+            sector_options = [
+                "Technology", "Financial Services", "Energy", "Consumer",
+                "Healthcare", "Industrials", "Materials", "Utilities",
+                "Telecom", "Other / Unclassified"
+            ]
+            existing_sector = positions.get(buy_symbol, {}).get("sector", "Other / Unclassified")
+            sector_index = sector_options.index(existing_sector) if existing_sector in sector_options else len(sector_options) - 1
+            buy_sector = st.selectbox(
+                "Sector classification (manual)",
+                sector_options,
+                index=sector_index,
+                help="Choose the sector yourself. SignalDesk does not automatically verify sector classifications."
+            )
 
             buy_clicked = st.form_submit_button(
                 "Buy with Virtual Money",
@@ -2614,11 +2628,22 @@ elif st.session_state.active_page == "Paper Portfolio":
                     buy_symbol,
                     {
                         "quantity": 0,
-                        "average_price": 0.0
+                        "average_price": 0.0,
+                        "sector": buy_sector
                     }
                 )
 
-                # Apply the same single-stock exposure limit configured in Risk Manager.
+                old_quantity = current_position["quantity"]
+                current_sector = current_position.get("sector", "Other / Unclassified")
+                if old_quantity > 0 and current_sector not in ("Other / Unclassified", buy_sector):
+                    st.error(
+                        f"{buy_symbol} is already assigned to {current_sector}. "
+                        "Sell the existing position before assigning it to a different sector."
+                    )
+                    st.stop()
+                assigned_sector = buy_sector if current_sector == "Other / Unclassified" else current_sector
+
+                # Apply stock and manually classified sector limits from Risk Manager.
                 max_stock_exposure = float(
                     st.session_state.get("risk_max_stock_exposure", 20)
                 )
@@ -2629,9 +2654,19 @@ elif st.session_state.active_page == "Paper Portfolio":
                     INITIAL_CAPITAL * max_stock_exposure / 100
                 )
 
-                new_position_value = (
-                    current_position_value + trade_cost
+                new_position_value = current_position_value + trade_cost
+                max_sector_exposure = float(
+                    st.session_state.get("risk_max_sector_exposure", 40)
                 )
+                current_sector_value = current_position_value
+                for other_symbol, other_details in positions.items():
+                    if other_symbol == buy_symbol:
+                        continue
+                    if other_details.get("sector", "Other / Unclassified") == assigned_sector:
+                        other_price = get_paper_price(other_symbol) or other_details["average_price"]
+                        current_sector_value += other_details["quantity"] * other_price
+                new_sector_value = current_sector_value + trade_cost
+                maximum_sector_value = INITIAL_CAPITAL * max_sector_exposure / 100
 
                 if trade_cost > cash:
 
@@ -2643,6 +2678,13 @@ elif st.session_state.active_page == "Paper Portfolio":
                         f"Trade rejected: this purchase would exceed your "
                         f"{max_stock_exposure:.0f}% single-stock exposure limit "
                         "configured in Risk Manager."
+                    )
+
+                elif new_sector_value > maximum_sector_value:
+                    st.error(
+                        f"Trade rejected: {assigned_sector} exposure would exceed "
+                        f"your {max_sector_exposure:.0f}% sector limit. "
+                        "Review Risk Manager settings."
                     )
 
                 else:
@@ -2660,7 +2702,8 @@ elif st.session_state.active_page == "Paper Portfolio":
 
                     positions[buy_symbol] = {
                         "quantity": new_quantity,
-                        "average_price": new_average
+                        "average_price": new_average,
+                        "sector": assigned_sector
                     }
 
                     st.session_state.paper_cash -= trade_cost
@@ -2878,7 +2921,7 @@ elif st.session_state.active_page == "Risk Manager":
     # Risk limits
     st.subheader("⚙️ Risk Limits")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
 
     with col1:
         max_stock_exposure = st.number_input(
@@ -2891,6 +2934,16 @@ elif st.session_state.active_page == "Risk Manager":
         persist_workspace_state("risk_max_stock_exposure")
 
     with col2:
+        max_sector_exposure = st.number_input(
+            "Maximum sector exposure (%)",
+            min_value=10,
+            max_value=100,
+            step=5,
+            key="risk_max_sector_exposure"
+        )
+        persist_workspace_state("risk_max_sector_exposure")
+
+    with col3:
         stress_loss = st.selectbox(
             "Stress test scenario",
             [-5, -10, -15, -20, -30],
@@ -2898,7 +2951,7 @@ elif st.session_state.active_page == "Risk Manager":
             format_func=lambda x: f"{x}% market fall"
         )
 
-    with col3:
+    with col4:
         risk_free_rate = st.number_input(
             "Annual risk-free assumption (%)",
             min_value=0.0,
@@ -2907,7 +2960,7 @@ elif st.session_state.active_page == "Risk Manager":
             step=0.25
         )
 
-    st.caption("This single-stock limit is shared with Paper Portfolio and enforced when a new buy order is submitted. Sector exposure is not enforced because reliable sector classification is not connected.")
+    st.caption("Single-stock and manually assigned sector limits are shared with Paper Portfolio and enforced when new buy orders are submitted. Sector labels are user-selected, not automatically verified.")
 
     st.markdown("---")
 
@@ -2959,6 +3012,7 @@ elif st.session_state.active_page == "Risk Manager":
             "Quantity": quantity,
             "Market Value": market_value,
             "Average Price": average_price,
+            "Sector": details.get("sector", "Other / Unclassified"),
             "Current Price": current_price,
             "Volatility (%)": volatility
         })
@@ -3029,11 +3083,30 @@ elif st.session_state.active_page == "Risk Manager":
                     "single-stock limit."
                 )
 
-        st.caption(
-            "Sector exposure is not calculated automatically in this "
-            "version because reliable sector classification has not "
-            "yet been connected."
+        sector_summary = (
+            risk_df.groupby("Sector", dropna=False)["Market Value"]
+            .sum()
+            .sort_values(ascending=False)
+            .rename("Market Value")
+            .to_frame()
         )
+        sector_summary["Exposure (%)"] = (
+            sector_summary["Market Value"] / total_value * 100 if total_value else 0
+        )
+        st.subheader("🏷️ Sector Exposure")
+        st.dataframe(sector_summary.round(2), use_container_width=True)
+        for sector_name, sector_row in sector_summary.iterrows():
+            if sector_row["Exposure (%)"] > max_sector_exposure:
+                st.error(
+                    f"{sector_name} exposure is {sector_row['Exposure (%)']:.1f}%, "
+                    f"above your {max_sector_exposure:.0f}% sector limit."
+                )
+            else:
+                st.success(
+                    f"{sector_name} exposure is within your "
+                    f"{max_sector_exposure:.0f}% sector limit."
+                )
+        st.caption("Sector labels are manually selected during paper buys. They are not automatically sourced or verified.")
 
         # Static-current-weight portfolio return proxy
         st.markdown("---")
