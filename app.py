@@ -1,609 +1,683 @@
-
 import streamlit as st
-import pandas as pd
 import yfinance as yf
-import feedparser
-from urllib.parse import quote
+import pandas as pd
 from datetime import datetime
 
-# ---------------- PAGE SETUP ----------------
+# -----------------------------------------
+# PAGE CONFIGURATION
+# -----------------------------------------
 
 st.set_page_config(
-    page_title="SignalDesk AI",
+    page_title="SignalDesk AI | Research Terminal",
     page_icon="📊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.title("📊 SignalDesk AI")
-st.caption("Autonomous Financial Research Desk | PromptWaves Hackathon 2026")
+# -----------------------------------------
+# SESSION STATE
+# -----------------------------------------
+
+if "watchlist" not in st.session_state:
+    st.session_state.watchlist = ["RELIANCE.NS", "TCS.NS", "INFY.NS"]
+
+if "selected_stock" not in st.session_state:
+    st.session_state.selected_stock = ""
+
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Dashboard"
+
+# -----------------------------------------
+# CUSTOM DESIGN
+# -----------------------------------------
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0b1020;
-    }
-    [data-testid="stMetric"] {
-        background: #151d30;
-        padding: 16px;
-        border-radius: 12px;
-        border: 1px solid #27334d;
-    }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
+}
+
+.stApp {
+    background:
+        radial-gradient(ellipse at 15% 0%, rgba(45, 85, 180, 0.18), transparent 35%),
+        radial-gradient(ellipse at 90% 10%, rgba(120, 65, 200, 0.13), transparent 30%),
+        #080d19;
+    color: #edf2ff;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1450px;
+}
+
+section[data-testid="stSidebar"] {
+    background: #0c1323;
+    border-right: 1px solid #1c2940;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #dce6fa;
+}
+
+.brand {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: #ffffff;
+}
+
+.brand span {
+    color: #65a5ff;
+}
+
+.brand-sub {
+    color: #8293b2;
+    font-size: 11px;
+    letter-spacing: 3px;
+    margin-top: -5px;
+}
+
+.hero {
+    background:
+        radial-gradient(circle at 85% 20%, rgba(100, 125, 255, .25), transparent 30%),
+        linear-gradient(120deg, #121f39, #15152d 65%, #211638);
+    border: 1px solid #34466d;
+    border-radius: 24px;
+    padding: 35px;
+    margin-bottom: 25px;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-kicker {
+    color: #83b7ff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+}
+
+.hero h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    color: white;
+    font-size: clamp(30px, 4vw, 48px);
+    line-height: 1.1;
+    margin: 12px 0;
+}
+
+.hero p {
+    color: #b4c2dc;
+    font-size: 15px;
+    max-width: 650px;
+    line-height: 1.7;
+}
+
+.hero-orb {
+    position: absolute;
+    right: 7%;
+    top: 15%;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(91, 153, 255, .35), rgba(91, 153, 255, .02) 70%);
+    border: 1px solid rgba(125, 166, 255, .18);
+    box-shadow: 0 0 70px rgba(76, 130, 255, .18);
+}
+
+.section-heading {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    color: #f2f6ff;
+    margin: 22px 0 12px 0;
+}
+
+.mini-label {
+    color: #8194b6;
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.metric-card {
+    background: linear-gradient(145deg, #121d31, #101727);
+    border: 1px solid #263653;
+    border-radius: 17px;
+    padding: 19px;
+    min-height: 125px;
+}
+
+.metric-name {
+    color: #93a5c5;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.metric-value {
+    color: #f4f7ff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 25px;
+    font-weight: 700;
+    margin-top: 10px;
+}
+
+.metric-change {
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.positive { color: #39d6a0; }
+.negative { color: #ff7185; }
+.neutral { color: #a7b5cc; }
+
+.panel {
+    background: #101a2b;
+    border: 1px solid #263653;
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.panel-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: #f3f6ff;
+    margin-bottom: 5px;
+}
+
+.panel-subtitle {
+    color: #8395b4;
+    font-size: 12px;
+}
+
+.stock-chip {
+    background: #172641;
+    border: 1px solid #2a4166;
+    border-radius: 12px;
+    padding: 13px;
+    margin-bottom: 9px;
+}
+
+.stock-symbol {
+    font-weight: 700;
+    color: #eaf1ff;
+}
+
+.stock-note {
+    font-size: 11px;
+    color: #879bbc;
+}
+
+.stButton > button {
+    background: linear-gradient(100deg, #347cf6, #7655e8);
+    color: white !important;
+    border: none;
+    border-radius: 11px;
+    font-weight: 700;
+    min-height: 42px;
+    transition: .2s ease;
+}
+
+.stButton > button:hover {
+    border: 1px solid #91baff;
+    box-shadow: 0 0 20px rgba(73, 130, 255, .3);
+    transform: translateY(-1px);
+}
+
+.stTextInput input {
+    background: #111d31 !important;
+    color: white !important;
+    border: 1px solid #304463 !important;
+    border-radius: 10px !important;
+}
+
+div[data-baseweb="select"] > div {
+    background: #111d31;
+    border-color: #304463;
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: #aab9d4;
+}
+
+.stTabs [aria-selected="true"] {
+    color: #7db3ff !important;
+}
+
+hr {
+    border-color: #263653;
+}
+
+.footer {
+    color: #687c9d;
+    font-size: 11px;
+    text-align: center;
+    padding: 25px 0 5px 0;
+}
+
+div[data-testid="stAlert"] {
+    border-radius: 12px;
+}
 </style>
 """, unsafe_allow_html=True)
 
-
-# ---------------- MARKET DATA ----------------
+# -----------------------------------------
+# MARKET DATA
+# -----------------------------------------
 
 @st.cache_data(ttl=300)
-def get_market_data(symbol):
+def get_market_quote(symbol):
     try:
-        data = yf.download(
-            symbol,
-            period="1y",
-            interval="1d",
-            auto_adjust=True,
-            progress=False,
-            threads=False
-        )
+        data = yf.Ticker(symbol).history(period="5d")
+
+        if data.empty or len(data) < 2:
+            return None, None, None
+
+        latest = float(data["Close"].iloc[-1])
+        previous = float(data["Close"].iloc[-2])
+
+        if previous == 0:
+            return latest, None, None
+
+        change = latest - previous
+        percent = (change / previous) * 100
+
+        return latest, change, percent
+
+    except Exception:
+        return None, None, None
+
+
+@st.cache_data(ttl=300)
+def get_chart_data(symbol):
+    try:
+        data = yf.Ticker(symbol).history(period="1mo")
 
         if data.empty:
-            return None
+            return pd.DataFrame()
 
-        # Handle different yfinance column formats
-        close = data["Close"]
-
-        if isinstance(close, pd.DataFrame):
-            close = close.iloc[:, 0]
-
-        result = pd.DataFrame({"Close": close}).dropna()
-
-        if len(result) < 50:
-            return None
-
-        return result
+        return data[["Close"]].dropna()
 
     except Exception:
-        return None
+        return pd.DataFrame()
 
 
-def research_agent(data):
-    close = data["Close"]
-
-    returns = close.pct_change().dropna()
-
-    return {
-        "price": float(close.iloc[-1]),
-        "sma20": float(close.tail(20).mean()),
-        "sma50": float(close.tail(50).mean()),
-        "momentum": float(
-            (close.iloc[-1] / close.iloc[-21] - 1) * 100
-        ),
-        "volatility": float(
-            returns.tail(30).std() * (252 ** 0.5) * 100
-        )
-    }
+def format_price(value):
+    if value is None:
+        return "Unavailable"
+    return f"₹{value:,.2f}"
 
 
-# ---------------- NEWS RESEARCH ----------------
+def show_market_card(title, symbol):
+    price, change, percent = get_market_quote(symbol)
 
-@st.cache_data(ttl=600)
-def get_company_news(symbol):
-    query = quote(symbol.replace(".NS", ""))
-    url = (
-        "https://news.google.com/rss/search?q="
-        + query
-        + "+stock+India&hl=en-IN&gl=IN&ceid=IN:en"
+    if price is None:
+        value_text = "Unavailable"
+        change_text = "Market data unavailable"
+        change_class = "neutral"
+    else:
+        value_text = f"{price:,.2f}"
+        change_text = f"{change:+,.2f} ({percent:+.2f}%)"
+        change_class = "positive" if change >= 0 else "negative"
+
+    st.markdown(f"""
+    <div class="metric-card">
+        <div class="metric-name">{title}</div>
+        <div class="metric-value">{value_text}</div>
+        <div class="metric-change {change_class}">{change_text}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# -----------------------------------------
+# SIDEBAR
+# -----------------------------------------
+
+with st.sidebar:
+    st.markdown("""
+    <div style="padding: 10px 0 25px 0;">
+        <div class="brand">SIGNAL<span>DESK</span></div>
+        <div class="brand-sub">INTELLIGENCE TERMINAL</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### WORKSPACE")
+
+    pages = [
+        "Dashboard",
+        "AI Research",
+        "Agent Debate",
+        "Forecast Centre",
+        "News Verification",
+        "Evidence Centre",
+        "Paper Portfolio",
+        "Risk Manager",
+        "Forecast History"
+    ]
+
+    selected_page = st.radio(
+        "Navigation",
+        pages,
+        index=pages.index(st.session_state.active_page),
+        label_visibility="collapsed"
     )
 
-    try:
-        feed = feedparser.parse(url)
-        articles = []
+    st.session_state.active_page = selected_page
 
-        for entry in feed.entries[:10]:
-            articles.append({
-                "title": entry.get("title", "Untitled"),
-                "link": entry.get("link", ""),
-                "published": entry.get("published", "Date unavailable")
-            })
+    st.divider()
 
-        return articles
+    st.markdown("### YOUR WATCHLIST")
 
-    except Exception:
-        return []
+    for stock in st.session_state.watchlist:
+        st.markdown(
+            f"<div class='stock-chip'>"
+            f"<div class='stock-symbol'>◈ {stock}</div>"
+            f"<div class='stock-note'>Click research to analyse</div>"
+            f"</div>",
+            unsafe_allow_html=True
+        )
 
+    st.divider()
 
-def sentiment_agent(articles):
-    positive_words = [
-        "growth", "profit", "surge", "strong", "gain",
-        "record", "upgrade", "expansion", "rise"
-    ]
+    st.markdown("""
+    <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
+        <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
+            SYSTEM STATUS
+        </div>
+        <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
+            ● Dashboard online
+        </div>
+        <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
+            Market data availability depends on the data provider.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-    negative_words = [
-        "loss", "fraud", "crash", "fall", "decline",
-        "downgrade", "debt", "investigation", "risk"
-    ]
+    st.caption("SignalDesk AI • Educational research only")
 
-    suspicious_words = [
-        "guaranteed", "sure shot", "secret tip",
-        "100% return", "insider information",
-        "can't lose", "confirmed fraud"
-    ]
+# -----------------------------------------
+# PAGE ROUTING
+# -----------------------------------------
 
-    results = []
+if st.session_state.active_page != "Dashboard":
+    st.markdown(f"""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI WORKSPACE</div>
+        <h1>{st.session_state.active_page}</h1>
+        <p>This section is part of the SignalDesk AI platform. We will build and connect this module to the home dashboard next.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    for article in articles:
-        title = article["title"].lower()
+    st.info(
+        f"You selected **{st.session_state.active_page}**. "
+        "For now, this is a navigation placeholder. The complete dashboard is available from the sidebar."
+    )
 
-        positive = sum(word in title for word in positive_words)
-        negative = sum(word in title for word in negative_words)
+    if st.button("← Back to Dashboard"):
+        st.session_state.active_page = "Dashboard"
+        st.rerun()
 
-        if positive > negative:
-            sentiment = "Positive"
-        elif negative > positive:
-            sentiment = "Negative"
+    st.stop()
+
+# -----------------------------------------
+# MAIN DASHBOARD
+# -----------------------------------------
+
+now = datetime.now().strftime("%A, %d %B %Y")
+
+st.markdown(f"""
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
+    <div>
+        <div class="mini-label">YOUR FINANCIAL COMMAND CENTRE</div>
+        <div style="font-size:13px;color:#8294b3;margin-top:5px;">{now}</div>
+    </div>
+    <div style="background:#13233b;border:1px solid #2c4265;padding:9px 14px;border-radius:30px;color:#8dbaff;font-size:12px;">
+        ✦ AI-POWERED RESEARCH
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+# HERO SECTION
+
+st.markdown("""
+<div class="hero">
+    <div class="hero-orb"></div>
+    <div class="hero-kicker">✦ THINK BEYOND THE MARKET</div>
+    <h1>Research smarter.<br>Invest with evidence.</h1>
+    <p>
+        Meet your AI-powered financial research desk. Explore companies,
+        challenge market opinions, detect suspicious information and
+        understand risk — all in one place.
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+# STOCK SEARCH
+
+st.markdown('<div class="section-heading">⌕ What do you want to research?</div>',
+            unsafe_allow_html=True)
+
+with st.form("stock_search_form"):
+    search_col, button_col = st.columns([4, 1])
+
+    with search_col:
+        stock_symbol = st.text_input(
+            "Company or stock symbol",
+            placeholder="Try RELIANCE.NS, TCS.NS, INFY.NS or AAPL..."
+        )
+
+    with button_col:
+        st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+        start_research = st.form_submit_button(
+            "✦ Start Research",
+            use_container_width=True
+        )
+
+    if start_research:
+        cleaned_symbol = stock_symbol.strip().upper()
+
+        if cleaned_symbol:
+            st.session_state.selected_stock = cleaned_symbol
         else:
-            sentiment = "Neutral"
+            st.warning("Please enter a company or stock symbol.")
 
-        suspicious = any(
-            word in title for word in suspicious_words
-        )
-
-        results.append({
-            **article,
-            "sentiment": sentiment,
-            "suspicious": suspicious
-        })
-
-    return results
-
-
-# ---------------- THREE RESEARCH AGENTS ----------------
-
-def debate_agents(research):
-
-    price = research["price"]
-    sma20 = research["sma20"]
-    sma50 = research["sma50"]
-    momentum = research["momentum"]
-
-    bull_points = []
-    bear_points = []
-    neutral_points = []
-
-    if price > sma20:
-        bull_points.append("Price is above its 20-day average.")
-    else:
-        bear_points.append("Price is below its 20-day average.")
-
-    if sma20 > sma50:
-        bull_points.append("The 20-day trend is above the 50-day trend.")
-    else:
-        bear_points.append("The 20-day trend is below the 50-day trend.")
-
-    if momentum > 0:
-        bull_points.append("Recent 20-day momentum is positive.")
-    else:
-        bear_points.append("Recent 20-day momentum is negative.")
-
-    if research["volatility"] > 35:
-        neutral_points.append(
-            "High historical volatility makes the trend less reliable."
-        )
-    else:
-        neutral_points.append(
-            "Historical volatility is not exceptionally high."
-        )
-
-    if not bull_points:
-        bull_points.append("No strong positive technical signal was found.")
-
-    if not bear_points:
-        bear_points.append("No strong negative technical signal was found.")
-
-    bull_score = len(bull_points)
-    bear_score = len(bear_points)
-
-    if bull_score > bear_score:
-        verdict = "Bullish"
-    elif bear_score > bull_score:
-        verdict = "Bearish"
-    else:
-        verdict = "Mixed / Neutral"
-
-    return {
-        "Bull Agent": bull_points,
-        "Bear Agent": bear_points,
-        "Neutral Agent": neutral_points,
-        "verdict": verdict
-    }
-
-
-# ---------------- FORECAST ----------------
-
-def forecast_agent(research):
-
-    score = 0
-
-    if research["price"] > research["sma20"]:
-        score += 1
-    else:
-        score -= 1
-
-    if research["sma20"] > research["sma50"]:
-        score += 1
-    else:
-        score -= 1
-
-    if research["momentum"] > 0:
-        score += 1
-    else:
-        score -= 1
-
-    if score > 0:
-        direction = "Positive / Upward"
-    elif score < 0:
-        direction = "Negative / Downward"
-    else:
-        direction = "Neutral"
-
-    # Heuristic score, not a statistically calibrated probability
-    probability = min(72.5, 50 + abs(score) * 7.5)
-
-    return {
-        "direction": direction,
-        "probability": probability,
-        "horizon": "4 weeks",
-        "score": score
-    }
-
-
-# ---------------- RISK MANAGER ----------------
-
-def risk_manager(data):
-
-    returns = data["Close"].pct_change().dropna()
-
-    volatility = float(
-        returns.std() * (252 ** 0.5) * 100
+if st.session_state.selected_stock:
+    st.success(
+        f"Research request ready for {st.session_state.selected_stock}. "
+        "The research engine will be connected in the next module."
     )
 
-    cumulative = (1 + returns).cumprod()
-    drawdown = cumulative / cumulative.cummax() - 1
+    if st.button("Open AI Research →"):
+        st.session_state.active_page = "AI Research"
+        st.rerun()
 
-    max_drawdown = abs(float(drawdown.min())) * 100
+st.caption("Indian stocks: add .NS for NSE symbols, for example RELIANCE.NS. "
+           "This search currently prepares a research request; it does not yet run the full analysis.")
 
-    risk_level = (
-        "High" if volatility > 40 or max_drawdown > 25
-        else "Moderate" if volatility > 20 or max_drawdown > 10
-        else "Low"
+# MARKET OVERVIEW
+
+st.markdown('<div class="section-heading">◈ Market pulse</div>',
+            unsafe_allow_html=True)
+
+st.caption("Market quotes are retrieved from Yahoo Finance and may be delayed or unavailable.")
+
+market_cols = st.columns(4)
+
+market_items = [
+    ("NIFTY 50", "^NSEI"),
+    ("SENSEX", "^BSESN"),
+    ("S&P 500", "^GSPC"),
+    ("NASDAQ", "^IXIC")
+]
+
+for col, item in zip(market_cols, market_items):
+    with col:
+        show_market_card(item[0], item[1])
+
+# MAIN CONTENT COLUMNS
+
+st.markdown('<div class="section-heading">✧ Your research workspace</div>',
+            unsafe_allow_html=True)
+
+left_col, right_col = st.columns([1.55, 1])
+
+with left_col:
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">📈 Market explorer</div>
+        <div class="panel-subtitle">Explore recent NIFTY 50 price movement</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    chart_data = get_chart_data("^NSEI")
+
+    if not chart_data.empty:
+        st.line_chart(
+            chart_data,
+            y="Close",
+            use_container_width=True
+        )
+        st.caption("Source: Yahoo Finance • Approximate one-month historical view")
+    else:
+        st.warning("The market chart could not be loaded. Please try again later.")
+
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">🧠 How SignalDesk AI works</div>
+        <div class="panel-subtitle">A research process designed to challenge assumptions</div>
+        <br>
+        <div style="color:#8bbaff;font-size:13px;font-weight:700;">01 — RESEARCH</div>
+        <div style="color:#c0cde2;font-size:13px;">Collect market information, company news and evidence.</div>
+        <br>
+        <div style="color:#ad91ff;font-size:13px;font-weight:700;">02 — DEBATE</div>
+        <div style="color:#c0cde2;font-size:13px;">Compare bullish, bearish and neutral arguments.</div>
+        <br>
+        <div style="color:#49d6a5;font-size:13px;font-weight:700;">03 — VERIFY & FORECAST</div>
+        <div style="color:#c0cde2;font-size:13px;">Check sources, assess risk and produce a reasoned forecast.</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with right_col:
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">⭐ Your watchlist</div>
+        <div class="panel-subtitle">Keep an eye on companies you follow</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    new_watch = st.text_input(
+        "Add a stock symbol",
+        placeholder="Example: WIPRO.NS",
+        key="new_watch_input"
     )
 
-    return {
-        "volatility": volatility,
-        "drawdown": max_drawdown,
-        "risk_level": risk_level
-    }
+    if st.button("＋ Add to watchlist", use_container_width=True):
+        new_watch = new_watch.strip().upper()
 
+        if new_watch and new_watch not in st.session_state.watchlist:
+            st.session_state.watchlist.append(new_watch)
+            st.rerun()
+        elif new_watch:
+            st.warning("This stock is already in your watchlist.")
 
-# ---------------- PAPER PORTFOLIO ----------------
+    if st.session_state.watchlist:
+        for i, stock in enumerate(st.session_state.watchlist):
+            price, change, percent = get_market_quote(stock)
 
-if "paper_cash" not in st.session_state:
-    st.session_state.paper_cash = 100000.0
-
-if "paper_initial" not in st.session_state:
-    st.session_state.paper_initial = 100000.0
-
-if "paper_positions" not in st.session_state:
-    st.session_state.paper_positions = {}
-
-
-# ---------------- DASHBOARD ----------------
-
-st.sidebar.title("SignalDesk Navigation")
-st.sidebar.info("Research • Debate • Forecast • Risk • Paper Trading")
-
-symbol = st.text_input(
-    "Enter NSE stock symbol",
-    placeholder="Example: RELIANCE.NS or INFY.NS"
-).strip().upper()
-
-st.caption(
-    "Live-data demonstration using Yahoo Finance and Google News RSS. "
-    "Market data may be delayed or unavailable."
-)
-
-if st.button("🚀 Start Research", type="primary"):
-
-    if not symbol:
-        st.warning("Please enter a stock symbol.")
-
-    else:
-        with st.spinner("Research agents are working..."):
-
-            data = get_market_data(symbol)
-
-            if data is None:
-                st.error(
-                    "Market data could not be retrieved. "
-                    "Check the symbol and try again."
-                )
-
+            if price is None:
+                price_text = "Price unavailable"
+                change_text = "—"
+                change_class = "neutral"
             else:
-                research = research_agent(data)
-                articles = get_company_news(symbol)
-                news_results = sentiment_agent(articles)
-                debate = debate_agents(research)
-                forecast = forecast_agent(research)
-                risk = risk_manager(data)
+                price_text = f"₹{price:,.2f}"
+                change_text = f"{percent:+.2f}%"
+                change_class = "positive" if percent >= 0 else "negative"
 
-                st.session_state.last_symbol = symbol
-                st.session_state.last_price = research["price"]
-                st.session_state.last_research = research
+            st.markdown(f"""
+            <div class="stock-chip">
+                <div style="display:flex;justify-content:space-between;">
+                    <div>
+                        <div class="stock-symbol">{stock}</div>
+                        <div class="stock-note">{price_text}</div>
+                    </div>
+                    <div class="{change_class}" style="font-weight:700;">
+                        {change_text}
+                    </div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
 
-                st.success("Research completed!")
+            if st.button("Remove " + stock, key=f"remove_{i}"):
+                st.session_state.watchlist.remove(stock)
+                st.rerun()
+    else:
+        st.info("Your watchlist is empty. Add a stock symbol above.")
 
-                # MARKET OVERVIEW
-                st.header("📈 Market Overview")
+    st.markdown("""
+    <div class="panel">
+        <div class="panel-title">🛡️ Research principles</div>
+        <div style="color:#b9c7dd;font-size:13px;line-height:1.8;">
+            ✓ Evidence before opinions<br>
+            ✓ Verify news before trusting it<br>
+            ✓ Show uncertainty honestly<br>
+            ✓ Paper trading only<br>
+            ✓ Explain risks in simple language
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-                c1, c2, c3, c4 = st.columns(4)
+# BOTTOM FEATURE CARDS
 
-                c1.metric(
-                    "Latest Price",
-                    f"₹{research['price']:,.2f}"
-                )
+st.markdown('<div class="section-heading">⚡ Explore the intelligence tools</div>',
+            unsafe_allow_html=True)
 
-                c2.metric(
-                    "20-Day Average",
-                    f"₹{research['sma20']:,.2f}"
-                )
+feature_cols = st.columns(3)
 
-                c3.metric(
-                    "50-Day Average",
-                    f"₹{research['sma50']:,.2f}"
-                )
+features = [
+    ("🤖", "Multi-Agent Debate", "Let different AI perspectives challenge the same stock thesis.", "Agent Debate"),
+    ("🔍", "News Integrity", "Identify suspicious claims, rumours and unverified headlines.", "News Verification"),
+    ("📊", "Risk Intelligence", "Understand volatility, drawdowns and portfolio exposure.", "Risk Manager")
+]
 
-                c4.metric(
-                    "20-Day Momentum",
-                    f"{research['momentum']:.2f}%"
-                )
+for col, feature in zip(feature_cols, features):
+    with col:
+        st.markdown(f"""
+        <div class="panel" style="min-height:160px;">
+            <div style="font-size:27px;">{feature[0]}</div>
+            <div class="panel-title" style="margin-top:10px;">{feature[1]}</div>
+            <div class="panel-subtitle" style="line-height:1.7;">{feature[2]}</div>
+        </div>
+        """, unsafe_allow_html=True)
 
-                st.line_chart(data["Close"])
+        if st.button("Explore →", key=f"feature_{feature[3]}", use_container_width=True):
+            st.session_state.active_page = feature[3]
+            st.rerun()
 
-                st.markdown(
-                    "[Market data source: Yahoo Finance]"
-                    f"(https://finance.yahoo.com/quote/{symbol}/history/)"
-                )
+# FOOTER
 
-                # RESEARCH
-                st.divider()
-                st.header("🔍 Research Agent")
+st.markdown("""
+<hr>
+<div class="footer">
+    <b>SIGNALDESK AI</b> &nbsp; | &nbsp; Intelligence over speculation.<br><br>
+    For educational and research purposes only. Not investment advice.
+    No real-money trading is supported.
+</div>
+""", unsafe_allow_html=True)
 
-                st.write(
-                    f"Annualised historical volatility: "
-                    f"{research['volatility']:.2f}%"
-                )
-
-                st.write(
-                    "The research agent studies price trends, "
-                    "moving averages, momentum and historical volatility."
-                )
-
-                # DEBATE
-                st.divider()
-                st.header("⚖️ Multi-Agent Debate")
-
-                for agent_name in [
-                    "Bull Agent",
-                    "Bear Agent",
-                    "Neutral Agent"
-                ]:
-                    with st.expander(agent_name, expanded=True):
-                        for point in debate[agent_name]:
-                            st.write("• " + point)
-
-                st.subheader("🧑‍⚖️ Judge Agent")
-                st.write("Combined analytical view:", debate["verdict"])
-
-                st.caption(
-                    "The judge compares rule-based technical arguments. "
-                    "It is not an independent human or AI investment analyst."
-                )
-
-                # FORECAST
-                st.divider()
-                st.header("🔮 Forecast Agent")
-
-                f1, f2, f3 = st.columns(3)
-
-                f1.metric("Directional View", forecast["direction"])
-                f2.metric(
-                    "Heuristic Probability",
-                    f"{forecast['probability']:.1f}%"
-                )
-                f3.metric("Forecast Horizon", forecast["horizon"])
-
-                st.warning(
-                    "This probability is a simple technical-signal score, "
-                    "not a calibrated prediction or a guarantee. "
-                    "It must be tested against historical outcomes."
-                )
-
-                # NEWS
-                st.divider()
-                st.header("📰 News & Manipulation Monitor")
-
-                if news_results:
-                    for item in news_results:
-                        st.markdown(
-                            f"**{item['sentiment']}** — "
-                            f"[{item['title']}]({item['link']})"
-                        )
-
-                        st.caption(
-                            "Published: " + item["published"]
-                        )
-
-                        if item["suspicious"]:
-                            st.error(
-                                "Suspicious promotional or sensational wording. "
-                                "Do not treat this story as verified."
-                            )
-                else:
-                    st.info("No news articles were retrieved.")
-
-                st.caption(
-                    "Keyword flags are only preliminary screening. "
-                    "They do not prove that a story is fake or manipulated."
-                )
-
-                # RISK
-                st.divider()
-                st.header("🛡️ Risk Manager")
-
-                r1, r2, r3 = st.columns(3)
-
-                r1.metric(
-                    "Annualised Volatility",
-                    f"{risk['volatility']:.2f}%"
-                )
-
-                r2.metric(
-                    "Maximum Historical Drawdown",
-                    f"{risk['drawdown']:.2f}%"
-                )
-
-                r3.metric("Risk Level", risk["risk_level"])
-
-                st.subheader("Stress Test")
-
-                st.write(
-                    f"If the current price fell by 5%, "
-                    f"the price would be approximately "
-                    f"₹{research['price'] * 0.95:,.2f}."
-                )
-
-                st.write(
-                    f"If the current price fell by 10%, "
-                    f"the price would be approximately "
-                    f"₹{research['price'] * 0.90:,.2f}."
-                )
-
-                # PAPER PORTFOLIO
-                st.divider()
-                st.header("💼 Paper Portfolio")
-
-                st.write(
-                    "Virtual starting capital: ₹1,00,000. "
-                    "Maximum position size: 10% of starting capital."
-                )
-
-                st.metric(
-                    "Virtual Cash",
-                    f"₹{st.session_state.paper_cash:,.2f}"
-                )
-
-                st.subheader("Place a Virtual Trade")
-
-                quantity = st.number_input(
-                    "Number of shares",
-                    min_value=1,
-                    max_value=100000,
-                    value=1,
-                    step=1
-                )
-
-                trade_value = quantity * research["price"]
-                current_holding = (
-                    st.session_state.paper_positions.get(symbol, 0)
-                )
-                current_position_value = (
-                    current_holding * research["price"]
-                )
-                max_position_value = (
-                    st.session_state.paper_initial * 0.10
-                )
-
-                buy_col, sell_col = st.columns(2)
-
-                with buy_col:
-                    if st.button("🟢 Buy Virtually"):
-                        if (
-                            current_position_value + trade_value
-                            > max_position_value
-                        ):
-                            st.error("This trade exceeds the 10% position limit.")
-                        elif trade_value > st.session_state.paper_cash:
-                            st.error("Not enough virtual cash.")
-                        else:
-                            st.session_state.paper_cash -= trade_value
-                            st.session_state.paper_positions[symbol] = (
-                                current_holding + quantity
-                            )
-                            st.success("Virtual purchase recorded.")
-                            st.rerun()
-
-                with sell_col:
-                    if st.button("🔴 Sell Virtually"):
-                        if quantity > current_holding:
-                            st.error("You do not own enough virtual shares.")
-                        else:
-                            st.session_state.paper_cash += trade_value
-                            st.session_state.paper_positions[symbol] = (
-                                current_holding - quantity
-                            )
-                            st.success("Virtual sale recorded.")
-                            st.rerun()
-
-                st.subheader("Your Virtual Holdings")
-
-                if st.session_state.paper_positions:
-                    holdings = pd.DataFrame([
-                        {"Symbol": key, "Shares": value}
-                        for key, value
-                        in st.session_state.paper_positions.items()
-                        if value > 0
-                    ])
-
-                    if not holdings.empty:
-                        st.dataframe(
-                            holdings,
-                            use_container_width=True
-                        )
-                    else:
-                        st.info("No open virtual holdings.")
-                else:
-                    st.info("You have not made any virtual trades yet.")
-
-                st.warning(
-                    "Paper trading only. No real orders or brokerage "
-                    "connections are supported."
-                )
-
-                # DISCLAIMER
-                st.divider()
-
-                st.warning(
-                    "Educational research only. This application does not "
-                    "provide investment advice or promise returns. "
-                    "Forecasts are experimental and may be wrong."
-                )
+       
+   
 
 
-# ---------------- FOOTER ----------------
-
-st.divider()
-
-st.subheader("🤖 About SignalDesk AI")
-
-st.write(
-    "SignalDesk AI combines market research, independent analytical "
-    "perspectives, forecasting, news screening and risk monitoring "
-    "in one research workspace."
-)
-
-st.caption(
-    "SignalDesk AI | PromptWaves Hackathon 2026 | "
-    "Educational use only"
-)
-
-    
+                
+              
+                           
