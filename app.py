@@ -1,3 +1,5 @@
+import feedparser
+from urllib.parse import quote
 import streamlit as st
 import yfinance as yf
 import pandas as pd
@@ -421,6 +423,318 @@ if st.session_state.active_page != "Dashboard":
     st.info(
         f"You selected **{st.session_state.active_page}**. "
         "For now, this is a navigation placeholder. The complete dashboard is available from the sidebar."
+    )
+
+    if st.button("← Back to Dashboard"):
+        st.session_state.active_page = "Dashboard"
+        st.rerun()
+
+    st.stop()
+
+# -----------------------------------------
+# PAGE ROUTING
+# -----------------------------------------
+
+if st.session_state.active_page == "AI Research":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE LAB</div>
+        <h1>AI Research Room.</h1>
+        <p>Go beyond price movements. Explore company performance,
+        technical signals, market developments and research evidence.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown('<div class="section-heading">⌕ Select a company to investigate</div>',
+                unsafe_allow_html=True)
+
+    with st.form("research_room_form"):
+        c1, c2 = st.columns([4, 1])
+
+        with c1:
+            research_symbol = st.text_input(
+                "Stock symbol",
+                value=st.session_state.selected_stock or "RELIANCE.NS",
+                placeholder="Example: RELIANCE.NS"
+            )
+
+        with c2:
+            st.markdown("<div style='height:27px'></div>",
+                        unsafe_allow_html=True)
+            run_research = st.form_submit_button(
+                "Run Analysis ✦",
+                use_container_width=True
+            )
+
+    if run_research:
+        if research_symbol.strip():
+            st.session_state.selected_stock = research_symbol.strip().upper()
+            st.rerun()
+        else:
+            st.warning("Enter a valid stock symbol.")
+
+    symbol = st.session_state.selected_stock or "RELIANCE.NS"
+
+    st.markdown(f"""
+    <div class="panel">
+        <div class="mini-label">CURRENT RESEARCH TARGET</div>
+        <div style="font-family:'Space Grotesk';font-size:27px;
+                    font-weight:700;color:white;margin-top:8px;">
+            {symbol}
+        </div>
+        <div class="panel-subtitle">Market research and technical overview</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    with st.spinner("Collecting market information..."):
+        research_data = get_chart_data(symbol)
+        current_price, daily_change, daily_percent = get_market_quote(symbol)
+
+    if research_data.empty:
+        st.error("No market data found for this symbol. Check the symbol and try again.")
+    else:
+        close = research_data["Close"].dropna()
+
+        latest = float(close.iloc[-1])
+        previous = float(close.iloc[-2]) if len(close) > 1 else latest
+
+        change = latest - previous
+        change_percent = (change / previous * 100) if previous else 0
+
+        sma20 = float(close.tail(20).mean())
+        sma50 = float(close.tail(50).mean()) if len(close) >= 50 else None
+
+        momentum = (
+            (latest / float(close.iloc[-21]) - 1) * 100
+            if len(close) > 21 else None
+        )
+
+        returns = close.pct_change().dropna()
+        volatility = (
+            float(returns.tail(30).std() * (252 ** 0.5) * 100)
+            if len(returns) >= 2 else None
+        )
+
+        # SIMPLE TECHNICAL SIGNAL
+        if latest > sma20 and (sma50 is None or latest > sma50):
+            technical_view = "Positive technical trend"
+            technical_color = "#39d6a0"
+        elif latest < sma20 and (sma50 is None or latest < sma50):
+            technical_view = "Negative technical trend"
+            technical_color = "#ff7185"
+        else:
+            technical_view = "Mixed technical trend"
+            technical_color = "#f3c66b"
+
+        st.markdown('<div class="section-heading">◈ Company market snapshot</div>',
+                    unsafe_allow_html=True)
+
+        a, b, c, d = st.columns(4)
+
+        with a:
+            st.markdown(f"""
+            <div class="metric-card">
+                <div class="metric-name">LATEST PRICE</div>
+                <div class="metric-value">₹{latest:,.2f}</div>
+                <div class="metric-change neutral">Latest available close</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        with b:
+            color = "positive" if change >= 0 else "negative"
+            st.markdown(f"""
+            <div class="metric-card">
+                <div class="metric-name">DAILY CHANGE</div>
+                <div class="metric-value">{change_percent:+.2f}%</div>
+                <div class="metric-change {color}">{change:+.2f} price change</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        with c:
+            momentum_text = f"{momentum:+.2f}%" if momentum is not None else "N/A"
+            st.markdown(f"""
+            <div class="metric-card">
+                <div class="metric-name">21-DAY MOMENTUM</div>
+                <div class="metric-value">{momentum_text}</div>
+                <div class="metric-change neutral">Historical price movement</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        with d:
+            volatility_text = f"{volatility:.2f}%" if volatility is not None else "N/A"
+            st.markdown(f"""
+            <div class="metric-card">
+                <div class="metric-name">ANNUALISED VOLATILITY</div>
+                <div class="metric-value">{volatility_text}</div>
+                <div class="metric-change neutral">Based on recent daily returns</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        # PRICE CHART
+        st.markdown('<div class="section-heading">📈 Price performance</div>',
+                    unsafe_allow_html=True)
+
+        period = st.selectbox(
+            "Chart period",
+            ["1 Month", "3 Months", "6 Months", "1 Year"]
+        )
+
+        period_map = {
+            "1 Month": "1mo",
+            "3 Months": "3mo",
+            "6 Months": "6mo",
+            "1 Year": "1y"
+        }
+
+        chart = yf.Ticker(symbol).history(period=period_map[period])
+
+        if not chart.empty:
+            st.line_chart(chart[["Close"]], use_container_width=True)
+        else:
+            st.warning("Chart data is temporarily unavailable.")
+
+        # TECHNICAL ANALYSIS
+        st.markdown('<div class="section-heading">🧠 Technical intelligence</div>',
+                    unsafe_allow_html=True)
+
+        left, right = st.columns(2)
+
+        with left:
+            st.markdown(f"""
+            <div class="panel">
+                <div class="panel-title">Technical trend assessment</div>
+                <div style="font-size:20px;font-weight:700;
+                            color:{technical_color};margin:15px 0;">
+                    ● {technical_view}
+                </div>
+                <div class="panel-subtitle">
+                    This assessment compares the latest price with
+                    moving averages. It is not a guaranteed prediction.
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        with right:
+            st.markdown("""
+            <div class="panel">
+                <div class="panel-title">Moving average analysis</div>
+            """, unsafe_allow_html=True)
+
+            st.metric("20-day moving average", f"₹{sma20:,.2f}")
+
+            if sma50 is not None:
+                st.metric("50-day moving average", f"₹{sma50:,.2f}")
+            else:
+                st.info("Not enough historical data for a 50-day average.")
+
+            st.markdown("</div>", unsafe_allow_html=True)
+
+        # NEWS RESEARCH
+        st.markdown('<div class="section-heading">📰 Company news intelligence</div>',
+                    unsafe_allow_html=True)
+
+        news_url = (
+            "https://news.google.com/rss/search?q="
+            + quote(symbol + " stock company", safe="")
+            + "&hl=en-IN&gl=IN&ceid=IN:en"
+        )
+
+        with st.spinner("Searching recent news..."):
+            try:
+                news_feed = feedparser.parse(news_url)
+                news_entries = news_feed.entries[:8]
+            except Exception:
+                news_entries = []
+
+        if news_entries:
+            for article in news_entries:
+                headline = article.get("title", "Untitled article")
+                article_link = article.get("link", "")
+                published = article.get("published", "Date unavailable")
+                source = article.get("source", {}).get("title", "News source")
+
+                st.markdown(f"""
+                <div class="panel">
+                    <div class="mini-label">{source}</div>
+                    <div class="panel-title" style="margin-top:8px;">
+                        {headline}
+                    </div>
+                    <div class="panel-subtitle" style="margin-top:8px;">
+                        {published}
+                    </div>
+                    <a href="{article_link}" target="_blank"
+                       style="color:#83b7ff;font-size:13px;">
+                       Read original article ↗
+                    </a>
+                </div>
+                """, unsafe_allow_html=True)
+        else:
+            st.info("No news articles were returned. Try again later.")
+
+        # RESEARCH SUMMARY
+        st.markdown('<div class="section-heading">✦ Research desk summary</div>',
+                    unsafe_allow_html=True)
+
+        st.markdown(f"""
+        <div class="panel">
+            <div class="panel-title">What the available data tells us</div>
+            <br>
+            <div style="color:#c1cee3;line-height:1.9;font-size:14px;">
+                • Latest available closing price: ₹{latest:,.2f}<br>
+                • Price relative to 20-day average:
+                {"Above" if latest > sma20 else "Below"}<br>
+                • Technical trend: {technical_view}<br>
+                • 21-day momentum:
+                {f"{momentum:+.2f}%" if momentum is not None else "Insufficient data"}<br>
+                • Annualised historical volatility:
+                {f"{volatility:.2f}%" if volatility is not None else "Insufficient data"}
+            </div>
+            <br>
+            <div class="panel-subtitle">
+                This is an automated technical summary, not a complete
+                fundamental company valuation or an AI-generated investment thesis.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown(f"""
+        <div class="panel">
+            <div class="panel-title">📚 Research sources</div>
+            <a href="https://finance.yahoo.com/quote/{symbol}/"
+               target="_blank" style="color:#83b7ff;">
+               Yahoo Finance — Market data ↗
+            </a>
+            <br><br>
+            <a href="https://news.google.com/search?q={quote(symbol)}"
+               target="_blank" style="color:#83b7ff;">
+               Google News — News results ↗
+            </a>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.caption(
+            "Data may be delayed or incomplete. Technical indicators use historical "
+            "prices and do not establish future performance. Educational research only."
+        )
+
+    if st.button("← Back to Dashboard"):
+        st.session_state.active_page = "Dashboard"
+        st.rerun()
+
+elif st.session_state.active_page != "Dashboard":
+
+    st.markdown(f"""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI WORKSPACE</div>
+        <h1>{st.session_state.active_page}</h1>
+        <p>This section is part of the SignalDesk AI platform. We will build and connect this module next.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info(
+        f"You selected {st.session_state.active_page}. "
+        "This module is not built yet."
     )
 
     if st.button("← Back to Dashboard"):
