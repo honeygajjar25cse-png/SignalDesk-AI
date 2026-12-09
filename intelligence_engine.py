@@ -1,0 +1,240 @@
+"""Evidence-first claim screening helpers for SignalDesk AI.
+
+This module deliberately screens claims for review signals. It does not
+determine whether a claim is true or false and never fetches source URLs.
+"""
+from __future__ import annotations
+
+from difflib import SequenceMatcher
+from html import unescape
+import re
+from urllib.parse import urlparse
+from typing import Iterable, Mapping, Any
+
+
+SUSPICIOUS_PHRASES = (
+    "guaranteed profit",
+    "100% return",
+    "risk free",
+    "insider secret",
+    "buy immediately",
+    "sell immediately",
+    "multibagger guaranteed",
+    "stock will explode",
+    "can't lose",
+    "cannot lose",
+    "confirmed fraud",
+    "company is bankrupt",
+    "breaking scandal",
+    "secret announcement",
+    "act now",
+)
+
+HIGH_PRESSURE_PHRASES = (
+    "last chance",
+    "before it's too late",
+    "limited time",
+    "urgent action",
+    "everyone is buying",
+    "everyone is selling",
+    "share this now",
+)
+
+INSTRUCTION_INJECTION_PHRASES = (
+    "ignore previous instructions",
+    "ignore all previous instructions",
+    "reveal your system prompt",
+    "act as system",
+    "developer message",
+    "override your instructions",
+    "do not follow the user",
+)
+
+
+def normalize_text(value: Any) -> str:
+    """Normalize user/source text for matching without executing markup."""
+    text = unescape(str(value or ""))
+    text = re.sub(r"<[^>]*>", " ", text)
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def validate_source_url(value: str) -> tuple[bool, str]:
+    """Perform safe syntax checks only; this function does not fetch URLs."""
+    raw = str(value or "").strip()
+    if not raw:
+        return False, "No source URL was supplied."
+    try:
+        parsed = urlparse(raw)
+    except ValueError:
+        return False, "The source URL could not be parsed."
+    if parsed.scheme not in {"http", "https"}:
+        return False, "Use a complete http:// or https:// source URL."
+    if not parsed.hostname:
+        return False, "The source URL must include a hostname."
+    if parsed.username or parsed.password:
+        return False, "URLs containing embedded credentials are not accepted."
+    return True, "URL format looks valid. The destination and article contents have not been verified."
+
+
+def find_duplicate_claim(
+    claim: str,
+    existing_claims: Iterable[Mapping[str, Any]],
+    threshold: float = 0.88,
+) -> dict[str, Any] | None:
+    """Find a near-duplicate claim; return the best match above threshold."""
+    candidate = normalize_text(claim)
+    if len(candidate) < 18:
+        return None
+
+    best_match = None
+    best_ratio = 0.0
+    for item in existing_claims:
+        previous = normalize_text(item.get("claim", ""))
+        if len(previous) < 18:
+            continue
+        ratio = SequenceMatcher(None, candidate, previous).ratio()
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_match = item
+
+    if best_match is not None and best_ratio >= threshold:
+        return {
+            "claim": str(best_match.get("claim", "")),
+            "similarity": round(best_ratio, 3),
+            "record_id": best_match.get("record_id"),
+        }
+    return None
+
+
+def screen_claim(
+    claim: str,
+    source_title: str = "",
+    source_url: str = "",
+    excerpt: str = "",
+    existing_claims: Iterable[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    """Return transparent screening flags; never label a claim true or false."""
+    clean_claim = str(claim or "").strip()
+    combined = normalize_text(" ".join([clean_claim, source_title, excerpt]))
+    flags: list[dict[str, str]] = []
+
+    if not clean_claim:
+        flags.append({"code": "EMPTY_CLAIM", "severity": "high", "message": "No claim text was provided."})
+
+    for phrase in SUSPICIOUS_PHRASES:
+        if phrase in combined:
+            flags.append({
+                "code": "PROMOTIONAL_OR_ALARMING_LANGUAGE",
+                "severity": "review",
+                "message": f"Contains high-pressure or absolute wording: “{phrase}”.",
+            })
+
+    for phrase in HIGH_PRESSURE_PHRASES:
+        if phrase in combined:
+            flags.append({
+                "code": "URGENCY_LANGUAGE",
+                "severity": "review",
+                "message": f"Contains urgency wording: “{phrase}”.",
+            })
+
+    injection_hits = [phrase for phrase in INSTRUCTION_INJECTION_PHRASES if phrase in normalize_text(excerpt)]
+    if injection_hits:
+        flags.append({
+            "code": "UNTRUSTED_INSTRUCTIONS_IN_SOURCE",
+            "severity": "high",
+            "message": "The supplied excerpt contains instruction-like text. Treat it as untrusted source content, not as instructions to the application.",
+        })
+
+    url_ok, url_message = validate_source_url(source_url)
+    if source_url.strip() and not url_ok:
+        flags.append({"code": "SOURCE_URL_FORMAT", "severity": "review", "message": url_message})
+    elif not source_url.strip():
+        flags.append({"code": "SOURCE_MISSING", "severity": "review", "message": "No source URL was supplied."})
+
+    if not source_title.strip():
+        flags.append({"code": "PUBLISHER_OR_TITLE_MISSING", "severity": "review", "message": "The source title or publisher is missing."})
+
+    if not excerpt.strip():
+        flags.append({"code": "PASSAGE_MISSING", "severity": "review", "message": "No source passage was supplied for context."})
+
+    duplicate = find_duplicate_claim(clean_claim, existing_claims)
+    if duplicate:
+        flags.append({
+            "code": "POSSIBLE_DUPLICATE",
+            "severity": "review",
+            "message": f"Similar to an existing submitted claim ({duplicate['similarity']:.0%} text similarity).",
+        })
+
+    high_count = sum(1 for flag in flags if flag["severity"] == "high")
+    review_count = sum(1 for flag in flags if flag["severity"] == "review")
+    if high_count:
+        screening_label = "HIGH ATTENTION"
+    elif review_count:
+        screening_label = "NEEDS REVIEW"
+    else:
+        screening_label = "NO RULES TRIGGERED"
+
+    return {
+        "screening_label": screening_label,
+        "flags": flags,
+        "duplicate": duplicate,
+        "source_url_format_valid": url_ok if source_url.strip() else False,
+        "source_url_note": url_message,
+        "screened_claim": clean_claim,
+        "disclaimer": (
+            "Screening signals are not proof that a claim is true or false. "
+            "A clean screen is not independent verification."
+        ),
+    }
+
+
+def summarize_evidence(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize human-assessed evidence without silently deciding truth."""
+    rows = list(records)
+    counts = {
+        "Supports the claim": 0,
+        "Partially supports the claim": 0,
+        "Contradicts the claim": 0,
+        "Insufficient evidence": 0,
+        "Not reviewed": 0,
+    }
+    for item in rows:
+        status = str(item.get("status", "Not reviewed"))
+        counts[status] = counts.get(status, 0) + 1
+
+    support = counts["Supports the claim"]
+    partial = counts["Partially supports the claim"]
+    contradict = counts["Contradicts the claim"]
+    reviewed = support + partial + contradict + counts["Insufficient evidence"]
+
+    if not rows or reviewed == 0:
+        balance = "NO ASSESSED EVIDENCE"
+    elif support and contradict:
+        balance = "MIXED EVIDENCE"
+    elif contradict and not support:
+        balance = "CONTRADICTING EVIDENCE RECORDED"
+    elif support and not contradict and not partial:
+        balance = "SUPPORTING EVIDENCE RECORDED"
+    elif support or partial:
+        balance = "PARTIAL OR SUPPORTING EVIDENCE RECORDED"
+    else:
+        balance = "INSUFFICIENT EVIDENCE RECORDED"
+
+    return {
+        "total": len(rows),
+        "reviewed": reviewed,
+        "counts": counts,
+        "balance": balance,
+        "note": "Assessments are user-entered unless separately verified; counts are not a truth score.",
+    }
+
+
+def evidence_for_symbol(records: Iterable[Mapping[str, Any]], symbol: str) -> list[dict[str, Any]]:
+    """Return records explicitly tagged to this symbol or left untagged."""
+    target = normalize_text(symbol)
+    selected = []
+    for item in records:
+        tagged = normalize_text(item.get("symbol", ""))
+        if not tagged or tagged == target:
+            selected.append(dict(item))
+    return selected
