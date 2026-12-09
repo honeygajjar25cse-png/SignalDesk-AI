@@ -344,9 +344,14 @@ def show_market_card(title, symbol):
     """, unsafe_allow_html=True)
 
 
+def navigate_to_page(page):
+    """Keep the sidebar widget and active page in sync."""
+    st.session_state.page_navigation = page
+    st.session_state.active_page = page
+
+
 def go_to_dashboard():
-    st.session_state.page_navigation = "Dashboard"
-    st.session_state.active_page = "Dashboard"
+    navigate_to_page("Dashboard")
 
 
 # -----------------------------------------
@@ -2504,7 +2509,7 @@ st.markdown(f"""
         <div style="font-size:13px;color:#8294b3;margin-top:5px;">{now}</div>
     </div>
     <div style="background:#13233b;border:1px solid #2c4265;padding:9px 14px;border-radius:30px;color:#8dbaff;font-size:12px;">
-        ✦ AI-POWERED RESEARCH
+        ✦ EVIDENCE-DRIVEN RESEARCH
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -2517,9 +2522,8 @@ st.markdown("""
     <div class="hero-kicker">✦ THINK BEYOND THE MARKET</div>
     <h1>Research smarter.<br>Invest with evidence.</h1>
     <p>
-        Meet your AI-powered financial research desk. Explore companies,
-        challenge market opinions, detect suspicious information and
-        understand risk — all in one place.
+        Explore companies, compare market perspectives, screen suspicious
+        information and understand portfolio risk — all in one place.
     </p>
 </div>
 """, unsafe_allow_html=True)
@@ -2550,21 +2554,20 @@ with st.form("stock_search_form"):
 
         if cleaned_symbol:
             st.session_state.selected_stock = cleaned_symbol
+            navigate_to_page("AI Research")
+            st.rerun()
         else:
             st.warning("Please enter a company or stock symbol.")
 
 if st.session_state.selected_stock:
-    st.success(
-        f"Research request ready for {st.session_state.selected_stock}. "
-        "The research engine will be connected in the next module."
+    st.caption(
+        f"Current research symbol: {st.session_state.selected_stock}"
     )
 
-    if st.button("Open AI Research →"):
-        st.session_state.active_page = "AI Research"
-        st.rerun()
-
-st.caption("Indian stocks: add .NS for NSE symbols, for example RELIANCE.NS. "
-           "This search currently prepares a research request; it does not yet run the full analysis.")
+st.caption(
+    "Indian stocks: add .NS for NSE symbols, for example RELIANCE.NS. "
+    "Submitting a symbol opens the AI Research workspace."
+)
 
 # MARKET OVERVIEW
 
@@ -2622,7 +2625,7 @@ with left_col:
         <div style="color:#c0cde2;font-size:13px;">Collect market information, company news and evidence.</div>
         <br>
         <div style="color:#ad91ff;font-size:13px;font-weight:700;">02 — DEBATE</div>
-        <div style="color:#c0cde2;font-size:13px;">Compare bullish, bearish and neutral arguments.</div>
+        <div style="color:#c0cde2;font-size:13px;">Compare rule-based bullish, bearish and neutral signals.</div>
         <br>
         <div style="color:#49d6a5;font-size:13px;font-weight:700;">03 — VERIFY & FORECAST</div>
         <div style="color:#c0cde2;font-size:13px;">Check sources, assess risk and produce a reasoned forecast.</div>
@@ -2721,9 +2724,13 @@ for col, feature in zip(feature_cols, features):
         </div>
         """, unsafe_allow_html=True)
 
-        if st.button("Explore →", key=f"feature_{feature[3]}", use_container_width=True):
-            st.session_state.active_page = feature[3]
-            st.rerun()
+        st.button(
+            "Explore →",
+            key=f"feature_{feature[3]}",
+            use_container_width=True,
+            on_click=navigate_to_page,
+            args=(feature[3],)
+        )
 
 # FOOTER
 
