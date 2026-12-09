@@ -923,12 +923,13 @@ if st.session_state.active_page == "AI Research":
     st.markdown("""
     <div class="hero">
         <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE LAB</div>
-        <h1>AI Research Room.</h1>
-        <p>Go beyond price movements. Explore company performance,
-        technical signals, market developments and research evidence.</p>
+        <h1>Research Room.</h1>
+        <p>Explore price history, technical indicators, market headlines and
+        evidence linked to your selected company.</p>
     </div>
     """, unsafe_allow_html=True)
 
+    st.caption("This workspace uses market-price data, technical indicators and news headlines. It is not a full fundamental valuation and does not independently verify news.")
     st.markdown('<div class="section-heading">⌕ Select a company to investigate</div>',
                 unsafe_allow_html=True)
 
@@ -1254,9 +1255,9 @@ elif st.session_state.active_page == "Agent Debate":
     st.markdown("""
     <div class="hero">
         <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE ARENA</div>
-        <h1>Four perspectives.<br>One final verdict.</h1>
-        <p>Let independent research perspectives challenge one another.
-        Explore opportunities, question risks and reach an evidence-based conclusion.</p>
+        <h1>Four perspectives.<br>One transparent review.</h1>
+        <p>Compare rule-based bullish, bearish and neutral technical signals,
+        then inspect a judge summary with the supporting evidence in view.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1299,7 +1300,7 @@ elif st.session_state.active_page == "Agent Debate":
         st.info("Enter a stock symbol and click Start Debate to begin.")
     else:
 
-        with st.spinner("Agents are analysing market evidence..."):
+        with st.spinner("Calculating technical signals and assembling the debate..."):
             data = get_chart_data(symbol)
 
         if data.empty or len(data) < 5:
@@ -1430,17 +1431,17 @@ elif st.session_state.active_page == "Agent Debate":
                 agreement = 50
 
             st.markdown(
-                '<div class="section-heading">🤖 Meet your research agents</div>',
+                '<div class="section-heading">⚖️ Meet the analysis perspectives</div>',
                 unsafe_allow_html=True
             )
 
             agent_cols = st.columns(4)
 
             agents = [
-                ("🐂", "BULL AGENT", "Looks for upside opportunities", "#39d6a0"),
-                ("🐻", "BEAR AGENT", "Challenges the positive thesis", "#ff7185"),
-                ("⚖️", "NEUTRAL AGENT", "Checks evidence objectively", "#f3c66b"),
-                ("👑", "JUDGE AGENT", "Reviews both arguments", "#9c8bff")
+                ("🐂", "BULL PERSPECTIVE", "Highlights positive technical signals", "#39d6a0"),
+                ("🐻", "BEAR PERSPECTIVE", "Challenges the positive thesis", "#ff7185"),
+                ("⚖️", "NEUTRAL REVIEW", "Surfaces context and limitations", "#f3c66b"),
+                ("👑", "RULE-BASED JUDGE", "Summarises the competing signals", "#9c8bff")
             ]
 
             for col, agent in zip(agent_cols, agents):
@@ -1456,7 +1457,7 @@ elif st.session_state.active_page == "Agent Debate":
                             {agent[2]}
                         </div>
                         <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
-                            ● ANALYSIS COMPLETE
+                            ● RULE-BASED ANALYSIS
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -1467,8 +1468,8 @@ elif st.session_state.active_page == "Agent Debate":
             )
 
             tab1, tab2, tab3 = st.tabs([
-                "🐂 Bull argument",
-                "🐻 Bear argument",
+                "🐂 Bull case",
+                "🐻 Bear case",
                 "⚖️ Neutral review"
             ])
 
