@@ -267,3 +267,38 @@ def score_forecast_outcome(
         "realized_brier": (probability - realized_up) ** 2,
         "outcome_price": finish,
     }
+
+def build_evidence_brief(records: Iterable[Mapping[str, Any]], symbol: str) -> dict[str, Any]:
+    """Create a traceable evidence brief for research and debate.
+
+    It summarizes human-entered review labels without inferring truth or
+    changing a quantitative forecast. Each item retains source metadata.
+    """
+    selected = evidence_for_symbol(records, symbol)
+    summary = summarize_evidence(selected)
+    sources = []
+    for item in selected[:12]:
+        sources.append({
+            "record_id": str(item.get("record_id", "")),
+            "claim": str(item.get("claim", "")),
+            "source_title": str(item.get("source_title", "Untitled source")),
+            "source_url": str(item.get("source_url", "")),
+            "passage": str(item.get("passage", "")),
+            "status": str(item.get("status", "Not reviewed")),
+            "created_at": str(item.get("created_at", "")),
+        })
+    if not selected:
+        next_step = "No matching evidence has been submitted. The technical analysis remains evidence-light."
+    elif summary["balance"] == "MIXED EVIDENCE":
+        next_step = "Supporting and contradicting assessments coexist. Keep the thesis unresolved and inspect each original source."
+    elif summary["reviewed"] == 0:
+        next_step = "Matching passages exist but have not been assessed. Do not treat them as supporting evidence yet."
+    else:
+        next_step = "Review the original passages and publisher context. User-entered labels are not independent verification."
+    return {
+        "symbol": str(symbol).upper(),
+        "summary": summary,
+        "sources": sources,
+        "next_step": next_step,
+        "forecast_policy": "Evidence records are context for human review only; they do not automatically alter model probabilities.",
+    }
