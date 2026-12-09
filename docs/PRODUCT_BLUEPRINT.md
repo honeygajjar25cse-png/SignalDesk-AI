@@ -274,3 +274,12 @@ A developer should provide:
 8. A list of known issues and the next engineering steps.
 
 **The winning design principle:** build one trustworthy end-to-end decision trace, demonstrate it under pressure, and be completely honest about what is automated, what is human-reviewed and what remains uncertain.
+
+
+## December 2026 implementation update
+
+- Optional Gemini workflow: separate Bull, Bear, Skeptic and Judge prompts; all use one configured Gemini model. API key is read from Streamlit Secrets or environment variables and is never stored in source code.
+- SQLite workspace store: saves watchlist, evidence, claim records, forecast log, paper cash, positions, transactions and risk settings for the active Streamlit workspace.
+- Paper risk controls: single-stock and manually assigned sector exposure caps are enforced at buy time.
+- Hosting caveat: local SQLite supports reruns in the active workspace but is not a managed durable database; Community Cloud container rebuilds may reset the file.
+- Test coverage includes storage isolation, JSON response parsing, citation ID allow-listing and multi-role orchestration with a mocked provider.
