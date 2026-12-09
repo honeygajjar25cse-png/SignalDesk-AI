@@ -561,6 +561,145 @@ div[data-testid="stSidebar"] [role="radiogroup"] label:hover {{
 </style>
 """, unsafe_allow_html=True)
 
+# -----------------------------------------
+# LIGHT INTERFACE OVERRIDES
+# -----------------------------------------
+
+st.markdown("""
+<style>
+:root {
+    color-scheme: light;
+}
+.stApp {
+    background:
+        radial-gradient(ellipse at 8% 0%, rgba(95, 160, 230, .10), transparent 32%),
+        radial-gradient(ellipse at 95% 4%, rgba(180, 150, 230, .10), transparent 30%),
+        #f4f7fb !important;
+    color: #243247 !important;
+}
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background: transparent !important;
+}
+.block-container {
+    color: #243247 !important;
+}
+section[data-testid="stSidebar"] {
+    background: #ffffff !important;
+    border-right: 1px solid #e3eaf3 !important;
+    box-shadow: 5px 0 24px rgba(32, 55, 85, .04);
+}
+section[data-testid="stSidebar"] * {
+    color: #334155 !important;
+}
+.brand {
+    color: #17263d !important;
+}
+.brand span {
+    color: #397ed5 !important;
+}
+.brand-sub,
+.mini-label {
+    color: #718096 !important;
+}
+.hero {
+    background:
+        radial-gradient(circle at 88% 18%, var(--page-glow), transparent 36%),
+        linear-gradient(120deg, #ffffff, #f7f9fd 62%, #eef3fa) !important;
+    border: 1px solid color-mix(in srgb, var(--page-accent) 45%, #dce5f0) !important;
+    box-shadow: 0 16px 40px rgba(39, 62, 91, .07) !important;
+}
+.hero h1 {
+    color: #17263d !important;
+}
+.hero p {
+    color: #596b82 !important;
+}
+.hero-kicker {
+    color: var(--page-accent) !important;
+}
+.section-heading {
+    color: #1d2d43 !important;
+}
+.metric-card,
+.panel,
+.stock-chip {
+    background: #ffffff !important;
+    border: 1px solid #e2e9f2 !important;
+    box-shadow: 0 8px 22px rgba(36, 58, 86, .045);
+}
+.metric-name,
+.panel-subtitle,
+.stock-note {
+    color: #718096 !important;
+}
+.metric-value,
+.panel-title,
+.stock-symbol {
+    color: #1d2d43 !important;
+}
+.metric-change.neutral,
+.neutral {
+    color: #718096 !important;
+}
+.stTextInput input,
+.stTextArea textarea,
+.stNumberInput input {
+    background: #ffffff !important;
+    color: #243247 !important;
+    border: 1px solid #d5dfeb !important;
+    border-radius: 10px !important;
+}
+div[data-baseweb="select"] > div {
+    background: #ffffff !important;
+    border-color: #d5dfeb !important;
+}
+div[data-baseweb="select"] * {
+    color: #243247 !important;
+}
+.stButton > button {
+    background: var(--page-accent) !important;
+    color: #17263d !important;
+    border: 1px solid color-mix(in srgb, var(--page-accent) 70%, #ffffff) !important;
+    box-shadow: 0 5px 14px rgba(40, 60, 90, .08);
+}
+.stButton > button:hover {
+    filter: brightness(.96);
+    box-shadow: 0 8px 18px rgba(40, 60, 90, .12);
+}
+.stTabs [data-baseweb="tab"] {
+    color: #66778d !important;
+}
+.stTabs [aria-selected="true"] {
+    color: #243247 !important;
+}
+hr {
+    border-color: #e1e8f0 !important;
+}
+.footer {
+    color: #8190a4 !important;
+}
+div[data-testid="stAlert"] {
+    background: #ffffff;
+    border: 1px solid #e2e9f2;
+    color: #334155;
+}
+div[data-testid="stSidebar"] [role="radiogroup"] label {
+    border-radius: 10px;
+}
+div[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: #f2f6fb !important;
+}
+div[data-testid="stSidebar"] [role="radiogroup"] label[data-checked="true"] {
+    background: #edf3fa !important;
+}
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+    background: #ffffff !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 
 # -----------------------------------------
 # FORECAST MODEL: LEAKAGE-AWARE WALK-FORWARD TEST
