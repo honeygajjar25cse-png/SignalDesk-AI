@@ -1800,6 +1800,8 @@ elif st.session_state.active_page == "Forecast Centre":
                     "test_count": results["test_count"],
                 })
 
+            persist_workspace_state("forecast_history")
+
             if results["brier_score"] < results["baseline_brier"]:
                 st.success("The model scored better than the simple historical base-rate benchmark on this test sample.")
             else:
@@ -1893,6 +1895,7 @@ elif st.session_state.active_page == "Forecast History":
                         item["outcome_status"] = "Check failed"
                         item["outcome_error"] = str(error)[:180]
                         failed += 1
+            persist_workspace_state("forecast_history")
             st.success(f"Outcome check complete: {checked} matured, {pending} awaiting data, {failed} could not be checked.")
             st.rerun()
 
@@ -1931,6 +1934,7 @@ elif st.session_state.active_page == "Forecast History":
         st.caption("A forecast is scored only after its complete trading-session horizon is available. Outcome checks use subsequent adjusted closing prices from Yahoo Finance.")
         if st.button("Clear session forecast log", type="secondary"):
             st.session_state.forecast_history = []
+            persist_workspace_state("forecast_history")
             st.rerun()
     else:
         st.info("No forecast runs have been recorded in this session yet. Run a forecast in Forecast Centre first.")
@@ -2007,6 +2011,8 @@ elif st.session_state.active_page == "Intelligence Trace":
                     "status": "Not reviewed",
                     "created_at": record["created_at"],
                 })
+            persist_workspace_state("claim_records")
+            persist_workspace_state("evidence_records")
             st.rerun()
 
     st.markdown("---")
@@ -2369,6 +2375,7 @@ elif st.session_state.active_page == "Evidence Centre":
             }
 
             st.session_state.evidence_records.append(record)
+            persist_workspace_state("evidence_records")
 
             st.success("Evidence record saved!")
             st.rerun()
@@ -2440,6 +2447,7 @@ elif st.session_state.active_page == "Evidence Centre":
         ):
 
             st.session_state.evidence_records = []
+            persist_workspace_state("evidence_records")
 
             st.success("Evidence library cleared.")
             st.rerun()
@@ -2664,6 +2672,9 @@ elif st.session_state.active_page == "Paper Portfolio":
                         "Price": round(buy_price, 2),
                         "Value": round(trade_cost, 2)
                     })
+                    persist_workspace_state("paper_cash")
+                    persist_workspace_state("paper_positions")
+                    persist_workspace_state("paper_transactions")
 
                     st.success(
                         f"Paper buy completed: {buy_quantity} "
@@ -2731,6 +2742,9 @@ elif st.session_state.active_page == "Paper Portfolio":
                     if positions[sell_symbol]["quantity"] == 0:
                         del positions[sell_symbol]
 
+                    persist_workspace_state("paper_cash")
+                    persist_workspace_state("paper_positions")
+                    persist_workspace_state("paper_transactions")
                     st.success("Paper sell completed!")
 
                     st.rerun()
@@ -2818,6 +2832,9 @@ elif st.session_state.active_page == "Paper Portfolio":
                 st.session_state.paper_cash = INITIAL_CAPITAL
                 st.session_state.paper_positions = {}
                 st.session_state.paper_transactions = []
+                persist_workspace_state("paper_cash")
+                persist_workspace_state("paper_positions")
+                persist_workspace_state("paper_transactions")
 
                 st.success("Paper portfolio reset successfully.")
 
@@ -2871,6 +2888,7 @@ elif st.session_state.active_page == "Risk Manager":
             step=5,
             key="risk_max_stock_exposure"
         )
+        persist_workspace_state("risk_max_stock_exposure")
 
     with col2:
         stress_loss = st.selectbox(
