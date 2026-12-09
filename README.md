@@ -128,4 +128,4 @@ The app is designed for Streamlit Community Cloud. Set the repository to this pr
 
 This is an evolving hackathon prototype, not a production financial product. The app uses workspace-scoped SQLite on the local app filesystem for user-created records. This is not guaranteed durable across hosted container rebuilds or separate browser workspaces. Before production use, add authentication, durable database storage, audit logging, secrets management, rate limiting, monitoring, stronger data validation and independent security review.
 
-See [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md) for the product architecture, implementation backlog, judging strategy and demo plan.
+See [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md) for the product architecture, implementation backlog, judging strategy and demo plan. See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the judge walkthrough and [docs/FINAL_QA_CHECKLIST.md](docs/FINAL_QA_CHECKLIST.md) for the deployment and recording checklist.
