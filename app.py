@@ -53,6 +53,9 @@ if "claim_records" not in st.session_state:
 if "forecast_history" not in st.session_state:
     st.session_state.forecast_history = []
 
+if "risk_max_stock_exposure" not in st.session_state:
+    st.session_state.risk_max_stock_exposure = 20
+
 # -----------------------------------------
 # CUSTOM DESIGN
 # -----------------------------------------
@@ -2565,13 +2568,16 @@ elif st.session_state.active_page == "Paper Portfolio":
                     }
                 )
 
-                current_position_value = (
-                    current_position["quantity"]
-                    * current_position["average_price"]
+                # Apply the same single-stock exposure limit configured in Risk Manager.
+                max_stock_exposure = float(
+                    st.session_state.get("risk_max_stock_exposure", 20)
                 )
-
-                # Maximum 20% of starting capital in one stock
-                maximum_position = INITIAL_CAPITAL * 0.20
+                current_position_value = (
+                    current_position["quantity"] * buy_price
+                )
+                maximum_position = (
+                    INITIAL_CAPITAL * max_stock_exposure / 100
+                )
 
                 new_position_value = (
                     current_position_value + trade_cost
@@ -2584,8 +2590,9 @@ elif st.session_state.active_page == "Paper Portfolio":
                 elif new_position_value > maximum_position:
 
                     st.error(
-                        "Trade rejected: maximum position size "
-                        "is 20% of starting virtual capital."
+                        f"Trade rejected: this purchase would exceed your "
+                        f"{max_stock_exposure:.0f}% single-stock exposure limit "
+                        "configured in Risk Manager."
                     )
 
                 else:
@@ -2819,7 +2826,8 @@ elif st.session_state.active_page == "Risk Manager":
             "Maximum single-stock exposure (%)",
             min_value=5,
             max_value=100,
-            value=20
+            step=5,
+            key="risk_max_stock_exposure"
         )
 
     with col2:
@@ -2839,7 +2847,7 @@ elif st.session_state.active_page == "Risk Manager":
             step=0.25
         )
 
-    st.caption("Sector exposure is not shown as an enforced limit because reliable sector classification is not connected.")
+    st.caption("This single-stock limit is shared with Paper Portfolio and enforced when a new buy order is submitted. Sector exposure is not enforced because reliable sector classification is not connected.")
 
     st.markdown("---")
 
