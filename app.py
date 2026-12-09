@@ -1004,6 +1004,30 @@ if st.session_state.active_page == "AI Research":
             </div>
             """, unsafe_allow_html=True)
 
+        # Show the same evidence ledger in Research and Debate so the workflow shares one source of context.
+        research_brief = build_evidence_brief(
+            st.session_state.get("evidence_records", []), symbol
+        )
+        st.markdown('<div class="section-heading">📚 Evidence linked to this research</div>', unsafe_allow_html=True)
+        st.info(
+            f"{research_brief['summary']['balance']} · "
+            f"{research_brief['summary']['total']} record(s) · "
+            f"{research_brief['summary']['reviewed']} assessed"
+        )
+        st.caption(research_brief["next_step"])
+        if research_brief["sources"]:
+            for evidence_item in research_brief["sources"][:3]:
+                with st.expander(f"{evidence_item['status']} · {evidence_item['source_title']}"):
+                    st.write(evidence_item["claim"])
+                    st.write(evidence_item["passage"])
+                    if evidence_item["source_url"]:
+                        source_ok, _ = validate_source_url(evidence_item["source_url"])
+                        if source_ok:
+                            st.link_button("Open submitted source", evidence_item["source_url"])
+                    st.caption("User-submitted evidence. Source contents have not been independently authenticated.")
+        else:
+            st.caption("No matching evidence yet. Submit a source and passage in Intelligence Trace to connect it to this research.")
+
         # PRICE CHART
         st.markdown('<div class="section-heading">📈 Price performance</div>',
                     unsafe_allow_html=True)
