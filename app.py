@@ -11,6 +11,7 @@ import os
 
 from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
+from risk_engine import evaluate_buy_order
 
 from intelligence_engine import (
     screen_claim,
@@ -2746,11 +2747,6 @@ elif st.session_state.active_page == "Paper Portfolio":
                 current_position_value = (
                     current_position["quantity"] * buy_price
                 )
-                maximum_position = (
-                    total_portfolio_value * max_stock_exposure / 100
-                )
-
-                new_position_value = current_position_value + trade_cost
                 max_sector_exposure = float(
                     st.session_state.get("risk_max_sector_exposure", 40)
                 )
@@ -2761,27 +2757,20 @@ elif st.session_state.active_page == "Paper Portfolio":
                     if other_details.get("sector", "Other / Unclassified") == assigned_sector:
                         other_price = get_paper_price(other_symbol) or other_details["average_price"]
                         current_sector_value += other_details["quantity"] * other_price
-                new_sector_value = current_sector_value + trade_cost
-                maximum_sector_value = total_portfolio_value * max_sector_exposure / 100
 
-                if trade_cost > cash:
+                trade_check = evaluate_buy_order(
+                    trade_cost=trade_cost,
+                    available_cash=cash,
+                    current_stock_value=current_position_value,
+                    current_sector_value=current_sector_value,
+                    portfolio_value=total_portfolio_value,
+                    max_stock_exposure_pct=max_stock_exposure,
+                    max_sector_exposure_pct=max_sector_exposure,
+                )
 
-                    st.error("Not enough virtual cash.")
-
-                elif new_position_value > maximum_position:
-
-                    st.error(
-                        f"Trade rejected: this purchase would exceed your "
-                        f"{max_stock_exposure:.0f}% single-stock exposure limit "
-                        "configured in Risk Manager."
-                    )
-
-                elif new_sector_value > maximum_sector_value:
-                    st.error(
-                        f"Trade rejected: {assigned_sector} exposure would exceed "
-                        f"your {max_sector_exposure:.0f}% sector limit. "
-                        "Review Risk Manager settings."
-                    )
+                if not trade_check["approved"]:
+                    for reason in trade_check["reasons"]:
+                        st.error(reason)
 
                 else:
 
