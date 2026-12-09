@@ -9,7 +9,7 @@ from uuid import uuid4
 from html import escape
 import os
 
-from ai_agents import run_multi_agent_debate, AgentProviderError
+from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
 
 from intelligence_engine import (
@@ -1628,21 +1628,117 @@ elif st.session_state.active_page == "Agent Debate":
                 st.metric("Debate agreement", f"{agreement}%")
 
             st.warning(
-                "Important: These agents are currently rule-based technical "
-                "analysis modules, not independent AI language models. "
-                "The agreement indicator is not a forecast probability or "
-                "a measure of calibrated confidence."
+                "The Bull/Bear/Neutral/Judge panel above is a deterministic technical baseline. "
+                "Its agreement indicator is not a probability or calibrated confidence."
             )
+
+            st.markdown('<div class="section-heading">✦ Advanced AI research panel</div>', unsafe_allow_html=True)
+            st.caption(
+                "Optional: runs separate Bull, Bear, Skeptic and Judge prompts through one Gemini model. "
+                "These are role-separated model calls, not four independent models."
+            )
+            try:
+                gemini_api_key = st.secrets.get("GEMINI_API_KEY", "")
+                gemini_model = st.secrets.get("GEMINI_MODEL", DEFAULT_MODEL)
+            except Exception:
+                gemini_api_key = os.getenv("GEMINI_API_KEY", "")
+                gemini_model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
+
+            if not gemini_api_key:
+                st.info(
+                    "AI provider key is not configured. The rule-based debate remains available. "
+                    "To enable the AI panel, add GEMINI_API_KEY to Streamlit Community Cloud → App settings → Secrets."
+                )
+                with st.expander("Show the required Streamlit Secrets format"):
+                    st.code(
+                        'GEMINI_API_KEY = "paste-your-own-key-here"\n'
+                        'GEMINI_MODEL = "gemini-2.5-flash"',
+                        language="toml"
+                    )
+            else:
+                if st.button("Run 4-role AI review", type="primary", use_container_width=True, key=f"run_ai_debate_{symbol}"):
+                    market_context = {
+                        "latest_close": round(latest, 4),
+                        "sma20": round(sma20, 4),
+                        "sma50": round(sma50, 4) if sma50 is not None else None,
+                        "momentum_21d_pct": round(momentum, 3),
+                        "annualized_historical_volatility_pct": round(volatility, 3),
+                        "rule_based_bull_score": bull_score,
+                        "rule_based_bear_score": bear_score,
+                    }
+                    with st.spinner("Bull, Bear, Skeptic and Judge are reviewing the supplied data..."):
+                        try:
+                            ai_result = run_multi_agent_debate(
+                                gemini_api_key,
+                                symbol,
+                                market_context,
+                                debate_evidence,
+                                model=gemini_model,
+                            )
+                            st.session_state.ai_debate_results[symbol] = {
+                                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                "result": ai_result,
+                            }
+                            persist_workspace_state("ai_debate_results")
+                            st.success("AI review completed. Review the role outputs and source trace below.")
+                        except AgentProviderError as agent_error:
+                            st.error(f"AI review could not be completed: {agent_error}")
+                        except Exception as agent_error:
+                            st.error(f"Unexpected AI review error: {agent_error}")
+
+            saved_ai_review = st.session_state.get("ai_debate_results", {}).get(symbol)
+            if saved_ai_review:
+                ai_result = saved_ai_review["result"]
+                st.caption(
+                    f"Latest AI review: {saved_ai_review['created_at']} · "
+                    f"{ai_result.get('provider')} · {ai_result.get('model')}"
+                )
+                for role_name, role_result in ai_result.get("roles", {}).items():
+                    with st.expander(f"{role_name} role · {role_result.get('stance', 'UNRESOLVED')}"):
+                        st.write(role_result.get("summary", "No summary returned."))
+                        for point in role_result.get("key_points", []):
+                            st.markdown(f"- {point}")
+                        if role_result.get("uncertainties"):
+                            st.markdown("**Uncertainties**")
+                            for uncertainty in role_result["uncertainties"]:
+                                st.markdown(f"- {uncertainty}")
+                judge_result = ai_result.get("judge", {})
+                st.markdown("#### 👑 AI Judge synthesis")
+                st.info(f"**{judge_result.get('stance', 'UNRESOLVED')}** — {judge_result.get('summary', '')}")
+                if judge_result.get("probability_up") is not None:
+                    st.metric(
+                        "AI-assessed probability of an upward move",
+                        f"{judge_result['probability_up'] * 100:.1f}%",
+                        help="Subjective model assessment, not a calibrated forecast or investment recommendation."
+                    )
+                for point in judge_result.get("key_points", []):
+                    st.markdown(f"- {point}")
+                if judge_result.get("uncertainties"):
+                    st.markdown("**What remains uncertain**")
+                    for uncertainty in judge_result["uncertainties"]:
+                        st.markdown(f"- {uncertainty}")
+                cited_ids = judge_result.get("cited_record_ids", [])
+                if cited_ids:
+                    evidence_by_id = {
+                        str(item.get("record_id")): item
+                        for item in st.session_state.get("evidence_records", [])
+                    }
+                    st.markdown("**Submitted evidence cited by the AI Judge**")
+                    for record_id in cited_ids:
+                        cited = evidence_by_id.get(record_id)
+                        if cited:
+                            st.markdown(f"- [{cited.get('source_title', 'Source')}]({cited.get('source_url', '')}) · {cited.get('status', 'Not reviewed')}")
+                st.caption(ai_result.get("note", "AI-generated analysis requires human review."))
 
             st.markdown("""
             <div class="panel">
                 <div class="panel-title">📌 Judge's limitations</div>
                 <div class="panel-subtitle" style="line-height:1.9;">
-                    • This debate uses historical price indicators only.<br>
-                    • It does not yet analyse company financial statements.<br>
-                    • It does not verify news or rumours.<br>
-                    • The final verdict is not a guarantee of future performance.<br>
-                    • More evidence is required before forming a complete investment thesis.
+                    • The technical baseline uses historical price indicators only.<br>
+                    • AI role outputs depend on the configured model and supplied context.<br>
+                    • Submitted sources are not independently fetched or authenticated.<br>
+                    • Model-generated probability is not calibrated unless separately tested.<br>
+                    • No output is a guarantee of future performance or a personal investment recommendation.
                 </div>
             </div>
             """, unsafe_allow_html=True)
