@@ -722,6 +722,333 @@ if st.session_state.active_page == "AI Research":
         st.session_state.active_page = "Dashboard"
         st.rerun()
 
+# -----------------------------------------
+# AGENT DEBATE ROOM
+# -----------------------------------------
+
+elif st.session_state.active_page == "Agent Debate":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE ARENA</div>
+        <h1>Four perspectives.<br>One final verdict.</h1>
+        <p>Let independent research perspectives challenge one another.
+        Explore opportunities, question risks and reach an evidence-based conclusion.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-heading">⚔️ Configure your debate</div>',
+        unsafe_allow_html=True
+    )
+
+    with st.form("debate_form"):
+        col1, col2 = st.columns([3, 1])
+
+        with col1:
+            debate_symbol = st.text_input(
+                "Company / stock symbol",
+                value=st.session_state.selected_stock or "RELIANCE.NS"
+            )
+
+        with col2:
+            st.markdown("<div style='height:27px'></div>",
+                        unsafe_allow_html=True)
+            run_debate = st.form_submit_button(
+                "Start Debate ⚡",
+                use_container_width=True
+            )
+
+    if run_debate:
+        if debate_symbol.strip():
+            st.session_state.selected_stock = debate_symbol.strip().upper()
+            st.session_state.debate_ready = True
+            st.rerun()
+        else:
+            st.warning("Please enter a stock symbol.")
+
+    symbol = st.session_state.selected_stock or "RELIANCE.NS"
+
+    if "debate_ready" not in st.session_state:
+        st.session_state.debate_ready = False
+
+    if not st.session_state.debate_ready:
+        st.info("Enter a stock symbol and click Start Debate to begin.")
+    else:
+
+        with st.spinner("Agents are analysing market evidence..."):
+            data = get_chart_data(symbol)
+
+        if data.empty or len(data) < 5:
+            st.error("Insufficient market data for this debate.")
+        else:
+            close = data["Close"].dropna()
+
+            latest = float(close.iloc[-1])
+            sma20 = float(close.tail(20).mean())
+            sma50 = float(close.tail(50).mean()) if len(close) >= 50 else None
+
+            momentum = (
+                (latest / float(close.iloc[-21]) - 1) * 100
+                if len(close) > 21 else 0
+            )
+
+            daily_returns = close.pct_change().dropna()
+            volatility = (
+                float(daily_returns.tail(30).std() * (252 ** 0.5) * 100)
+                if len(daily_returns) >= 2 else 0
+            )
+
+            # RULE-BASED AGENT SCORING
+            bull_score = 0
+            bear_score = 0
+
+            if latest > sma20:
+                bull_score += 2
+            else:
+                bear_score += 2
+
+            if sma50 is not None:
+                if latest > sma50:
+                    bull_score += 2
+                else:
+                    bear_score += 2
+
+            if momentum > 2:
+                bull_score += 2
+            elif momentum < -2:
+                bear_score += 2
+
+            if volatility > 35:
+                bear_score += 1
+
+            # BULL AGENT
+            bull_points = []
+
+            if latest > sma20:
+                bull_points.append(
+                    "The latest closing price is above its 20-day moving average."
+                )
+
+            if sma50 is not None and latest > sma50:
+                bull_points.append(
+                    "The price is also above its 50-day moving average."
+                )
+
+            if momentum > 0:
+                bull_points.append(
+                    f"Recent 21-day price momentum is positive at {momentum:.2f}%."
+                )
+
+            if not bull_points:
+                bull_points.append(
+                    "The available technical data does not show a strong bullish signal."
+                )
+
+            # BEAR AGENT
+            bear_points = []
+
+            if latest < sma20:
+                bear_points.append(
+                    "The latest closing price is below its 20-day moving average."
+                )
+
+            if sma50 is not None and latest < sma50:
+                bear_points.append(
+                    "The price is below its 50-day moving average."
+                )
+
+            if momentum < 0:
+                bear_points.append(
+                    f"Recent 21-day momentum is negative at {momentum:.2f}%."
+                )
+
+            if volatility > 35:
+                bear_points.append(
+                    f"Annualised historical volatility is elevated at {volatility:.2f}%."
+                )
+
+            if not bear_points:
+                bear_points.append(
+                    "No strong bearish technical signal was found in the selected indicators."
+                )
+
+            # NEUTRAL AGENT
+            neutral_points = [
+                f"Latest available closing price: ₹{latest:,.2f}.",
+                f"20-day moving average: ₹{sma20:,.2f}.",
+                f"21-day momentum: {momentum:+.2f}%.",
+                f"Historical annualised volatility: {volatility:.2f}%.",
+                "Technical indicators alone cannot establish company value or future returns."
+            ]
+
+            # JUDGE AGENT
+            if bull_score > bear_score:
+                verdict = "BULLISH"
+                verdict_color = "#39d6a0"
+                verdict_reason = "More of the selected technical indicators support a positive trend."
+            elif bear_score > bull_score:
+                verdict = "BEARISH"
+                verdict_color = "#ff7185"
+                verdict_reason = "More of the selected technical indicators support a negative trend."
+            else:
+                verdict = "NEUTRAL"
+                verdict_color = "#f3c66b"
+                verdict_reason = "The selected indicators do not show a clear directional advantage."
+
+            # Debate confidence is not a calibrated probability.
+            total_score = bull_score + bear_score
+            if total_score:
+                score_difference = abs(bull_score - bear_score)
+                agreement = round(
+                    50 + (score_difference / total_score) * 40
+                )
+            else:
+                agreement = 50
+
+            st.markdown(
+                '<div class="section-heading">🤖 Meet your research agents</div>',
+                unsafe_allow_html=True
+            )
+
+            agent_cols = st.columns(4)
+
+            agents = [
+                ("🐂", "BULL AGENT", "Looks for upside opportunities", "#39d6a0"),
+                ("🐻", "BEAR AGENT", "Challenges the positive thesis", "#ff7185"),
+                ("⚖️", "NEUTRAL AGENT", "Checks evidence objectively", "#f3c66b"),
+                ("👑", "JUDGE AGENT", "Reviews both arguments", "#9c8bff")
+            ]
+
+            for col, agent in zip(agent_cols, agents):
+                with col:
+                    st.markdown(f"""
+                    <div class="panel" style="min-height:155px;text-align:center;">
+                        <div style="font-size:30px;">{agent[0]}</div>
+                        <div style="font-size:13px;font-weight:800;
+                                    color:{agent[3]};margin-top:10px;">
+                            {agent[1]}
+                        </div>
+                        <div class="panel-subtitle" style="margin-top:8px;">
+                            {agent[2]}
+                        </div>
+                        <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
+                            ● ANALYSIS COMPLETE
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+
+            st.markdown(
+                '<div class="section-heading">💬 The debate</div>',
+                unsafe_allow_html=True
+            )
+
+            tab1, tab2, tab3 = st.tabs([
+                "🐂 Bull argument",
+                "🐻 Bear argument",
+                "⚖️ Neutral review"
+            ])
+
+            with tab1:
+                st.markdown("""
+                <div class="panel">
+                    <div class="panel-title" style="color:#39d6a0;">
+                        The Bull Agent's perspective
+                    </div>
+                    <div class="panel-subtitle">
+                        Evidence that may support a positive price trend
+                    </div>
+                """, unsafe_allow_html=True)
+
+                for point in bull_points:
+                    st.markdown(f"🟢 {point}")
+
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            with tab2:
+                st.markdown("""
+                <div class="panel">
+                    <div class="panel-title" style="color:#ff7185;">
+                        The Bear Agent's perspective
+                    </div>
+                    <div class="panel-subtitle">
+                        Evidence that may indicate downside risk
+                    </div>
+                """, unsafe_allow_html=True)
+
+                for point in bear_points:
+                    st.markdown(f"🔴 {point}")
+
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            with tab3:
+                st.markdown("""
+                <div class="panel">
+                    <div class="panel-title" style="color:#f3c66b;">
+                        The Neutral Agent's perspective
+                    </div>
+                    <div class="panel-subtitle">
+                        Facts, limitations and uncertainties
+                    </div>
+                """, unsafe_allow_html=True)
+
+                for point in neutral_points:
+                    st.markdown(f"⚪ {point}")
+
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            # JUDGE VERDICT
+            st.markdown(
+                '<div class="section-heading">👑 Judge Agent — Final verdict</div>',
+                unsafe_allow_html=True
+            )
+
+            st.markdown(f"""
+            <div class="hero" style="border-color:{verdict_color};">
+                <div class="hero-kicker">FINAL TECHNICAL CONCLUSION</div>
+                <h1 style="color:{verdict_color};">{verdict}</h1>
+                <p>{verdict_reason}</p>
+                <div style="color:#ffffff;font-size:14px;margin-top:15px;">
+                    Debate agreement indicator: <b>{agreement}%</b>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            v1, v2, v3 = st.columns(3)
+
+            with v1:
+                st.metric("Bull indicators", bull_score)
+
+            with v2:
+                st.metric("Bear indicators", bear_score)
+
+            with v3:
+                st.metric("Debate agreement", f"{agreement}%")
+
+            st.warning(
+                "Important: These agents are currently rule-based technical "
+                "analysis modules, not independent AI language models. "
+                "The agreement indicator is not a forecast probability or "
+                "a measure of calibrated confidence."
+            )
+
+            st.markdown("""
+            <div class="panel">
+                <div class="panel-title">📌 Judge's limitations</div>
+                <div class="panel-subtitle" style="line-height:1.9;">
+                    • This debate uses historical price indicators only.<br>
+                    • It does not yet analyse company financial statements.<br>
+                    • It does not verify news or rumours.<br>
+                    • The final verdict is not a guarantee of future performance.<br>
+                    • More evidence is required before forming a complete investment thesis.
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    if st.button("← Back to Dashboard"):
+        st.session_state.active_page = "Dashboard"
+        st.rerun()
+
 elif st.session_state.active_page != "Dashboard":
 
     st.markdown(f"""
