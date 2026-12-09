@@ -38,7 +38,7 @@ flowchart TD
 | Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and instruction-like content | Screening is not fact-checking and does not fetch source pages |
 | News Verification | Screens Google News RSS headlines for selected warning signals | Does not authenticate publishers or verify article contents |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments | Records are session-scoped and assessments are user-entered |
-| Paper Portfolio | Simulated cash, holdings, trades and P/L | No real orders; state may reset with the session |
+| Paper Portfolio | Simulated cash, holdings, trades and P/L with a configurable single-stock limit enforced at buy time | No real orders; state may reset with the session |
 | Risk Manager | Exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector classification is not connected |
 
 ## A 90-second judge walkthrough
