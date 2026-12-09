@@ -187,12 +187,12 @@ The order below is intentional. Complete the highest-risk foundations before add
 
 ### P2 — Portfolio and risk quality
 
-- Reconstruct daily paper-portfolio equity using actual transaction dates and historical prices.
-- Include cash and transaction flows in the equity curve.
-- Calculate Sharpe ratio only from a clearly defined return series and stated risk-free-rate assumption.
-- Calculate maximum drawdown from the reconstructed equity curve.
-- Enforce single-stock exposure before accepting a simulated buy.
-- Add sector exposure only after a reliable, transparent sector mapping is available.
+- [x] Add a clearly labelled static-current-weight portfolio return proxy with a configurable annual risk-free-rate assumption for Sharpe.
+- [x] Calculate proxy maximum drawdown from the same weighted return series.
+- [ ] Reconstruct daily paper-portfolio equity using actual transaction dates and historical prices.
+- [ ] Include cash flows, deposits, withdrawals and rebalancing in the account equity curve.
+- [ ] Enforce the selected risk-manager single-stock exposure limit directly in the paper-trade workflow.
+- [ ] Add sector exposure only after a reliable, transparent sector mapping is available.
 - Test rate, broad-market, and concentrated-position shocks separately.
 - Label all stress tests as scenarios, not predictions.
 
