@@ -424,6 +424,145 @@ with st.sidebar:
 
 
 # -----------------------------------------
+# PAGE-SPECIFIC VISUAL THEMES
+# -----------------------------------------
+
+page_themes = {
+    "Dashboard": {
+        "accent": "#63b8ff",
+        "glow": "rgba(64, 145, 255, .22)",
+        "deep": "#101e36",
+        "secondary": "#192d4b"
+    },
+    "AI Research": {
+        "accent": "#42e0c1",
+        "glow": "rgba(34, 207, 177, .20)",
+        "deep": "#0d2829",
+        "secondary": "#123b3b"
+    },
+    "Agent Debate": {
+        "accent": "#ffad66",
+        "glow": "rgba(255, 143, 72, .22)",
+        "deep": "#302014",
+        "secondary": "#422b1b"
+    },
+    "Forecast Centre": {
+        "accent": "#b69aff",
+        "glow": "rgba(151, 112, 255, .24)",
+        "deep": "#211a3c",
+        "secondary": "#30234f"
+    },
+    "News Verification": {
+        "accent": "#ffc66d",
+        "glow": "rgba(255, 177, 66, .20)",
+        "deep": "#302719",
+        "secondary": "#49371e"
+    },
+    "Evidence Centre": {
+        "accent": "#7ce0a0",
+        "glow": "rgba(75, 205, 130, .20)",
+        "deep": "#142b25",
+        "secondary": "#1c4032"
+    },
+    "Paper Portfolio": {
+        "accent": "#62d6e8",
+        "glow": "rgba(66, 194, 222, .20)",
+        "deep": "#102b36",
+        "secondary": "#174252"
+    },
+    "Risk Manager": {
+        "accent": "#ff8297",
+        "glow": "rgba(255, 104, 137, .20)",
+        "deep": "#321c2a",
+        "secondary": "#482437"
+    },
+    "Forecast History": {
+        "accent": "#c0a6ff",
+        "glow": "rgba(165, 130, 255, .20)",
+        "deep": "#241d39",
+        "secondary": "#33284d"
+    }
+}
+
+active_theme = page_themes.get(
+    st.session_state.active_page,
+    page_themes["Dashboard"]
+)
+
+st.markdown(f"""
+<style>
+:root {{
+    --page-accent: {active_theme["accent"]};
+    --page-glow: {active_theme["glow"]};
+    --page-deep: {active_theme["deep"]};
+    --page-secondary: {active_theme["secondary"]};
+}}
+
+.hero {{
+    background:
+        radial-gradient(circle at 88% 18%, var(--page-glow), transparent 34%),
+        linear-gradient(118deg, var(--page-deep), #121a2c 58%, var(--page-secondary));
+    border: 1px solid color-mix(in srgb, var(--page-accent) 42%, #263653);
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .18);
+}}
+
+.hero-kicker,
+.mini-label {{
+    color: var(--page-accent) !important;
+}}
+
+.hero-orb {{
+    background: radial-gradient(circle, var(--page-glow), transparent 72%);
+    border-color: color-mix(in srgb, var(--page-accent) 35%, transparent);
+    box-shadow: 0 0 75px var(--page-glow);
+}}
+
+.section-heading {{
+    border-left: 3px solid var(--page-accent);
+    padding-left: 12px;
+}}
+
+.metric-card {{
+    border-top: 2px solid color-mix(in srgb, var(--page-accent) 72%, transparent);
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}}
+
+.metric-card:hover,
+.panel:hover {{
+    border-color: color-mix(in srgb, var(--page-accent) 48%, #263653);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .16);
+    transform: translateY(-2px);
+}}
+
+.stButton > button {{
+    background: linear-gradient(105deg, var(--page-accent), var(--page-secondary)) !important;
+    color: #08111d !important;
+}}
+
+.stTabs [aria-selected="true"] {{
+    color: var(--page-accent) !important;
+    border-bottom-color: var(--page-accent) !important;
+}}
+
+div[data-testid="stSidebar"] [role="radiogroup"] label[data-checked="true"] {{
+    background: color-mix(in srgb, var(--page-accent) 15%, transparent);
+    border-radius: 10px;
+}}
+
+div[data-testid="stSidebar"] [role="radiogroup"] label:hover {{
+    background: color-mix(in srgb, var(--page-accent) 9%, transparent);
+    border-radius: 10px;
+}}
+
+.stProgress > div > div > div > div {{
+    background-color: var(--page-accent);
+}}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# -----------------------------------------
 # FORECAST MODEL: LEAKAGE-AWARE WALK-FORWARD TEST
 # -----------------------------------------
 
