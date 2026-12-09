@@ -382,7 +382,7 @@ def go_to_dashboard():
 with st.sidebar:
     st.markdown("""
     <div style="padding: 10px 0 25px 0;">
-        <div class="brand">SIGNAL<span>DESK</span></div>
+        <div class="brand"><span class="sidebar-brand-mark" style="color:#fff !important;">S</span>SIGNAL<span>DESK</span></div>
         <div class="brand-sub">INTELLIGENCE TERMINAL</div>
     </div>
     """, unsafe_allow_html=True)
@@ -428,15 +428,15 @@ with st.sidebar:
     st.divider()
 
     st.markdown("""
-    <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
-        <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
-            SYSTEM STATUS
+    <div style="background:#f7faff;padding:14px;border-radius:14px;border:1px solid #e0e9f4;">
+        <div style="color:#4779b9;font-size:10px;font-weight:800;letter-spacing:2px;">
+            WORKSPACE STATUS
         </div>
-        <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
-            ● Dashboard online
+        <div style="color:#167a59;font-size:13px;font-weight:700;margin-top:9px;">
+            ● Research workspace ready
         </div>
-        <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
-            Market data availability depends on the data provider.
+        <div style="color:#718096;font-size:11px;line-height:1.55;margin-top:6px;">
+            External quotes and headlines depend on third-party availability.
         </div>
     </div>
     """, unsafe_allow_html=True)
