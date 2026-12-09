@@ -5,6 +5,7 @@ from intelligence_engine import (
     summarize_evidence,
     validate_source_url,
     find_duplicate_claim,
+    build_evidence_brief,
 )
 
 
@@ -72,6 +73,23 @@ class IntelligenceEngineTests(unittest.TestCase):
         from intelligence_engine import score_forecast_outcome
         with self.assertRaises(ValueError):
             score_forecast_outcome(1.2, 100.0, 110.0)
+
+    def test_evidence_brief_keeps_mixed_evidence_and_source_trace(self):
+        records = [
+            {"record_id": "e1", "symbol": "ABC", "claim": "Revenue rose", "source_title": "Annual report", "source_url": "https://example.com/a", "passage": "Revenue increased.", "status": "Supports the claim"},
+            {"record_id": "e2", "symbol": "ABC", "claim": "Revenue fell", "source_title": "Exchange filing", "source_url": "https://example.com/b", "passage": "Revenue declined.", "status": "Contradicts the claim"},
+            {"record_id": "e3", "symbol": "XYZ", "claim": "Other company", "status": "Supports the claim"},
+        ]
+        brief = build_evidence_brief(records, "ABC")
+        self.assertEqual(brief["summary"]["balance"], "MIXED EVIDENCE")
+        self.assertEqual(len(brief["sources"]), 2)
+        self.assertIn("unresolved", brief["next_step"])
+        self.assertIn("do not automatically alter", brief["forecast_policy"])
+
+    def test_evidence_brief_reports_no_matching_evidence(self):
+        brief = build_evidence_brief([], "ABC")
+        self.assertEqual(brief["summary"]["balance"], "NO ASSESSED EVIDENCE")
+        self.assertIn("No matching evidence", brief["next_step"])
 
 
 if __name__ == "__main__":
