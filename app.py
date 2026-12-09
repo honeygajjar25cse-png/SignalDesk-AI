@@ -1,5 +1,5 @@
 import feedparser
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 import streamlit as st
 import yfinance as yf
 import pandas as pd
@@ -28,6 +28,9 @@ if "selected_stock" not in st.session_state:
 
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Dashboard"
+
+if "page_navigation" not in st.session_state:
+    st.session_state.page_navigation = st.session_state.active_page
 
 # -----------------------------------------
 # CUSTOM DESIGN
@@ -341,6 +344,11 @@ def show_market_card(title, symbol):
     """, unsafe_allow_html=True)
 
 
+def go_to_dashboard():
+    st.session_state.page_navigation = "Dashboard"
+    st.session_state.active_page = "Dashboard"
+
+
 # -----------------------------------------
 # SIDEBAR
 # -----------------------------------------
@@ -370,7 +378,8 @@ with st.sidebar:
     selected_page = st.radio(
         "Navigation",
         pages,
-        index=pages.index(st.session_state.active_page),
+        index=pages.index(st.session_state.page_navigation),
+        key="page_navigation",
         label_visibility="collapsed"
     )
 
@@ -406,30 +415,6 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
-
-# -----------------------------------------
-# PAGE ROUTING
-# -----------------------------------------
-
-if st.session_state.active_page != "Dashboard":
-    st.markdown(f"""
-    <div class="hero">
-        <div class="hero-kicker">SIGNALDESK AI WORKSPACE</div>
-        <h1>{st.session_state.active_page}</h1>
-        <p>This section is part of the SignalDesk AI platform. We will build and connect this module to the home dashboard next.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.info(
-        f"You selected **{st.session_state.active_page}**. "
-        "For now, this is a navigation placeholder. The complete dashboard is available from the sidebar."
-    )
-
-    if st.button("← Back to Dashboard"):
-        st.session_state.active_page = "Dashboard"
-        st.rerun()
-
-    st.stop()
 
 # -----------------------------------------
 # PAGE ROUTING
@@ -718,9 +703,7 @@ if st.session_state.active_page == "AI Research":
             "prices and do not establish future performance. Educational research only."
         )
 
-    if st.button("← Back to Dashboard"):
-        st.session_state.active_page = "Dashboard"
-        st.rerun()
+    st.button("← Back to Dashboard", key="back_to_dashboard_research", on_click=go_to_dashboard)
 
 # -----------------------------------------
 # AGENT DEBATE ROOM
@@ -1045,9 +1028,7 @@ elif st.session_state.active_page == "Agent Debate":
             </div>
             """, unsafe_allow_html=True)
 
-    if st.button("← Back to Dashboard"):
-        st.session_state.active_page = "Dashboard"
-        st.rerun()
+    st.button("← Back to Dashboard", key="back_to_dashboard_debate", on_click=go_to_dashboard)
 
 # -----------------------------------------
 # FORECAST CENTRE
@@ -1369,1127 +1350,1125 @@ elif st.session_state.active_page == "Forecast Centre":
             "Choose a stock and forecast period, then click Generate Forecast."
         )
 
-    if st.button("← Back to Dashboard"):
-        st.session_state.active_page = "Dashboard"
-        st.rerun()
+    st.button("← Back to Dashboard", key="back_to_dashboard_forecast", on_click=go_to_dashboard)
 
-    elif st.session_state.active_page == "News Verification":
+elif st.session_state.active_page == "News Verification":
 
-        st.markdown("## 🛡️ News Verification Room")
-        st.markdown(
-            "Screen financial headlines for suspicious wording, "
-            "repeated claims and weak source diversity."
+    st.markdown("## 🛡️ News Verification Room")
+    st.markdown(
+        "Screen financial headlines for suspicious wording, "
+        "repeated claims and weak source diversity."
+    )
+
+    st.info(
+        "This is an automated screening tool. A flagged headline "
+        "is not necessarily false, and an unflagged headline "
+        "is not necessarily true."
+    )
+
+    with st.form("news_verification_form"):
+        news_symbol = st.text_input(
+            "Company name or stock symbol",
+            value=st.session_state.get("selected_stock", "RELIANCE.NS")
+        ).strip()
+
+        news_search = st.form_submit_button(
+            "🔍 Scan Financial News",
+            use_container_width=True
         )
 
-        st.info(
-            "This is an automated screening tool. A flagged headline "
-            "is not necessarily false, and an unflagged headline "
-            "is not necessarily true."
-        )
+    if news_search:
 
-        with st.form("news_verification_form"):
-            news_symbol = st.text_input(
-                "Company name or stock symbol",
-                value=st.session_state.get("selected_stock", "RELIANCE.NS")
-            ).strip()
+        if not news_symbol:
+            st.warning("Please enter a company name or stock symbol.")
 
-            news_search = st.form_submit_button(
-                "🔍 Scan Financial News",
-                use_container_width=True
-            )
+        else:
+            st.session_state.news_scan_symbol = news_symbol
+            st.session_state.news_scan_ready = True
 
-        if news_search:
+    if st.session_state.get("news_scan_ready", False):
 
-            if not news_symbol:
-                st.warning("Please enter a company name or stock symbol.")
-
-            else:
-                st.session_state.news_scan_symbol = news_symbol
-                st.session_state.news_scan_ready = True
-
-        if st.session_state.get("news_scan_ready", False):
-
-            symbol = st.session_state.news_scan_symbol
-
-            st.markdown("---")
-            st.subheader(f"News scan: {symbol}")
-
-            news_url = (
-                "https://news.google.com/rss/search?q="
-                + quote(f"{symbol} stock finance company")
-                + "&hl=en-IN&gl=IN&ceid=IN:en"
-            )
-
-            with st.spinner("Collecting and screening headlines..."):
-                news_feed = feedparser.parse(news_url)
-                articles = news_feed.entries[:20]
-
-            if not articles:
-                st.warning(
-                    "No news articles were found. Try another company "
-                    "name or stock symbol."
-                )
-
-            else:
-                suspicious_terms = [
-                    "guaranteed profit",
-                    "100% return",
-                    "insider secret",
-                    "buy immediately",
-                    "multibagger guaranteed",
-                    "risk free",
-                    "stock will explode",
-                    "confirmed fraud",
-                    "company is bankrupt",
-                    "breaking scandal"
-                ]
-
-                reviewed_articles = []
-                seen_headlines = set()
-
-                for article in articles:
-
-                    headline = article.get("title", "Untitled article")
-                    headline_lower = headline.lower()
-
-                    source_info = article.get("source", {})
-                    source_name = source_info.get(
-                        "title", "Source not identified"
-                    )
-
-                    article_link = article.get("link", "")
-                    domain = urlparse(article_link).netloc
-
-                    flags = []
-
-                    # Check for suspicious promotional or alarming language
-                    for term in suspicious_terms:
-                        if term in headline_lower:
-                            flags.append(
-                                f"Contains suspicious phrase: '{term}'"
-                            )
-
-                    # Check for repeated headlines
-                    normalized_headline = " ".join(
-                        headline_lower.split()
-                    )
-
-                    if normalized_headline in seen_headlines:
-                        flags.append("Duplicate headline")
-
-                    seen_headlines.add(normalized_headline)
-
-                    # Check source information
-                    if not domain:
-                        flags.append("Source link is missing")
-
-                    if source_name == "Source not identified":
-                        flags.append("Publisher is not identified")
-
-                    reviewed_articles.append({
-                        "headline": headline,
-                        "source": source_name,
-                        "domain": domain,
-                        "link": article_link,
-                        "flags": flags
-                    })
-
-                total_articles = len(reviewed_articles)
-
-                flagged_articles = [
-                    article for article in reviewed_articles
-                    if article["flags"]
-                ]
-
-                unique_sources = len(set(
-                    article["domain"]
-                    for article in reviewed_articles
-                    if article["domain"]
-                ))
-
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric("Articles scanned", total_articles)
-                col2.metric("Flagged for review", len(flagged_articles))
-                col3.metric("Unique domains", unique_sources)
-
-                st.markdown("---")
-                st.subheader("📊 Screening summary")
-
-                if flagged_articles:
-                    st.warning(
-                        f"{len(flagged_articles)} article(s) need "
-                        "additional human verification."
-                    )
-                else:
-                    st.success(
-                        "No screening rules were triggered. "
-                        "Independent verification is still required."
-                    )
-
-                if unique_sources <= 1:
-                    st.warning(
-                        "Low source diversity: the scan found news "
-                        "from only one unique domain."
-                    )
-
-                st.markdown("---")
-                st.subheader("📰 Reviewed headlines")
-
-                for index, article in enumerate(
-                    reviewed_articles, start=1
-                ):
-
-                    with st.container(border=True):
-
-                        st.markdown(
-                            f"**{index}. {article['headline']}**"
-                        )
-
-                        st.caption(
-                            f"Publisher: {article['source']} | "
-                            f"Domain: {article['domain'] or 'Unknown'}"
-                        )
-
-                        if article["flags"]:
-                            st.error("⚠️ Review required")
-
-                            for flag in article["flags"]:
-                                st.write(f"• {flag}")
-                        else:
-                            st.success(
-                                "No screening rule triggered"
-                            )
-
-                        if article["link"]:
-                            st.markdown(
-                                f"[Read original article]({article['link']})"
-                            )
-
-                st.markdown("---")
-                st.subheader("🔎 Verification checklist")
-
-                st.write(
-                    "Before accepting a financial claim, a researcher "
-                    "should:"
-                )
-
-                st.write("1. Find the original company announcement or filing.")
-                st.write("2. Check whether independent publishers report the same claim.")
-                st.write("3. Verify the publication date and original context.")
-                st.write("4. Separate confirmed facts from allegations and opinions.")
-                st.write("5. Reject unsupported claims until reliable evidence is found.")
-
-                st.caption(
-                    "Current version: headline-based screening using "
-                    "Google News RSS. It does not verify article contents, "
-                    "publisher credibility or coordinated manipulation."
-                )
-
-    elif st.session_state.active_page == "Evidence Centre":
-
-        st.markdown("## 📚 Evidence Centre")
-        st.markdown(
-            "Record financial claims, attach source documents "
-            "and assess the strength of supporting evidence."
-        )
-
-        st.info(
-            "A source link alone does not prove a claim. "
-            "Review the original document and relevant passage."
-        )
-
-        if "evidence_records" not in st.session_state:
-            st.session_state.evidence_records = []
-
-        st.subheader("➕ Add a new evidence record")
-
-        with st.form("evidence_record_form"):
-
-            claim = st.text_area(
-                "Financial claim",
-                placeholder="Example: The company reported higher revenue..."
-            )
-
-            source_title = st.text_input(
-                "Source or document title",
-                placeholder="Example: Quarterly results announcement"
-            )
-
-            source_url = st.text_input(
-                "Original source URL",
-                placeholder="https://..."
-            )
-
-            passage = st.text_area(
-                "Supporting passage or relevant excerpt",
-                placeholder="Paste the exact passage that supports the claim."
-            )
-
-            evidence_type = st.selectbox(
-                "Evidence type",
-                [
-                    "Company filing",
-                    "Official company announcement",
-                    "Regulatory document",
-                    "Financial news",
-                    "Research report",
-                    "Other"
-                ]
-            )
-
-            evidence_status = st.selectbox(
-                "Evidence assessment",
-                [
-                    "Not reviewed",
-                    "Supports the claim",
-                    "Partially supports the claim",
-                    "Contradicts the claim",
-                    "Insufficient evidence"
-                ]
-            )
-
-            submitted = st.form_submit_button(
-                "➕ Save Evidence",
-                use_container_width=True
-            )
-
-        if submitted:
-
-            if not claim.strip():
-                st.error("Please enter a financial claim.")
-
-            elif not source_title.strip():
-                st.error("Please enter the source title.")
-
-            elif not source_url.startswith(("https://", "http://")):
-                st.error("Please enter a valid source URL.")
-
-            elif not passage.strip():
-                st.error("Please add the relevant source passage.")
-
-            else:
-
-                record = {
-                    "claim": claim.strip(),
-                    "source_title": source_title.strip(),
-                    "source_url": source_url.strip(),
-                    "passage": passage.strip(),
-                    "evidence_type": evidence_type,
-                    "status": evidence_status
-                }
-
-                st.session_state.evidence_records.append(record)
-
-                st.success("Evidence record saved!")
-                st.rerun()
+        symbol = st.session_state.news_scan_symbol
 
         st.markdown("---")
+        st.subheader(f"News scan: {symbol}")
 
-        st.subheader("📂 Evidence Library")
-
-        records = st.session_state.evidence_records
-
-        total = len(records)
-
-        supported = sum(
-            1 for item in records
-            if item["status"] == "Supports the claim"
+        news_url = (
+            "https://news.google.com/rss/search?q="
+            + quote(f"{symbol} stock finance company")
+            + "&hl=en-IN&gl=IN&ceid=IN:en"
         )
 
-        contradicted = sum(
-            1 for item in records
-            if item["status"] == "Contradicts the claim"
-        )
+        with st.spinner("Collecting and screening headlines..."):
+            news_feed = feedparser.parse(news_url)
+            articles = news_feed.entries[:20]
 
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Total records", total)
-        col2.metric("Supporting records", supported)
-        col3.metric("Contradicting records", contradicted)
-
-        if not records:
-
-            st.info(
-                "Your evidence library is empty. "
-                "Add your first claim and its supporting source above."
+        if not articles:
+            st.warning(
+                "No news articles were found. Try another company "
+                "name or stock symbol."
             )
 
         else:
-
-            search_term = st.text_input(
-                "Search evidence",
-                placeholder="Search claims or source titles..."
-            )
-
-            filtered_records = [
-                item for item in records
-                if search_term.lower() in (
-                    item["claim"] + " " + item["source_title"]
-                ).lower()
+            suspicious_terms = [
+                "guaranteed profit",
+                "100% return",
+                "insider secret",
+                "buy immediately",
+                "multibagger guaranteed",
+                "risk free",
+                "stock will explode",
+                "confirmed fraud",
+                "company is bankrupt",
+                "breaking scandal"
             ]
 
-            for index, item in enumerate(filtered_records):
+            reviewed_articles = []
+            seen_headlines = set()
 
-                with st.expander(
-                    f"{index + 1}. {item['claim']}"
-                ):
+            for article in articles:
 
-                    st.markdown(f"**Source:** {item['source_title']}")
+                headline = article.get("title", "Untitled article")
+                headline_lower = headline.lower()
 
-                    st.markdown(f"**Type:** {item['evidence_type']}")
+                source_info = article.get("source", {})
+                source_name = source_info.get(
+                    "title", "Source not identified"
+                )
 
-                    st.markdown(f"**Assessment:** {item['status']}")
+                article_link = article.get("link", "")
+                domain = urlparse(article_link).netloc
 
-                    st.markdown("**Relevant passage:**")
+                flags = []
 
-                    st.write(item["passage"])
+                # Check for suspicious promotional or alarming language
+                for term in suspicious_terms:
+                    if term in headline_lower:
+                        flags.append(
+                            f"Contains suspicious phrase: '{term}'"
+                        )
 
-                    st.markdown(
-                        f"[Open original source]({item['source_url']})"
-                    )
+                # Check for repeated headlines
+                normalized_headline = " ".join(
+                    headline_lower.split()
+                )
 
-            if st.button(
-                "🗑️ Clear Evidence Library",
-                type="secondary"
+                if normalized_headline in seen_headlines:
+                    flags.append("Duplicate headline")
+
+                seen_headlines.add(normalized_headline)
+
+                # Check source information
+                if not domain:
+                    flags.append("Source link is missing")
+
+                if source_name == "Source not identified":
+                    flags.append("Publisher is not identified")
+
+                reviewed_articles.append({
+                    "headline": headline,
+                    "source": source_name,
+                    "domain": domain,
+                    "link": article_link,
+                    "flags": flags
+                })
+
+            total_articles = len(reviewed_articles)
+
+            flagged_articles = [
+                article for article in reviewed_articles
+                if article["flags"]
+            ]
+
+            unique_sources = len(set(
+                article["domain"]
+                for article in reviewed_articles
+                if article["domain"]
+            ))
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric("Articles scanned", total_articles)
+            col2.metric("Flagged for review", len(flagged_articles))
+            col3.metric("Unique domains", unique_sources)
+
+            st.markdown("---")
+            st.subheader("📊 Screening summary")
+
+            if flagged_articles:
+                st.warning(
+                    f"{len(flagged_articles)} article(s) need "
+                    "additional human verification."
+                )
+            else:
+                st.success(
+                    "No screening rules were triggered. "
+                    "Independent verification is still required."
+                )
+
+            if unique_sources <= 1:
+                st.warning(
+                    "Low source diversity: the scan found news "
+                    "from only one unique domain."
+                )
+
+            st.markdown("---")
+            st.subheader("📰 Reviewed headlines")
+
+            for index, article in enumerate(
+                reviewed_articles, start=1
             ):
 
-                st.session_state.evidence_records = []
+                with st.container(border=True):
 
-                st.success("Evidence library cleared.")
-                st.rerun()
+                    st.markdown(
+                        f"**{index}. {article['headline']}**"
+                    )
 
-        st.markdown("---")
+                    st.caption(
+                        f"Publisher: {article['source']} | "
+                        f"Domain: {article['domain'] or 'Unknown'}"
+                    )
 
-        st.caption(
-            "Evidence records are currently stored in Streamlit session "
-            "state. They may disappear when the app session restarts. "
-            "The assessment is entered by the user and is not independently "
-            "verified by this module."
+                    if article["flags"]:
+                        st.error("⚠️ Review required")
+
+                        for flag in article["flags"]:
+                            st.write(f"• {flag}")
+                    else:
+                        st.success(
+                            "No screening rule triggered"
+                        )
+
+                    if article["link"]:
+                        st.markdown(
+                            f"[Read original article]({article['link']})"
+                        )
+
+            st.markdown("---")
+            st.subheader("🔎 Verification checklist")
+
+            st.write(
+                "Before accepting a financial claim, a researcher "
+                "should:"
+            )
+
+            st.write("1. Find the original company announcement or filing.")
+            st.write("2. Check whether independent publishers report the same claim.")
+            st.write("3. Verify the publication date and original context.")
+            st.write("4. Separate confirmed facts from allegations and opinions.")
+            st.write("5. Reject unsupported claims until reliable evidence is found.")
+
+            st.caption(
+                "Current version: headline-based screening using "
+                "Google News RSS. It does not verify article contents, "
+                "publisher credibility or coordinated manipulation."
+            )
+
+elif st.session_state.active_page == "Evidence Centre":
+
+    st.markdown("## 📚 Evidence Centre")
+    st.markdown(
+        "Record financial claims, attach source documents "
+        "and assess the strength of supporting evidence."
+    )
+
+    st.info(
+        "A source link alone does not prove a claim. "
+        "Review the original document and relevant passage."
+    )
+
+    if "evidence_records" not in st.session_state:
+        st.session_state.evidence_records = []
+
+    st.subheader("➕ Add a new evidence record")
+
+    with st.form("evidence_record_form"):
+
+        claim = st.text_area(
+            "Financial claim",
+            placeholder="Example: The company reported higher revenue..."
         )
 
-    elif st.session_state.active_page == "Paper Portfolio":
-
-        st.markdown("## 💼 Paper Portfolio")
-        st.markdown(
-            "Practice investment decisions using virtual money. "
-            "No real trades or payments are made."
+        source_title = st.text_input(
+            "Source or document title",
+            placeholder="Example: Quarterly results announcement"
         )
 
-        # Initialize portfolio
-        if "paper_cash" not in st.session_state:
-            st.session_state.paper_cash = 1000000.0
+        source_url = st.text_input(
+            "Original source URL",
+            placeholder="https://..."
+        )
 
-        if "paper_positions" not in st.session_state:
-            st.session_state.paper_positions = {}
+        passage = st.text_area(
+            "Supporting passage or relevant excerpt",
+            placeholder="Paste the exact passage that supports the claim."
+        )
 
-        if "paper_transactions" not in st.session_state:
-            st.session_state.paper_transactions = []
+        evidence_type = st.selectbox(
+            "Evidence type",
+            [
+                "Company filing",
+                "Official company announcement",
+                "Regulatory document",
+                "Financial news",
+                "Research report",
+                "Other"
+            ]
+        )
 
-        INITIAL_CAPITAL = 1000000.0
+        evidence_status = st.selectbox(
+            "Evidence assessment",
+            [
+                "Not reviewed",
+                "Supports the claim",
+                "Partially supports the claim",
+                "Contradicts the claim",
+                "Insufficient evidence"
+            ]
+        )
 
-        # Fetch latest available market price
-        def get_paper_price(symbol):
+        submitted = st.form_submit_button(
+            "➕ Save Evidence",
+            use_container_width=True
+        )
 
-            try:
-                ticker = yf.Ticker(symbol)
-                history = ticker.history(period="5d")
+    if submitted:
 
-                if history.empty:
-                    return None
+        if not claim.strip():
+            st.error("Please enter a financial claim.")
 
-                return float(history["Close"].dropna().iloc[-1])
+        elif not source_title.strip():
+            st.error("Please enter the source title.")
 
-            except Exception:
+        elif not source_url.startswith(("https://", "http://")):
+            st.error("Please enter a valid source URL.")
+
+        elif not passage.strip():
+            st.error("Please add the relevant source passage.")
+
+        else:
+
+            record = {
+                "claim": claim.strip(),
+                "source_title": source_title.strip(),
+                "source_url": source_url.strip(),
+                "passage": passage.strip(),
+                "evidence_type": evidence_type,
+                "status": evidence_status
+            }
+
+            st.session_state.evidence_records.append(record)
+
+            st.success("Evidence record saved!")
+            st.rerun()
+
+    st.markdown("---")
+
+    st.subheader("📂 Evidence Library")
+
+    records = st.session_state.evidence_records
+
+    total = len(records)
+
+    supported = sum(
+        1 for item in records
+        if item["status"] == "Supports the claim"
+    )
+
+    contradicted = sum(
+        1 for item in records
+        if item["status"] == "Contradicts the claim"
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total records", total)
+    col2.metric("Supporting records", supported)
+    col3.metric("Contradicting records", contradicted)
+
+    if not records:
+
+        st.info(
+            "Your evidence library is empty. "
+            "Add your first claim and its supporting source above."
+        )
+
+    else:
+
+        search_term = st.text_input(
+            "Search evidence",
+            placeholder="Search claims or source titles..."
+        )
+
+        filtered_records = [
+            item for item in records
+            if search_term.lower() in (
+                item["claim"] + " " + item["source_title"]
+            ).lower()
+        ]
+
+        for index, item in enumerate(filtered_records):
+
+            with st.expander(
+                f"{index + 1}. {item['claim']}"
+            ):
+
+                st.markdown(f"**Source:** {item['source_title']}")
+
+                st.markdown(f"**Type:** {item['evidence_type']}")
+
+                st.markdown(f"**Assessment:** {item['status']}")
+
+                st.markdown("**Relevant passage:**")
+
+                st.write(item["passage"])
+
+                st.markdown(
+                    f"[Open original source]({item['source_url']})"
+                )
+
+        if st.button(
+            "🗑️ Clear Evidence Library",
+            type="secondary"
+        ):
+
+            st.session_state.evidence_records = []
+
+            st.success("Evidence library cleared.")
+            st.rerun()
+
+    st.markdown("---")
+
+    st.caption(
+        "Evidence records are currently stored in Streamlit session "
+        "state. They may disappear when the app session restarts. "
+        "The assessment is entered by the user and is not independently "
+        "verified by this module."
+    )
+
+elif st.session_state.active_page == "Paper Portfolio":
+
+    st.markdown("## 💼 Paper Portfolio")
+    st.markdown(
+        "Practice investment decisions using virtual money. "
+        "No real trades or payments are made."
+    )
+
+    # Initialize portfolio
+    if "paper_cash" not in st.session_state:
+        st.session_state.paper_cash = 1000000.0
+
+    if "paper_positions" not in st.session_state:
+        st.session_state.paper_positions = {}
+
+    if "paper_transactions" not in st.session_state:
+        st.session_state.paper_transactions = []
+
+    INITIAL_CAPITAL = 1000000.0
+
+    # Fetch latest available market price
+    def get_paper_price(symbol):
+
+        try:
+            ticker = yf.Ticker(symbol)
+            history = ticker.history(period="5d")
+
+            if history.empty:
                 return None
 
-        # Calculate portfolio value
-        positions = st.session_state.paper_positions
-        cash = st.session_state.paper_cash
+            return float(history["Close"].dropna().iloc[-1])
 
-        total_invested = 0.0
-        current_holdings_value = 0.0
+        except Exception:
+            return None
 
-        portfolio_rows = []
+    # Calculate portfolio value
+    positions = st.session_state.paper_positions
+    cash = st.session_state.paper_cash
 
-        for symbol, details in positions.items():
+    total_invested = 0.0
+    current_holdings_value = 0.0
 
-            quantity = details["quantity"]
-            average_price = details["average_price"]
+    portfolio_rows = []
 
-            current_price = get_paper_price(symbol)
+    for symbol, details in positions.items():
 
-            if current_price is None:
-                current_price = average_price
+        quantity = details["quantity"]
+        average_price = details["average_price"]
 
-            invested = quantity * average_price
-            current_value = quantity * current_price
-            profit_loss = current_value - invested
+        current_price = get_paper_price(symbol)
 
-            total_invested += invested
-            current_holdings_value += current_value
+        if current_price is None:
+            current_price = average_price
 
-            portfolio_rows.append({
-                "Symbol": symbol,
-                "Quantity": quantity,
-                "Average Buy Price": round(average_price, 2),
-                "Latest Price": round(current_price, 2),
-                "Current Value": round(current_value, 2),
-                "P/L": round(profit_loss, 2)
-            })
+        invested = quantity * average_price
+        current_value = quantity * current_price
+        profit_loss = current_value - invested
 
-        total_portfolio_value = cash + current_holdings_value
+        total_invested += invested
+        current_holdings_value += current_value
 
-        total_profit_loss = (
-            total_portfolio_value - INITIAL_CAPITAL
-        )
+        portfolio_rows.append({
+            "Symbol": symbol,
+            "Quantity": quantity,
+            "Average Buy Price": round(average_price, 2),
+            "Latest Price": round(current_price, 2),
+            "Current Value": round(current_value, 2),
+            "P/L": round(profit_loss, 2)
+        })
 
-        # Portfolio overview
-        st.subheader("📊 Portfolio Overview")
+    total_portfolio_value = cash + current_holdings_value
 
-        col1, col2, col3 = st.columns(3)
+    total_profit_loss = (
+        total_portfolio_value - INITIAL_CAPITAL
+    )
 
-        col1.metric(
-            "Total Portfolio Value",
-            f"₹{total_portfolio_value:,.2f}"
-        )
+    # Portfolio overview
+    st.subheader("📊 Portfolio Overview")
 
-        col2.metric(
-            "Available Cash",
-            f"₹{cash:,.2f}"
-        )
+    col1, col2, col3 = st.columns(3)
 
-        col3.metric(
-            "Total Profit / Loss",
-            f"₹{total_profit_loss:,.2f}",
-            delta=f"{(total_profit_loss / INITIAL_CAPITAL) * 100:.2f}%"
-        )
+    col1.metric(
+        "Total Portfolio Value",
+        f"₹{total_portfolio_value:,.2f}"
+    )
 
-        st.caption(
-            "Starting virtual capital: ₹10,00,000. "
-            "Prices are indicative and may be delayed."
-        )
+    col2.metric(
+        "Available Cash",
+        f"₹{cash:,.2f}"
+    )
 
-        st.markdown("---")
+    col3.metric(
+        "Total Profit / Loss",
+        f"₹{total_profit_loss:,.2f}",
+        delta=f"{(total_profit_loss / INITIAL_CAPITAL) * 100:.2f}%"
+    )
 
-        # Buy and sell
-        st.subheader("🔄 Place Paper Trade")
+    st.caption(
+        "Starting virtual capital: ₹10,00,000. "
+        "Prices are indicative and may be delayed."
+    )
 
-        trade_tab_buy, trade_tab_sell = st.tabs(
-            ["🟢 Buy", "🔴 Sell"]
-        )
+    st.markdown("---")
 
-        with trade_tab_buy:
+    # Buy and sell
+    st.subheader("🔄 Place Paper Trade")
 
-            with st.form("paper_buy_form"):
+    trade_tab_buy, trade_tab_sell = st.tabs(
+        ["🟢 Buy", "🔴 Sell"]
+    )
 
-                buy_symbol = st.text_input(
-                    "Stock symbol",
-                    value=st.session_state.get(
-                        "selected_stock", "RELIANCE.NS"
+    with trade_tab_buy:
+
+        with st.form("paper_buy_form"):
+
+            buy_symbol = st.text_input(
+                "Stock symbol",
+                value=st.session_state.get(
+                    "selected_stock", "RELIANCE.NS"
+                )
+            ).strip().upper()
+
+            buy_quantity = st.number_input(
+                "Quantity to buy",
+                min_value=1,
+                max_value=100000,
+                value=1,
+                step=1
+            )
+
+            buy_clicked = st.form_submit_button(
+                "Buy with Virtual Money",
+                use_container_width=True
+            )
+
+        if buy_clicked:
+
+            buy_price = get_paper_price(buy_symbol)
+
+            if buy_price is None:
+                st.error(
+                    "Could not retrieve a price. "
+                    "Check the stock symbol and try again."
+                )
+
+            else:
+
+                trade_cost = buy_price * buy_quantity
+
+                current_position = positions.get(
+                    buy_symbol,
+                    {
+                        "quantity": 0,
+                        "average_price": 0.0
+                    }
+                )
+
+                current_position_value = (
+                    current_position["quantity"]
+                    * current_position["average_price"]
+                )
+
+                # Maximum 20% of starting capital in one stock
+                maximum_position = INITIAL_CAPITAL * 0.20
+
+                new_position_value = (
+                    current_position_value + trade_cost
+                )
+
+                if trade_cost > cash:
+
+                    st.error("Not enough virtual cash.")
+
+                elif new_position_value > maximum_position:
+
+                    st.error(
+                        "Trade rejected: maximum position size "
+                        "is 20% of starting virtual capital."
                     )
-                ).strip().upper()
 
-                buy_quantity = st.number_input(
-                    "Quantity to buy",
+                else:
+
+                    old_quantity = current_position["quantity"]
+
+                    old_average = current_position["average_price"]
+
+                    new_quantity = old_quantity + buy_quantity
+
+                    new_average = (
+                        (old_quantity * old_average + trade_cost)
+                        / new_quantity
+                    )
+
+                    positions[buy_symbol] = {
+                        "quantity": new_quantity,
+                        "average_price": new_average
+                    }
+
+                    st.session_state.paper_cash -= trade_cost
+
+                    st.session_state.paper_transactions.append({
+                        "Action": "BUY",
+                        "Symbol": buy_symbol,
+                        "Quantity": buy_quantity,
+                        "Price": round(buy_price, 2),
+                        "Value": round(trade_cost, 2)
+                    })
+
+                    st.success(
+                        f"Paper buy completed: {buy_quantity} "
+                        f"shares of {buy_symbol}."
+                    )
+
+                    st.rerun()
+
+    with trade_tab_sell:
+
+        available_symbols = list(positions.keys())
+
+        if not available_symbols:
+
+            st.info("You do not have any stocks to sell.")
+
+        else:
+
+            with st.form("paper_sell_form"):
+
+                sell_symbol = st.selectbox(
+                    "Choose a holding",
+                    available_symbols
+                )
+
+                maximum_quantity = positions[sell_symbol]["quantity"]
+
+                sell_quantity = st.number_input(
+                    "Quantity to sell",
                     min_value=1,
-                    max_value=100000,
+                    max_value=int(maximum_quantity),
                     value=1,
                     step=1
                 )
 
-                buy_clicked = st.form_submit_button(
-                    "Buy with Virtual Money",
+                sell_clicked = st.form_submit_button(
+                    "Sell with Virtual Money",
                     use_container_width=True
                 )
 
-            if buy_clicked:
+            if sell_clicked:
 
-                buy_price = get_paper_price(buy_symbol)
+                sell_price = get_paper_price(sell_symbol)
 
-                if buy_price is None:
-                    st.error(
-                        "Could not retrieve a price. "
-                        "Check the stock symbol and try again."
-                    )
+                if sell_price is None:
+
+                    st.error("Could not retrieve the latest price.")
 
                 else:
 
-                    trade_cost = buy_price * buy_quantity
+                    sale_value = sell_price * sell_quantity
 
-                    current_position = positions.get(
-                        buy_symbol,
-                        {
-                            "quantity": 0,
-                            "average_price": 0.0
-                        }
-                    )
+                    positions[sell_symbol]["quantity"] -= sell_quantity
 
-                    current_position_value = (
-                        current_position["quantity"]
-                        * current_position["average_price"]
-                    )
+                    st.session_state.paper_cash += sale_value
 
-                    # Maximum 20% of starting capital in one stock
-                    maximum_position = INITIAL_CAPITAL * 0.20
+                    st.session_state.paper_transactions.append({
+                        "Action": "SELL",
+                        "Symbol": sell_symbol,
+                        "Quantity": sell_quantity,
+                        "Price": round(sell_price, 2),
+                        "Value": round(sale_value, 2)
+                    })
 
-                    new_position_value = (
-                        current_position_value + trade_cost
-                    )
+                    if positions[sell_symbol]["quantity"] == 0:
+                        del positions[sell_symbol]
 
-                    if trade_cost > cash:
-
-                        st.error("Not enough virtual cash.")
-
-                    elif new_position_value > maximum_position:
-
-                        st.error(
-                            "Trade rejected: maximum position size "
-                            "is 20% of starting virtual capital."
-                        )
-
-                    else:
-
-                        old_quantity = current_position["quantity"]
-
-                        old_average = current_position["average_price"]
-
-                        new_quantity = old_quantity + buy_quantity
-
-                        new_average = (
-                            (old_quantity * old_average + trade_cost)
-                            / new_quantity
-                        )
-
-                        positions[buy_symbol] = {
-                            "quantity": new_quantity,
-                            "average_price": new_average
-                        }
-
-                        st.session_state.paper_cash -= trade_cost
-
-                        st.session_state.paper_transactions.append({
-                            "Action": "BUY",
-                            "Symbol": buy_symbol,
-                            "Quantity": buy_quantity,
-                            "Price": round(buy_price, 2),
-                            "Value": round(trade_cost, 2)
-                        })
-
-                        st.success(
-                            f"Paper buy completed: {buy_quantity} "
-                            f"shares of {buy_symbol}."
-                        )
-
-                        st.rerun()
-
-        with trade_tab_sell:
-
-            available_symbols = list(positions.keys())
-
-            if not available_symbols:
-
-                st.info("You do not have any stocks to sell.")
-
-            else:
-
-                with st.form("paper_sell_form"):
-
-                    sell_symbol = st.selectbox(
-                        "Choose a holding",
-                        available_symbols
-                    )
-
-                    maximum_quantity = positions[sell_symbol]["quantity"]
-
-                    sell_quantity = st.number_input(
-                        "Quantity to sell",
-                        min_value=1,
-                        max_value=int(maximum_quantity),
-                        value=1,
-                        step=1
-                    )
-
-                    sell_clicked = st.form_submit_button(
-                        "Sell with Virtual Money",
-                        use_container_width=True
-                    )
-
-                if sell_clicked:
-
-                    sell_price = get_paper_price(sell_symbol)
-
-                    if sell_price is None:
-
-                        st.error("Could not retrieve the latest price.")
-
-                    else:
-
-                        sale_value = sell_price * sell_quantity
-
-                        positions[sell_symbol]["quantity"] -= sell_quantity
-
-                        st.session_state.paper_cash += sale_value
-
-                        st.session_state.paper_transactions.append({
-                            "Action": "SELL",
-                            "Symbol": sell_symbol,
-                            "Quantity": sell_quantity,
-                            "Price": round(sell_price, 2),
-                            "Value": round(sale_value, 2)
-                        })
-
-                        if positions[sell_symbol]["quantity"] == 0:
-                            del positions[sell_symbol]
-
-                        st.success("Paper sell completed!")
-
-                        st.rerun()
-
-        st.markdown("---")
-
-        # Holdings table
-        st.subheader("📦 Your Holdings")
-
-        if portfolio_rows:
-
-            holdings_df = pd.DataFrame(portfolio_rows)
-
-            st.dataframe(
-                holdings_df,
-                use_container_width=True,
-                hide_index=True
-            )
-
-            st.subheader("📈 Portfolio Allocation")
-
-            allocation_df = pd.DataFrame({
-                "Asset": [
-                    "Available Cash"
-                ] + [
-                    row["Symbol"] for row in portfolio_rows
-                ],
-                "Value": [
-                    cash
-                ] + [
-                    row["Current Value"] for row in portfolio_rows
-                ]
-            })
-
-            st.bar_chart(
-                allocation_df.set_index("Asset")
-            )
-
-        else:
-
-            st.info(
-                "Your portfolio is empty. "
-                "Use the Buy tab to place your first paper trade."
-            )
-
-        st.markdown("---")
-
-        # Transaction history
-        st.subheader("🧾 Transaction History")
-
-        transactions = st.session_state.paper_transactions
-
-        if transactions:
-
-            transaction_df = pd.DataFrame(transactions)
-
-            st.dataframe(
-                transaction_df,
-                use_container_width=True,
-                hide_index=True
-            )
-
-        else:
-
-            st.info("No paper trades have been placed yet.")
-
-        st.markdown("---")
-
-        # Reset portfolio
-        with st.expander("⚙️ Portfolio Settings"):
-
-            st.warning(
-                "Resetting will permanently clear your current "
-                "paper holdings and transaction history for this session."
-            )
-
-            confirm_reset = st.checkbox(
-                "I understand and want to reset my paper portfolio."
-            )
-
-            if st.button("Reset Paper Portfolio"):
-
-                if confirm_reset:
-
-                    st.session_state.paper_cash = INITIAL_CAPITAL
-                    st.session_state.paper_positions = {}
-                    st.session_state.paper_transactions = []
-
-                    st.success("Paper portfolio reset successfully.")
+                    st.success("Paper sell completed!")
 
                     st.rerun()
 
-                else:
+    st.markdown("---")
 
-                    st.error("Please confirm before resetting.")
+    # Holdings table
+    st.subheader("📦 Your Holdings")
 
-        st.caption(
-            "Educational simulation only. No real orders are placed. "
-            "Market prices may be delayed. Portfolio data is stored "
-            "in Streamlit session state and may reset when the session ends."
+    if portfolio_rows:
+
+        holdings_df = pd.DataFrame(portfolio_rows)
+
+        st.dataframe(
+            holdings_df,
+            use_container_width=True,
+            hide_index=True
         )
 
-    elif st.session_state.active_page == "Risk Manager":
+        st.subheader("📈 Portfolio Allocation")
 
-        st.markdown("## 🛡️ Risk Manager")
-        st.markdown(
-            "Monitor portfolio exposure, volatility, drawdown "
-            "and potential losses under market stress."
+        allocation_df = pd.DataFrame({
+            "Asset": [
+                "Available Cash"
+            ] + [
+                row["Symbol"] for row in portfolio_rows
+            ],
+            "Value": [
+                cash
+            ] + [
+                row["Current Value"] for row in portfolio_rows
+            ]
+        })
+
+        st.bar_chart(
+            allocation_df.set_index("Asset")
         )
+
+    else:
 
         st.info(
-            "Risk estimates are historical and illustrative. "
-            "They do not predict or guarantee future losses."
+            "Your portfolio is empty. "
+            "Use the Buy tab to place your first paper trade."
         )
 
-        # Portfolio settings
-        INITIAL_CAPITAL = 1000000.0
+    st.markdown("---")
 
-        if "paper_cash" not in st.session_state:
-            st.session_state.paper_cash = INITIAL_CAPITAL
+    # Transaction history
+    st.subheader("🧾 Transaction History")
 
-        if "paper_positions" not in st.session_state:
-            st.session_state.paper_positions = {}
+    transactions = st.session_state.paper_transactions
 
-        positions = st.session_state.paper_positions
-        cash = st.session_state.paper_cash
+    if transactions:
 
-        # Risk limits
-        st.subheader("⚙️ Risk Limits")
+        transaction_df = pd.DataFrame(transactions)
 
-        col1, col2, col3 = st.columns(3)
+        st.dataframe(
+            transaction_df,
+            use_container_width=True,
+            hide_index=True
+        )
 
-        with col1:
-            max_stock_exposure = st.number_input(
-                "Maximum single-stock exposure (%)",
-                min_value=5,
-                max_value=100,
-                value=20
-            )
+    else:
 
-        with col2:
-            max_sector_exposure = st.number_input(
-                "Maximum sector exposure (%)",
-                min_value=10,
-                max_value=100,
-                value=40
-            )
+        st.info("No paper trades have been placed yet.")
 
-        with col3:
-            stress_loss = st.selectbox(
-                "Stress test scenario",
-                [-5, -10, -15, -20, -30],
-                index=1,
-                format_func=lambda x: f"{x}% market fall"
-            )
+    st.markdown("---")
 
+    # Reset portfolio
+    with st.expander("⚙️ Portfolio Settings"):
+
+        st.warning(
+            "Resetting will permanently clear your current "
+            "paper holdings and transaction history for this session."
+        )
+
+        confirm_reset = st.checkbox(
+            "I understand and want to reset my paper portfolio."
+        )
+
+        if st.button("Reset Paper Portfolio"):
+
+            if confirm_reset:
+
+                st.session_state.paper_cash = INITIAL_CAPITAL
+                st.session_state.paper_positions = {}
+                st.session_state.paper_transactions = []
+
+                st.success("Paper portfolio reset successfully.")
+
+                st.rerun()
+
+            else:
+
+                st.error("Please confirm before resetting.")
+
+    st.caption(
+        "Educational simulation only. No real orders are placed. "
+        "Market prices may be delayed. Portfolio data is stored "
+        "in Streamlit session state and may reset when the session ends."
+    )
+
+elif st.session_state.active_page == "Risk Manager":
+
+    st.markdown("## 🛡️ Risk Manager")
+    st.markdown(
+        "Monitor portfolio exposure, volatility, drawdown "
+        "and potential losses under market stress."
+    )
+
+    st.info(
+        "Risk estimates are historical and illustrative. "
+        "They do not predict or guarantee future losses."
+    )
+
+    # Portfolio settings
+    INITIAL_CAPITAL = 1000000.0
+
+    if "paper_cash" not in st.session_state:
+        st.session_state.paper_cash = INITIAL_CAPITAL
+
+    if "paper_positions" not in st.session_state:
+        st.session_state.paper_positions = {}
+
+    positions = st.session_state.paper_positions
+    cash = st.session_state.paper_cash
+
+    # Risk limits
+    st.subheader("⚙️ Risk Limits")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        max_stock_exposure = st.number_input(
+            "Maximum single-stock exposure (%)",
+            min_value=5,
+            max_value=100,
+            value=20
+        )
+
+    with col2:
+        max_sector_exposure = st.number_input(
+            "Maximum sector exposure (%)",
+            min_value=10,
+            max_value=100,
+            value=40
+        )
+
+    with col3:
+        stress_loss = st.selectbox(
+            "Stress test scenario",
+            [-5, -10, -15, -20, -30],
+            index=1,
+            format_func=lambda x: f"{x}% market fall"
+        )
+
+    st.markdown("---")
+
+    # Retrieve holdings and prices
+    risk_rows = []
+    total_holdings_value = 0.0
+
+    for symbol, details in positions.items():
+
+        quantity = details["quantity"]
+        average_price = details["average_price"]
+
+        try:
+
+            history = yf.Ticker(symbol).history(period="1y")
+
+            if history.empty:
+                current_price = average_price
+                daily_returns = pd.Series(dtype=float)
+
+            else:
+
+                current_price = float(
+                    history["Close"].dropna().iloc[-1]
+                )
+
+                daily_returns = (
+                    history["Close"].dropna().pct_change().dropna()
+                )
+
+        except Exception:
+
+            current_price = average_price
+            daily_returns = pd.Series(dtype=float)
+
+        market_value = quantity * current_price
+
+        total_holdings_value += market_value
+
+        volatility = (
+            float(daily_returns.std() * (252 ** 0.5) * 100)
+            if len(daily_returns) > 1 else 0.0
+        )
+
+        risk_rows.append({
+            "Symbol": symbol,
+            "Quantity": quantity,
+            "Market Value": market_value,
+            "Average Price": average_price,
+            "Current Price": current_price,
+            "Volatility (%)": volatility
+        })
+
+    total_value = cash + total_holdings_value
+
+    # Portfolio overview
+    st.subheader("📊 Portfolio Risk Overview")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Portfolio Value",
+        f"₹{total_value:,.2f}"
+    )
+
+    col2.metric(
+        "Invested Amount",
+        f"₹{total_holdings_value:,.2f}"
+    )
+
+    col3.metric(
+        "Cash Allocation",
+        f"{(cash / total_value * 100) if total_value else 0:.1f}%"
+    )
+
+    # Exposure table
+    st.markdown("---")
+    st.subheader("📦 Stock Exposure")
+
+    if risk_rows:
+
+        risk_df = pd.DataFrame(risk_rows)
+
+        risk_df["Exposure (%)"] = (
+            risk_df["Market Value"] / total_value * 100
+            if total_value else 0
+        )
+
+        risk_df["Unrealized P/L"] = (
+            risk_df["Market Value"]
+            - risk_df["Quantity"] * risk_df["Average Price"]
+        )
+
+        st.dataframe(
+            risk_df.round(2),
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # Concentration warnings
+        st.subheader("⚠️ Concentration Checks")
+
+        for _, row in risk_df.iterrows():
+
+            if row["Exposure (%)"] > max_stock_exposure:
+
+                st.error(
+                    f"{row['Symbol']} exposure is "
+                    f"{row['Exposure (%)']:.1f}%, above your "
+                    f"{max_stock_exposure}% limit."
+                )
+
+            else:
+
+                st.success(
+                    f"{row['Symbol']} exposure is within your "
+                    "single-stock limit."
+                )
+
+        st.caption(
+            "Sector exposure is not calculated automatically in this "
+            "version because reliable sector classification has not "
+            "yet been connected."
+        )
+
+        # Portfolio historical drawdown
         st.markdown("---")
+        st.subheader("📉 Historical Drawdown")
 
-        # Retrieve holdings and prices
-        risk_rows = []
-        total_holdings_value = 0.0
+        drawdown_values = []
 
         for symbol, details in positions.items():
-
-            quantity = details["quantity"]
-            average_price = details["average_price"]
 
             try:
 
                 history = yf.Ticker(symbol).history(period="1y")
 
-                if history.empty:
-                    current_price = average_price
-                    daily_returns = pd.Series(dtype=float)
+                if not history.empty:
 
-                else:
+                    close = history["Close"].dropna()
 
-                    current_price = float(
-                        history["Close"].dropna().iloc[-1]
-                    )
+                    normalized = (
+                        close / close.iloc[0]
+                    ) * details["quantity"] * details["average_price"]
 
-                    daily_returns = (
-                        history["Close"].dropna().pct_change().dropna()
+                    drawdown_values.append(
+                        normalized.rename(symbol)
                     )
 
             except Exception:
+                pass
 
-                current_price = average_price
-                daily_returns = pd.Series(dtype=float)
+        if drawdown_values:
 
-            market_value = quantity * current_price
+            combined = pd.concat(
+                drawdown_values,
+                axis=1
+            ).dropna(how="all")
 
-            total_holdings_value += market_value
+            historical_portfolio = combined.sum(axis=1)
 
-            volatility = (
-                float(daily_returns.std() * (252 ** 0.5) * 100)
-                if len(daily_returns) > 1 else 0.0
+            running_peak = historical_portfolio.cummax()
+
+            drawdown = (
+                (historical_portfolio - running_peak)
+                / running_peak
+            ) * 100
+
+            maximum_drawdown = float(drawdown.min())
+
+            st.metric(
+                "Estimated Maximum Drawdown",
+                f"{maximum_drawdown:.2f}%"
             )
 
-            risk_rows.append({
-                "Symbol": symbol,
-                "Quantity": quantity,
-                "Market Value": market_value,
-                "Average Price": average_price,
-                "Current Price": current_price,
-                "Volatility (%)": volatility
-            })
-
-        total_value = cash + total_holdings_value
-
-        # Portfolio overview
-        st.subheader("📊 Portfolio Risk Overview")
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Portfolio Value",
-            f"₹{total_value:,.2f}"
-        )
-
-        col2.metric(
-            "Invested Amount",
-            f"₹{total_holdings_value:,.2f}"
-        )
-
-        col3.metric(
-            "Cash Allocation",
-            f"{(cash / total_value * 100) if total_value else 0:.1f}%"
-        )
-
-        # Exposure table
-        st.markdown("---")
-        st.subheader("📦 Stock Exposure")
-
-        if risk_rows:
-
-            risk_df = pd.DataFrame(risk_rows)
-
-            risk_df["Exposure (%)"] = (
-                risk_df["Market Value"] / total_value * 100
-                if total_value else 0
-            )
-
-            risk_df["Unrealized P/L"] = (
-                risk_df["Market Value"]
-                - risk_df["Quantity"] * risk_df["Average Price"]
-            )
-
-            st.dataframe(
-                risk_df.round(2),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            # Concentration warnings
-            st.subheader("⚠️ Concentration Checks")
-
-            for _, row in risk_df.iterrows():
-
-                if row["Exposure (%)"] > max_stock_exposure:
-
-                    st.error(
-                        f"{row['Symbol']} exposure is "
-                        f"{row['Exposure (%)']:.1f}%, above your "
-                        f"{max_stock_exposure}% limit."
-                    )
-
-                else:
-
-                    st.success(
-                        f"{row['Symbol']} exposure is within your "
-                        "single-stock limit."
-                    )
+            st.line_chart(drawdown.rename("Drawdown (%)"))
 
             st.caption(
-                "Sector exposure is not calculated automatically in this "
-                "version because reliable sector classification has not "
-                "yet been connected."
+                "This is an illustrative holdings-only historical "
+                "drawdown. It does not reconstruct the exact portfolio "
+                "history or include past cash flows and trade dates."
             )
-
-            # Portfolio historical drawdown
-            st.markdown("---")
-            st.subheader("📉 Historical Drawdown")
-
-            drawdown_values = []
-
-            for symbol, details in positions.items():
-
-                try:
-
-                    history = yf.Ticker(symbol).history(period="1y")
-
-                    if not history.empty:
-
-                        close = history["Close"].dropna()
-
-                        normalized = (
-                            close / close.iloc[0]
-                        ) * details["quantity"] * details["average_price"]
-
-                        drawdown_values.append(
-                            normalized.rename(symbol)
-                        )
-
-                except Exception:
-                    pass
-
-            if drawdown_values:
-
-                combined = pd.concat(
-                    drawdown_values,
-                    axis=1
-                ).dropna(how="all")
-
-                historical_portfolio = combined.sum(axis=1)
-
-                running_peak = historical_portfolio.cummax()
-
-                drawdown = (
-                    (historical_portfolio - running_peak)
-                    / running_peak
-                ) * 100
-
-                maximum_drawdown = float(drawdown.min())
-
-                st.metric(
-                    "Estimated Maximum Drawdown",
-                    f"{maximum_drawdown:.2f}%"
-                )
-
-                st.line_chart(drawdown.rename("Drawdown (%)"))
-
-                st.caption(
-                    "This is an illustrative holdings-only historical "
-                    "drawdown. It does not reconstruct the exact portfolio "
-                    "history or include past cash flows and trade dates."
-                )
-
-            else:
-
-                st.info(
-                    "Historical drawdown will appear when price history "
-                    "is available for your holdings."
-                )
-
-            # Stress testing
-            st.markdown("---")
-            st.subheader("🌪️ Portfolio Stress Test")
-
-            estimated_loss = (
-                total_holdings_value * abs(stress_loss) / 100
-            )
-
-            stressed_value = total_value - estimated_loss
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric(
-                "Scenario",
-                f"{stress_loss}%"
-            )
-
-            col2.metric(
-                "Estimated Loss",
-                f"₹{estimated_loss:,.2f}"
-            )
-
-            col3.metric(
-                "Stressed Portfolio Value",
-                f"₹{stressed_value:,.2f}"
-            )
-
-            st.caption(
-                "Assumes all current holdings fall by the same percentage. "
-                "Cash is assumed unchanged. This is not a prediction."
-            )
-
-            # Risk alerts
-            st.markdown("---")
-            st.subheader("🚨 Risk Alerts")
-
-            high_volatility = risk_df[
-                risk_df["Volatility (%)"] > 40
-            ]
-
-            if not high_volatility.empty:
-
-                for _, row in high_volatility.iterrows():
-
-                    st.warning(
-                        f"{row['Symbol']} has annualized historical "
-                        f"volatility of {row['Volatility (%)']:.1f}%."
-                    )
-
-            else:
-
-                st.success(
-                    "No holdings crossed the 40% historical volatility "
-                    "screening threshold."
-                )
 
         else:
 
             st.info(
-                "Your paper portfolio is empty. Place a paper trade "
-                "to activate portfolio risk analysis."
+                "Historical drawdown will appear when price history "
+                "is available for your holdings."
             )
 
-            st.markdown("---")
-            st.subheader("🧪 Example Stress Scenarios")
-
-            st.write("The risk engine will analyse:")
-
-            st.write("- Stock concentration")
-            st.write("- Historical volatility")
-            st.write("- Maximum drawdown")
-            st.write("- Market declines of 5%, 10%, 15%, 20% and 30%")
-
+        # Stress testing
         st.markdown("---")
+        st.subheader("🌪️ Portfolio Stress Test")
 
-        st.subheader("📋 Risk Management Rules")
-
-        st.write(
-            "1. Keep single-stock exposure within your selected limit."
+        estimated_loss = (
+            total_holdings_value * abs(stress_loss) / 100
         )
 
-        st.write(
-            "2. Monitor the portfolio's historical volatility."
+        stressed_value = total_value - estimated_loss
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Scenario",
+            f"{stress_loss}%"
         )
 
-        st.write(
-            "3. Review drawdown before increasing exposure."
+        col2.metric(
+            "Estimated Loss",
+            f"₹{estimated_loss:,.2f}"
         )
 
-        st.write(
-            "4. Stress-test holdings before making a paper trade."
-        )
-
-        st.write(
-            "5. Never interpret historical performance as a guarantee "
-            "of future results."
+        col3.metric(
+            "Stressed Portfolio Value",
+            f"₹{stressed_value:,.2f}"
         )
 
         st.caption(
-            "SignalDesk AI Risk Manager | Educational simulation only. "
-            "Sector limits are displayed as settings but are not enforced "
-            "until sector classification is implemented."
+            "Assumes all current holdings fall by the same percentage. "
+            "Cash is assumed unchanged. This is not a prediction."
         )
+
+        # Risk alerts
+        st.markdown("---")
+        st.subheader("🚨 Risk Alerts")
+
+        high_volatility = risk_df[
+            risk_df["Volatility (%)"] > 40
+        ]
+
+        if not high_volatility.empty:
+
+            for _, row in high_volatility.iterrows():
+
+                st.warning(
+                    f"{row['Symbol']} has annualized historical "
+                    f"volatility of {row['Volatility (%)']:.1f}%."
+                )
+
+        else:
+
+            st.success(
+                "No holdings crossed the 40% historical volatility "
+                "screening threshold."
+            )
+
+    else:
+
+        st.info(
+            "Your paper portfolio is empty. Place a paper trade "
+            "to activate portfolio risk analysis."
+        )
+
+        st.markdown("---")
+        st.subheader("🧪 Example Stress Scenarios")
+
+        st.write("The risk engine will analyse:")
+
+        st.write("- Stock concentration")
+        st.write("- Historical volatility")
+        st.write("- Maximum drawdown")
+        st.write("- Market declines of 5%, 10%, 15%, 20% and 30%")
+
+    st.markdown("---")
+
+    st.subheader("📋 Risk Management Rules")
+
+    st.write(
+        "1. Keep single-stock exposure within your selected limit."
+    )
+
+    st.write(
+        "2. Monitor the portfolio's historical volatility."
+    )
+
+    st.write(
+        "3. Review drawdown before increasing exposure."
+    )
+
+    st.write(
+        "4. Stress-test holdings before making a paper trade."
+    )
+
+    st.write(
+        "5. Never interpret historical performance as a guarantee "
+        "of future results."
+    )
+
+    st.caption(
+        "SignalDesk AI Risk Manager | Educational simulation only. "
+        "Sector limits are displayed as settings but are not enforced "
+        "until sector classification is implemented."
+    )
 
 elif st.session_state.active_page != "Dashboard":
 
