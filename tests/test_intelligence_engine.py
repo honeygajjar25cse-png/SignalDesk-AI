@@ -55,6 +55,24 @@ class IntelligenceEngineTests(unittest.TestCase):
         self.assertEqual(result["balance"], "MIXED EVIDENCE")
         self.assertEqual(result["reviewed"], 2)
 
+    def test_forecast_outcome_scoring_for_up_move(self):
+        from intelligence_engine import score_forecast_outcome
+        result = score_forecast_outcome(0.8, 100.0, 110.0)
+        self.assertEqual(result["realized_direction"], "UP")
+        self.assertAlmostEqual(result["realized_brier"], 0.04)
+        self.assertAlmostEqual(result["realized_return_pct"], 10.0)
+
+    def test_forecast_outcome_scoring_for_down_move(self):
+        from intelligence_engine import score_forecast_outcome
+        result = score_forecast_outcome(0.25, 100.0, 90.0)
+        self.assertEqual(result["realized_direction"], "DOWN")
+        self.assertAlmostEqual(result["realized_brier"], 0.0625)
+
+    def test_forecast_outcome_rejects_invalid_probability(self):
+        from intelligence_engine import score_forecast_outcome
+        with self.assertRaises(ValueError):
+            score_forecast_outcome(1.2, 100.0, 110.0)
+
 
 if __name__ == "__main__":
     unittest.main()
