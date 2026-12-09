@@ -14,6 +14,7 @@ from intelligence_engine import (
     evidence_for_symbol,
     validate_source_url,
     score_forecast_outcome,
+    build_evidence_brief,
 )
 
 # ----------------------------------------
@@ -1445,18 +1446,38 @@ elif st.session_state.active_page == "Agent Debate":
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
-            # Show relevant human-entered evidence alongside the technical debate.
-            debate_evidence = evidence_for_symbol(st.session_state.get("evidence_records", []), symbol)
+            # Evidence brief: trace human-entered records without treating them as verified facts.
+            evidence_brief = build_evidence_brief(
+                st.session_state.get("evidence_records", []), symbol
+            )
+            debate_evidence = evidence_brief["sources"]
+            st.markdown('<div class="section-heading">📚 Evidence brief for the Judge</div>', unsafe_allow_html=True)
+            st.info(
+                f"{evidence_brief['summary']['balance']} · "
+                f"{evidence_brief['summary']['total']} matching record(s) · "
+                f"{evidence_brief['summary']['reviewed']} assessed"
+            )
+            st.write(evidence_brief["next_step"])
             if debate_evidence:
-                st.markdown('<div class="section-heading">📚 Evidence available to the Judge</div>', unsafe_allow_html=True)
-                debate_summary = summarize_evidence(debate_evidence)
-                st.info(f"{debate_summary['balance']} · {debate_summary['total']} evidence record(s). Assessments are user-entered and require human review.")
                 for evidence_item in debate_evidence[:5]:
-                    with st.expander(evidence_item.get("source_title", "Evidence source")):
-                        st.write(evidence_item.get("claim", ""))
-                        st.write(evidence_item.get("passage", ""))
-                        if evidence_item.get("source_url"):
-                            st.markdown(f"[Open source]({evidence_item['source_url']})")
+                    with st.expander(f"{evidence_item['status']} · {evidence_item['source_title']}"):
+                        st.write(evidence_item["claim"])
+                        st.write(evidence_item["passage"])
+                        if evidence_item["source_url"]:
+                            url_ok, _ = validate_source_url(evidence_item["source_url"])
+                            if url_ok:
+                                st.link_button("Open submitted source", evidence_item["source_url"])
+                        st.caption("Assessment is user-entered; inspect the original source before relying on it.")
+            else:
+                st.caption("No evidence records are currently linked to this ticker. Add a claim in Intelligence Trace.")
+            st.caption(evidence_brief["forecast_policy"])
+
+
+            # Evidence is a review constraint, not an automatic override of technical indicators.
+            if evidence_brief["summary"]["balance"] == "MIXED EVIDENCE":
+                verdict_reason += " Matching submitted evidence has conflicting assessments, so the thesis remains contested."
+            elif evidence_brief["summary"]["reviewed"] == 0 and evidence_brief["summary"]["total"] > 0:
+                verdict_reason += " Matching evidence passages are not yet assessed; no evidential confirmation is claimed."
 
             # JUDGE VERDICT
             st.markdown(
