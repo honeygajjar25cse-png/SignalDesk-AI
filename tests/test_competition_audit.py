@@ -89,6 +89,28 @@ class CompetitionTests(unittest.TestCase):
             prepare_anonymised_prices(pd.DataFrame({"Date": ["2026-01-01"], "Company": ["A1"], "Close": [1]}),
                                       "Date", "Company", "Close")
 
+    def test_walk_forward_forecast_reports_calibration_and_raw_baselines(self):
+        prices, _ = prepare_anonymised_prices(self.make_prices(), "Date", "Company Code", "Close")
+        result = evaluate_and_forecast(prices)
+        self.assertTrue(0.0 <= result["raw_brier_score"] <= 1.0)
+        self.assertTrue(0.0 <= result["brier_score"] <= 1.0)
+        self.assertIn("calibration_method", result)
+        self.assertGreaterEqual(result["calibration_sample_count"], 0)
+        self.assertIn(result["calibration_method"], {
+            "Matured out-of-fold Platt scaling",
+            "Raw logistic probabilities (insufficient matured calibration history)",
+        })
+
+    def test_platt_calibration_requires_sufficient_two_class_history(self):
+        from signaldesk_competition import _fit_platt_calibrator
+
+        self.assertIsNone(_fit_platt_calibrator(np.full(99, 0.6), np.tile([0.0, 1.0], 50)[:99]))
+        self.assertIsNone(_fit_platt_calibrator(np.full(120, 0.6), np.ones(120)))
+        model = _fit_platt_calibrator(
+            np.linspace(0.1, 0.9, 120), np.tile([0.0, 1.0], 60)
+        )
+        self.assertIsNotNone(model)
+
     def test_walk_forward_forecast_has_20_session_horizon_and_benchmark(self):
         prices, _ = prepare_anonymised_prices(self.make_prices(), "Date", "Company Code", "Close")
         result = evaluate_and_forecast(prices)

@@ -257,6 +257,23 @@ def _predict(model, x: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-logits))
 
 
+
+def _fit_platt_calibrator(probabilities: np.ndarray, outcomes: np.ndarray):
+    """Fit a 1-D logistic calibration map on matured out-of-fold forecasts only."""
+    p = np.clip(np.asarray(probabilities, dtype=float), 1e-6, 1 - 1e-6)
+    y = np.asarray(outcomes, dtype=float)
+    if len(p) < 100 or len(np.unique(y)) < 2:
+        return None
+    logits = np.log(p / (1.0 - p)).reshape(-1, 1)
+    return _fit_logistic(logits, y, steps=300)
+
+
+def _apply_platt_calibrator(model, probabilities: np.ndarray) -> np.ndarray:
+    """Apply a previously fitted Platt map without refitting on evaluation data."""
+    p = np.clip(np.asarray(probabilities, dtype=float), 1e-6, 1 - 1e-6)
+    logits = np.log(p / (1.0 - p)).reshape(-1, 1)
+    return _predict(model, logits)
+
 def evaluate_and_forecast(
     prices: pd.DataFrame,
     horizon_sessions: int = 20,
@@ -290,11 +307,15 @@ def evaluate_and_forecast(
         raise CompetitionDataError("Not enough feature-complete dates for chronological evaluation.")
 
     test_dates = dates[max(1, int(len(dates) * 0.75)):]
-    # Weekly origins reduce repeated retraining on highly overlapping 20-session labels.
+    # Evaluate weekly (every five sessions) to retain enough out-of-sample
+    # cases for a meaningful minimum sample. Calibration still uses only
+    # prior out-of-fold forecasts whose complete outcomes matured before the
+    # current origin. The resulting cases are time-dependent, so sample count
+    # must not be interpreted as an independent-observation count.
     evaluation_dates = test_dates[::5]
-    if test_dates and (not evaluation_dates or evaluation_dates[-1] != test_dates[-1]):
+    if test_dates and evaluation_dates[-1] != test_dates[-1]:
         evaluation_dates.append(test_dates[-1])
-    probabilities, outcomes, baselines = [], [], []
+    probabilities, raw_probabilities, outcomes, baselines, outcome_dates = [], [], [], [], []
     for test_date in evaluation_dates:
         train = labelled[labelled["outcome_date"] < test_date]
         test = labelled[labelled["date"] == test_date]
@@ -306,9 +327,29 @@ def evaluate_and_forecast(
         y_train = train["label"].to_numpy(dtype=float)
         model = _fit_logistic(x_train, y_train)
         x_test = test[features].to_numpy(dtype=float)
-        probabilities.extend(_predict(model, x_test).tolist())
+        raw_test_probabilities = _predict(model, x_test)
+        # Calibrate only with earlier out-of-fold forecasts whose full outcomes
+        # had matured before this test origin. Overlapping 20-session labels are
+        # therefore never allowed to leak into the calibration fit.
+        matured_history = [
+            item for item in zip(raw_probabilities, outcomes, outcome_dates)
+            if pd.Timestamp(item[2]) < pd.Timestamp(test_date)
+        ]
+        calibrator = None
+        if len(matured_history) >= 100:
+            calibrator = _fit_platt_calibrator(
+                np.asarray([item[0] for item in matured_history]),
+                np.asarray([item[1] for item in matured_history]),
+            )
+        calibrated_test_probabilities = (
+            _apply_platt_calibrator(calibrator, raw_test_probabilities)
+            if calibrator is not None else raw_test_probabilities
+        )
+        probabilities.extend(calibrated_test_probabilities.tolist())
+        raw_probabilities.extend(raw_test_probabilities.tolist())
         outcomes.extend(test["label"].to_numpy(dtype=float).tolist())
         baselines.extend([float(y_train.mean())] * len(test))
+        outcome_dates.extend(test["outcome_date"].tolist())
 
     if len(probabilities) < 30:
         raise CompetitionDataError(
@@ -317,9 +358,11 @@ def evaluate_and_forecast(
         )
 
     p = np.asarray(probabilities, dtype=float)
+    raw_p = np.asarray(raw_probabilities, dtype=float)
     y = np.asarray(outcomes, dtype=float)
     b = np.asarray(baselines, dtype=float)
     brier = float(np.mean((p - y) ** 2))
+    raw_brier = float(np.mean((raw_p - y) ** 2))
     baseline_brier = float(np.mean((b - y) ** 2))
     accuracy = float(np.mean((p >= 0.5) == (y == 1)))
     calibration = []
@@ -345,8 +388,20 @@ def evaluate_and_forecast(
         matured[features].to_numpy(dtype=float),
         matured["label"].to_numpy(dtype=float),
     )
-    latest["probability_to_beat_market_proxy"] = _predict(
-        final_model, latest[features].to_numpy(dtype=float)
+    latest_raw_probabilities = _predict(final_model, latest[features].to_numpy(dtype=float))
+    matured_oof = [
+        item for item in zip(raw_probabilities, outcomes, outcome_dates)
+        if pd.Timestamp(item[2]) < pd.Timestamp(latest_date)
+    ]
+    final_calibrator = None
+    if len(matured_oof) >= 100:
+        final_calibrator = _fit_platt_calibrator(
+            np.asarray([item[0] for item in matured_oof]),
+            np.asarray([item[1] for item in matured_oof]),
+        )
+    latest["probability_to_beat_market_proxy"] = (
+        _apply_platt_calibrator(final_calibrator, latest_raw_probabilities)
+        if final_calibrator is not None else latest_raw_probabilities
     )
     latest["forecast_direction"] = np.where(
         latest["probability_to_beat_market_proxy"] >= 0.5,
@@ -362,6 +417,9 @@ def evaluate_and_forecast(
         "horizon_sessions": 20,
         "benchmark": panel.attrs.get("benchmark_method", "Equal-weighted anonymised-company market proxy"),
         "brier_score": brier,
+        "raw_brier_score": raw_brier,
+        "calibration_method": "Matured out-of-fold Platt scaling" if final_calibrator is not None else "Raw logistic probabilities (insufficient matured calibration history)",
+        "calibration_sample_count": int(len(matured_oof)),
         "baseline_brier": baseline_brier,
         "brier_skill_score": float(1 - brier / baseline_brier) if baseline_brier > 0 else None,
         "accuracy": accuracy,
