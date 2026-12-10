@@ -52,6 +52,29 @@ class AIAgentTests(unittest.TestCase):
         self.assertEqual(result["judge"]["probability_up"], 0.52)
         self.assertIn("not four independent models", result["note"])
 
+    def test_non_finite_judge_probability_is_discarded(self):
+        fake = {
+            "stance": "UNRESOLVED",
+            "summary": "Insufficient evidence.",
+            "key_points": [],
+            "uncertainties": [],
+            "cited_record_ids": [],
+            "probability_up": float("nan"),
+        }
+        with patch("ai_agents._call_gemini", return_value=fake):
+            result = run_multi_agent_debate("test-key", "ABC", {}, [])
+        self.assertIsNone(result["judge"]["probability_up"])
+
+    def test_role_calls_are_bounded_to_three_parallel_workers(self):
+        fake = {
+            "stance": "UNRESOLVED", "summary": "Need more evidence.",
+            "key_points": [], "uncertainties": [], "cited_record_ids": [],
+        }
+        with patch("ai_agents._call_gemini", return_value=fake) as call:
+            result = run_multi_agent_debate("test-key", "ABC", {}, [])
+        self.assertEqual(call.call_count, 4)
+        self.assertEqual(set(result["roles"]), {"Bull", "Bear", "Skeptic"})
+
 
 if __name__ == "__main__":
     unittest.main()
