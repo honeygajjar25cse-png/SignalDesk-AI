@@ -1,0 +1,219 @@
+"""Persistence and explainable research utilities for SignalDesk AI.
+
+The SQLite database is local to the running app environment. On hosted platforms
+with ephemeral filesystems, configure a persistent database volume or external
+database before relying on long-term retention.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+from difflib import SequenceMatcher
+from pathlib import Path
+from urllib.parse import urlparse
+
+import numpy as np
+import pandas as pd
+
+
+def database_path() -> Path:
+    configured = os.environ.get("SIGNALDESK_DB_PATH", "signaldesk_data.db")
+    return Path(configured)
+
+
+def _connect():
+    path = database_path()
+    if str(path.parent) not in ("", "."):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(str(path), timeout=15)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def initialize_database() -> None:
+    with _connect() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS forecasts (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                horizon TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                probability_up REAL NOT NULL,
+                accuracy REAL,
+                brier_score REAL,
+                baseline_brier REAL,
+                test_count INTEGER,
+                latest_close REAL,
+                metrics_json TEXT NOT NULL
+            )
+        """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS evidence (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                claim TEXT NOT NULL,
+                source_title TEXT NOT NULL,
+                source_url TEXT NOT NULL,
+                passage TEXT NOT NULL,
+                evidence_type TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+        """)
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_forecasts_created ON forecasts(created_at DESC)")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_evidence_created ON evidence(created_at DESC)")
+
+
+def save_forecast(symbol: str, horizon: str, direction: str,
+                  probability_up: float, latest_close: float,
+                  results: dict) -> str:
+    record_id = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "base_rate": float(results.get("base_rate", 0)),
+        "brier_skill": (
+            1 - float(results["brier_score"]) / float(results["baseline_brier"])
+            if results.get("baseline_brier") not in (None, 0) else None
+        ),
+    }
+    with _connect() as connection:
+        connection.execute("""
+            INSERT INTO forecasts
+            (id, created_at, symbol, horizon, direction, probability_up,
+             accuracy, brier_score, baseline_brier, test_count, latest_close, metrics_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            record_id, created_at, symbol.upper(), horizon, direction,
+            float(probability_up), float(results.get("accuracy", 0)),
+            float(results.get("brier_score", 0)),
+            float(results.get("baseline_brier", 0)),
+            int(results.get("test_count", 0)), float(latest_close),
+            json.dumps(payload),
+        ))
+    return record_id
+
+
+def load_forecasts(limit: int = 500) -> pd.DataFrame:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT * FROM forecasts ORDER BY created_at DESC LIMIT ?",
+            (int(limit),)
+        ).fetchall()
+    return pd.DataFrame([dict(row) for row in rows])
+
+
+def save_evidence(record: dict) -> str:
+    record_id = str(uuid.uuid4())
+    created_at = datetime.now(timezone.utc).isoformat()
+    with _connect() as connection:
+        connection.execute("""
+            INSERT INTO evidence
+            (id, created_at, claim, source_title, source_url, passage, evidence_type, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            record_id, created_at, record["claim"], record["source_title"],
+            record["source_url"], record["passage"], record["evidence_type"],
+            record["status"],
+        ))
+    return record_id
+
+
+def load_evidence() -> list[dict]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT * FROM evidence ORDER BY created_at DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def delete_evidence(record_id: str) -> None:
+    with _connect() as connection:
+        connection.execute("DELETE FROM evidence WHERE id = ?", (record_id,))
+
+
+def clear_evidence() -> None:
+    with _connect() as connection:
+        connection.execute("DELETE FROM evidence")
+
+
+def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
+    """Flag observable headline/source patterns; never label an article true/false."""
+    suspicious_phrases = (
+        "guaranteed profit", "100% return", "insider secret", "buy immediately",
+        "multibagger guaranteed", "risk free", "stock will explode",
+        "confirmed fraud", "company is bankrupt", "breaking scandal",
+        "double your money", "sure shot", "no risk",
+    )
+    reviewed = []
+    normalized_seen = []
+    domains = set()
+
+    for article in articles:
+        headline = str(article.get("title", "Untitled article")).strip()
+        link = str(article.get("link", "")).strip()
+        publisher = str(article.get("source", "Publisher not identified"))
+        domain = (urlparse(link).hostname or "").lower()
+        if domain.startswith("www."):
+            domain = domain[4:]
+        flags = []
+        lower = headline.lower()
+
+        matched = [phrase for phrase in suspicious_phrases if phrase in lower]
+        if matched:
+            flags.append("Promotional or sensational wording: " + ", ".join(matched))
+
+        normalized = " ".join(lower.split())
+        if any(SequenceMatcher(None, normalized, prior).ratio() >= 0.92
+               for prior in normalized_seen):
+            flags.append("Near-duplicate headline; check whether coverage is independent")
+        normalized_seen.append(normalized)
+
+        if not domain:
+            flags.append("Publisher domain could not be identified")
+        else:
+            domains.add(domain)
+        if not link.startswith(("https://", "http://")):
+            flags.append("Original article URL is missing")
+
+        reviewed.append({
+            "headline": headline,
+            "source": publisher,
+            "domain": domain or "Unknown",
+            "link": link,
+            "flags": flags,
+        })
+
+    summary = {
+        "articles_scanned": len(reviewed),
+        "flagged": sum(bool(item["flags"]) for item in reviewed),
+        "unique_domains": len(domains),
+        "source_diversity": (len(domains) / len(reviewed)) if reviewed else 0.0,
+    }
+    return reviewed, summary
+
+
+def calculate_return_metrics(close: pd.Series) -> dict:
+    """Calculate transparent historical risk statistics from adjusted closes."""
+    values = pd.to_numeric(close, errors="coerce").dropna()
+    returns = values.pct_change().dropna()
+    if len(values) < 2 or returns.empty:
+        return {}
+    wealth = (1 + returns).cumprod()
+    running_peak = wealth.cummax()
+    drawdown = wealth / running_peak - 1
+    annual_volatility = float(returns.std(ddof=1) * np.sqrt(252))
+    downside = returns[returns < 0]
+    return {
+        "observations": int(len(returns)),
+        "total_return": float(values.iloc[-1] / values.iloc[0] - 1),
+        "annualized_volatility": annual_volatility,
+        "max_drawdown": float(drawdown.min()),
+        "daily_var_95": float(np.quantile(returns, 0.05)),
+        "daily_expected_shortfall_95": float(downside[downside <= np.quantile(returns, 0.05)].mean())
+            if len(downside) else 0.0,
+        "best_day": float(returns.max()),
+        "worst_day": float(returns.min()),
+    }
