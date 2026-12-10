@@ -239,6 +239,16 @@ def render_competition_desk():
             q1.metric("Log loss", f'{result.get("log_loss", float("nan")):.4f}')
             q2.metric("ROC AUC", "N/A" if result.get("roc_auc") is None else f'{result["roc_auc"]:.3f}')
             q3.metric("Expected calibration error", "N/A" if result.get("expected_calibration_error") is None else f'{result["expected_calibration_error"]:.3f}')
+            brier_interval = result.get("brier_cluster_bootstrap_interval")
+            if brier_interval:
+                st.caption(
+                    f'95% forecast-origin cluster-bootstrap Brier interval: '
+                    f'{brier_interval["lower"]:.4f}–{brier_interval["upper"]:.4f} '
+                    f'({brier_interval["forecast_origin_clusters"]} date clusters). '
+                    f'{brier_interval["warning"]}'
+                )
+            else:
+                st.caption("A cluster-bootstrap Brier interval needs at least 10 forecast-origin dates.")
             st.caption(
                 f'Probability calibration: {result.get("calibration_method", "Not reported")} · '
                 f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
