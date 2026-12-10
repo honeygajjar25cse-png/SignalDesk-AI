@@ -2367,7 +2367,7 @@ elif st.session_state.active_page == "Paper Portfolio":
     st.caption(
         "Educational simulation only. No real orders are placed. "
         "Market prices may be delayed. Portfolio data is stored "
-        "in Streamlit session state and may reset when the session ends."
+        "in the local SQLite database. Hosted app filesystems may be temporary; use a persistent volume for long-term retention."
     )
 
 elif st.session_state.active_page == "Risk Manager":
