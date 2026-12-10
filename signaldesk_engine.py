@@ -139,6 +139,50 @@ def clear_evidence() -> None:
         connection.execute("DELETE FROM evidence")
 
 
+def load_portfolio(initial_capital: float = 1_000_000.0) -> dict:
+    """Load the single-user paper portfolio, returning a clean default if absent."""
+    with _connect() as connection:
+        row = connection.execute(
+            "SELECT cash, positions_json, transactions_json FROM portfolio_state WHERE id = 1"
+        ).fetchone()
+    if row is None:
+        return {"cash": float(initial_capital), "positions": {}, "transactions": []}
+    try:
+        positions = json.loads(row["positions_json"])
+        transactions = json.loads(row["transactions_json"])
+        if not isinstance(positions, dict) or not isinstance(transactions, list):
+            raise ValueError("Invalid portfolio payload")
+        return {"cash": float(row["cash"]), "positions": positions, "transactions": transactions}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {"cash": float(initial_capital), "positions": {}, "transactions": []}
+
+
+def save_portfolio(cash: float, positions: dict, transactions: list[dict]) -> None:
+    """Persist paper-trading state atomically in SQLite."""
+    with _connect() as connection:
+        connection.execute("""
+            INSERT INTO portfolio_state (id, cash, positions_json, transactions_json, updated_at)
+            VALUES (1, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                cash = excluded.cash,
+                positions_json = excluded.positions_json,
+                transactions_json = excluded.transactions_json,
+                updated_at = excluded.updated_at
+        """, (
+            float(cash), json.dumps(positions), json.dumps(transactions),
+            datetime.now(timezone.utc).isoformat(),
+        ))
+
+
+def is_valid_source_url(value: str) -> bool:
+    """Accept only absolute HTTP(S) URLs with a hostname."""
+    try:
+        parsed = urlparse(str(value).strip())
+        return parsed.scheme in ("http", "https") and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
     """Flag observable headline/source patterns; never label an article true/false."""
     suspicious_phrases = (
@@ -177,8 +221,8 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
             domains.add(domain)
         if publisher.strip().lower() in ("", "publisher not identified", "source not identified"):
             flags.append("Publisher name is not identified")
-        if not link.startswith(("https://", "http://")):
-            flags.append("Original article URL is missing")
+        if not is_valid_source_url(link):
+            flags.append("Original article URL is missing or invalid")
 
         reviewed.append({
             "headline": headline,
@@ -203,10 +247,8 @@ def calculate_return_metrics(close: pd.Series) -> dict:
     returns = values.pct_change().dropna()
     if len(values) < 2 or returns.empty:
         return {}
-    wealth = pd.concat([
-        pd.Series([1.0]),
-        (1 + returns).reset_index(drop=True),
-    ], ignore_index=True)
+    wealth = (1 + returns).cumprod().reset_index(drop=True)
+    wealth = pd.concat([pd.Series([1.0]), wealth], ignore_index=True)
     running_peak = wealth.cummax()
     drawdown = wealth / running_peak - 1
     annual_volatility = float(returns.std(ddof=1) * np.sqrt(252))
