@@ -83,7 +83,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(item, dict):
             continue
         raw_title = str(item.get("title", ""))
-        injection = detect_prompt_injection("\\n".join((raw_title, str(item.get("source", "")), str(item.get("link", "")), str(item.get("content", "")))))
+        injection = detect_prompt_injection(" ".join((raw_title, str(item.get("source", "")), str(item.get("link", "")), str(item.get("content", "")))))
         headlines.append({
             "title": (
                 "[QUARANTINED: instruction-like feed text removed]"
@@ -105,7 +105,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
             continue
         raw_passage = str(item.get("passage", ""))
         raw_claim = str(item.get("claim", ""))
-        injection = detect_prompt_injection("\\n".join((str(item.get("document_id", "")), raw_claim, str(item.get("source_title", "")), str(item.get("source_url", "")), raw_passage)))
+        injection = detect_prompt_injection(" ".join((str(item.get("document_id", "")), raw_claim, str(item.get("source_title", "")), str(item.get("source_url", "")), raw_passage)))
         evidence.append({
             "document_id": str(item.get("document_id", ""))[:120],
             "claim": (
