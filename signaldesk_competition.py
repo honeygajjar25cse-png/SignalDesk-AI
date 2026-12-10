@@ -192,8 +192,12 @@ def evaluate_and_forecast(
 
     panel = _features(prices)
     features = ["momentum_5", "momentum_20", "momentum_60", "volatility_20", "sma_gap"]
-    labelled = panel.dropna(subset=features + ["label", "outcome_date"]).copy()
+    labelled = panel.dropna(
+        subset=features + ["excess_return", "company_forward_return",
+                           "market_forward_return", "outcome_date"]
+    ).copy()
     labelled["outcome_date"] = pd.to_datetime(labelled["outcome_date"])
+    labelled = labelled.sort_values(["date", "company_code"]).reset_index(drop=True)
     dates = sorted(labelled["date"].dropna().unique())
     if len(dates) < 100:
         raise CompetitionDataError("Not enough feature-complete dates for chronological evaluation.")
