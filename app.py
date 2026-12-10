@@ -1,22 +1,25 @@
-import feedparser
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 import streamlit as st
-import yfinance as yf
 import pandas as pd
 import numpy as np
 from datetime import datetime
 from uuid import uuid4
 from html import escape
 import os
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
-
 from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
 from risk_engine import evaluate_buy_order, evaluate_sell_order
 from input_validation import normalize_ticker_symbol
 from forecast_metrics import calibration_summary
 from forecast_model import run_walk_forward_forecast as _run_walk_forward_forecast
+from market_data import (
+    calculate_market_quote,
+    extract_chart_history,
+    fetch_history_data,
+    fetch_market_quote_batch,
+    fetch_news_entries,
+    is_valid_optional_symbol,
+)
 
 from intelligence_engine import (
     screen_claim,
@@ -442,110 +445,31 @@ div[data-baseweb="select"] > div {
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_history_data(symbol, period=None, start=None, end=None, auto_adjust=False):
-    """Cache identical market-history requests to reduce repeated provider calls."""
-    try:
-        symbol = normalize_ticker_symbol(symbol)
-        ticker = yf.Ticker(symbol)
-        kwargs = {"auto_adjust": auto_adjust}
-        if period:
-            kwargs["period"] = period
-        if start:
-            kwargs["start"] = start
-        if end:
-            kwargs["end"] = end
-        return ticker.history(**kwargs)
-    except Exception:
-        return pd.DataFrame()
+    return fetch_history_data(symbol, period, start, end, auto_adjust)
 
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_market_quote(symbol):
-    try:
-        data = get_history_data(symbol, period="5d")
-
-        if data.empty or len(data) < 2:
-            return None, None, None
-
-        latest = float(data["Close"].iloc[-1])
-        previous = float(data["Close"].iloc[-2])
-
-        if previous == 0:
-            return latest, None, None
-
-        change = latest - previous
-        percent = (change / previous) * 100
-
-        return latest, change, percent
-
-    except Exception:
-        return None, None, None
+    return calculate_market_quote(get_history_data(symbol, period="5d"))
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_market_quote_batch(symbols):
-    """Fetch a deduplicated dashboard quote set with a bounded worker pool."""
-    unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))[:25]
-    if not unique_symbols:
-        return {}
-
-    # A small fixed pool reduces serial dashboard wait without creating
-    # unbounded requests to the market-data provider.
-    worker_count = min(4, len(unique_symbols))
-    with ThreadPoolExecutor(max_workers=worker_count) as executor:
-        quotes = list(executor.map(get_market_quote, unique_symbols))
-    return dict(zip(unique_symbols, quotes))
+    return fetch_market_quote_batch(symbols, get_market_quote)
 
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_chart_data(symbol):
-    try:
-        data = get_history_data(symbol, period="1mo")
-
-        if data.empty:
-            return pd.DataFrame()
-
-        return data[["Close"]].dropna()
-
-    except Exception:
-        return pd.DataFrame()
-
-
+    return extract_chart_history(get_history_data(symbol, period="1mo"))
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_news_entries(query, limit=10):
-    """Fetch and cache a small, normalized Google News RSS result set."""
-    news_url = (
-        "https://news.google.com/rss/search?q="
-        + quote(str(query), safe="")
-        + "&hl=en-IN&gl=IN&ceid=IN:en"
-    )
-    try:
-        # Bound network wait so an unavailable RSS provider cannot stall a page.
-        with urllib.request.urlopen(news_url, timeout=8) as response:
-            # Bound downloaded bytes as well as parsed entry count to limit
-            # memory use if an upstream feed unexpectedly becomes very large.
-            parsed = feedparser.parse(response.read(1_000_000))
-        rows = []
-        for entry in parsed.entries[:max(1, min(int(limit), 30))]:
-            source = entry.get("source") or {}
-            rows.append({
-                "title": str(entry.get("title", "Untitled article")),
-                "link": str(entry.get("link", "")),
-                "published": str(entry.get("published", "Date unavailable")),
-                "source": {"title": str(source.get("title", "News source"))},
-            })
-        return rows
-    except Exception:
-        return []
+    return fetch_news_entries(query, limit)
 
 
 def _valid_optional_symbol(value):
-    try:
-        normalize_ticker_symbol(value)
-        return True
-    except ValueError:
-        return False
+    return is_valid_optional_symbol(value)
 
 
 def format_price(value):
