@@ -35,11 +35,21 @@ class PerformanceContractTests(unittest.TestCase):
             self.app,
         )
 
+    def test_walk_forward_forecast_uses_searchsorted_matured_training_rows(self):
+        self.assertIn("matured_training_indices(", self.app)
+        self.assertIn("np.searchsorted(positions", (APP_PATH.parent / "forecast_metrics.py").read_text(encoding="utf-8"))
+        self.assertNotIn("train_mask = original_positions + horizon_days", self.app)
+
     def test_walk_forward_forecast_uses_precomputed_position_lookup(self):
         self.assertIn("position_to_row = {", self.app)
         self.assertIn("row = position_to_row.get(position)", self.app)
         self.assertNotIn("np.where(original_positions == position)", self.app)
         self.assertIn("latest_features = features.iloc[-1]", self.app)
+
+    def test_forecast_calibration_diagnostic_is_visible(self):
+        self.assertIn("calibration_summary(", self.app)
+        self.assertIn("Calibration error (ECE)", self.app)
+        self.assertIn("calibration_table", self.app)
 
     def test_readme_documents_performance_tradeoffs(self):
         self.assertIn("maximum of four workers", self.readme)
