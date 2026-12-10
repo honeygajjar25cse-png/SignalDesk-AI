@@ -117,7 +117,7 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
         title = titles[index]
         source = sources[index]
         injection = detect_prompt_injection(
-            "\\n".join((str(item.get("title", "")), str(item.get("source", "")), str(item.get("content", ""))))
+            " ".join((str(item.get("title", "")), str(item.get("source", "")), str(item.get("content", ""))))
         )
         source_share = source_counts[source] / max(1, len(records))
         sensational = any(
