@@ -39,7 +39,7 @@ class JudgeReadinessAuditTests(unittest.TestCase):
         self.assertTrue(audit["synthetic_demo"])
         self.assertIn("Official organiser dataset and target definition", audit["external_dependencies_missing"])
         citation = next(row for row in audit["rows"] if row["criterion"] == "Citation faithfulness")
-        self.assertTrue(any("Semantic support" in gap for gap in citation["remaining_gaps"]))
+        self.assertTrue(any("semantic support" in gap.lower() for gap in citation["remaining_gaps"]))
         forecast = next(row for row in audit["rows"] if row["criterion"] == "Forecast calibration")
         self.assertTrue(any("Official benchmark" in gap for gap in forecast["remaining_gaps"]))
 
