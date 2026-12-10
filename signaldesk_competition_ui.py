@@ -301,6 +301,7 @@ def render_competition_desk():
                 "title": item.get("title", ""),
                 "source": item.get("source", ""),
                 "published": item.get("timestamp", ""),
+                "event_type": item.get("event_type", "News / social"),
                 "link": item.get("link", ""),
                 "flags": item.get("flags", []),
                 "content": item.get("content", ""),
