@@ -19,7 +19,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 
 ## Newly automated gates
 
-- CI now runs axe-core 4.10.3 WCAG 2.1 A/AA scans at desktop and mobile viewport widths; critical/serious violations fail the build. This does not replace manual assistive-technology testing.
+- CI now runs axe-core 4.10.3 WCAG 2.1 A/AA scans at desktop and mobile viewport widths; critical/serious violations fail the build. The portfolio comparison chart was upgraded with a descriptive title, chart description, axis labels, legend and data tooltips. This does not replace manual assistive-technology testing.
 - A scheduled deployment smoke workflow checks Streamlit health and homepage availability once `SIGNALDESK_DEPLOYMENT_URL` is configured as a repository Actions variable.
 - `tools/run_official_benchmark.py` creates SHA-256-stamped benchmark reports and refuses to use the anonymised-market proxy as an official benchmark.
 
