@@ -51,19 +51,19 @@ Report precision, recall, specificity, false-positive rate, false-negative rate 
 
 ## Public deployment privacy and mode defaults
 
-The app now defaults to `SIGNALDESK_COMPETITION_MODE=true` so a public judging deployment exposes only the Competition Desk unless an operator explicitly overrides the setting. The full Research Desk should be enabled only in a trusted local environment.
+The app defaults to the full Research Desk (`SIGNALDESK_COMPETITION_MODE=false` or unset). All workspace pages remain available. An operator may explicitly set `SIGNALDESK_COMPETITION_MODE=true` to use Competition Desk-only presentation for a focused judge walkthrough; this does not delete modules.
 
 The legacy Research Desk SQLite store is partitioned by an opaque, server-generated Streamlit browser-session namespace. The namespace is hashed before it is used in a database filename. Forecast history, evidence records and paper-portfolio state are therefore stored in separate SQLite files for separate active browser sessions. Regression tests verify that one session cannot read another session's test records through the storage API.
 
 This is session isolation, **not authentication**. It does not provide account identity, role-based access control, durable cross-device identity, managed encryption or production-grade retention. A new browser session may not recover its prior database. The pre-existing unscoped `signaldesk_data.db` is not migrated into any session; an operator should back it up and securely retire it after confirming no required records remain. Before adding persistent accounts or confidential data, integrate a real authentication provider and a managed multi-tenant database with server-enforced authorization.
 
-**Repository status:** implemented with regression tests. **Live deployment status:** still requires a browser check to confirm the deployed environment uses the latest commit and keeps competition-only mode enabled.
+**Repository status:** implemented with regression tests. **Live deployment status:** still requires a browser check to confirm the deployed environment uses the latest commit and uses the intended navigation mode (full workspace by default, or explicitly selected Competition-only presentation).
 
 ## Live deployment verification
 
 A deployment is verified only after a real browser session confirms:
 - the public URL returns a healthy Streamlit page and the deployed commit matches the intended main commit;
-- Competition Desk opens first and the synthetic demo loads without an exception;
+- the intended landing page appears (Dashboard by default, or Competition Desk when Competition-only presentation is explicitly enabled) and the synthetic demo loads without an exception;
 - the forecast, source/citation, feed screen, debate, portfolio and downloadable audit are usable;
 - a judge-added Market Shock feed item is screened and visibly changes the results;
 - clearing the demo resets state and a clean session does not retain prior uploads;
@@ -72,7 +72,7 @@ A deployment is verified only after a real browser session confirms:
 
 Record the URL, UTC timestamp, deployed commit, browser/OS, screenshots, tested controls and failures. A successful GitHub Actions run is not proof of a successful Streamlit deployment.
 
-**Status:** repository configuration now defaults to Competition-only mode and session-scoped SQLite storage is covered by regression tests. Live browser/deployment verification remains pending until the app can be reached and exercised in a browser. Confirm the deployed commit and effective environment setting; do not infer deployment success from a GitHub merge.
+**Status:** repository configuration defaults to the full workspace; Competition-only presentation is optional. Session-scoped SQLite storage is covered by regression tests. Live browser/deployment verification remains pending until the app can be reached and exercised in a browser. Confirm the deployed commit and effective environment setting; do not infer deployment success from a GitHub merge.
 
 ## Accessibility and judge usability
 
