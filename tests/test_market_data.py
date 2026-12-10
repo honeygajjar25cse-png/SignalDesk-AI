@@ -31,7 +31,7 @@ class MarketQuoteTests(unittest.TestCase):
         result = extract_chart_history(history)
         self.assertEqual(list(result.columns), ["Close"])
         self.assertEqual(result["Close"].tolist(), [100.0])
-        self.assertEqual(extract_chart_history(pd.DataFrame()), pd.DataFrame())
+        self.assertTrue(extract_chart_history(pd.DataFrame()).empty)
 
 
 class MarketProviderTests(unittest.TestCase):
