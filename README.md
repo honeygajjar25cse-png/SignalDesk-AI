@@ -53,6 +53,17 @@ The current upload flow accepts separate CSV exports for prices (with optional v
 - Citation verification checks document identity and exact passage presence only. A human must still assess relevance, context and whether the passage supports the claim.
 - No model output may invent a document, source, quote or market fact.
 
+## Evaluation evidence and judge workflow
+
+The competition desk now includes three additional evaluation aids:
+
+- **Claim support triage:** separates numeric claims from textual claims, blocks claims with missing/failed/ambiguous citations, and flags matched-quote claims for human review. Numeric values, units, periods and denominators must be checked against the original document. A quote match is not semantic entailment.
+- **Labelled manipulation controls:** upload a CSV containing `title`, `source` and `should_flag` (true/false) to calculate precision, recall, specificity, false positives and false negatives. Use organiser-labelled attacks and benign controls for official evaluation. Synthetic fixtures only prove regression behavior.
+- **Comparative portfolio diagnostics:** aligns strategy and benchmark returns on common dates and reports total return, annualised volatility, Sharpe, maximum drawdown, worst period and active return. The benchmark must be the organiser-defined series before claiming official comparability.
+- **Judge walkthrough:** a reproducible six-step manual script covers official data mapping, forecast review, source evidence, adversarial controls, portfolio comparison and clean-browser inspection.
+
+The application deliberately does not claim the unavailable organiser dataset, attack/control labels, source-document entailment review or live browser walkthrough have been completed. Those require actual organiser materials and a human reviewer. Do not submit synthetic fixture metrics as official competition results.
+
 ## Optional OpenAI integration
 
 The LLM debate uses the OpenAI Responses API. Configure the secret in local .streamlit/secrets.toml or Streamlit Cloud → App settings → Secrets:
