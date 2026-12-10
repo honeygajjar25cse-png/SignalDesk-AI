@@ -355,3 +355,16 @@ class HardenedRiskAndInjectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stress_test([("A", 1.0)], {"A": -0.1})
 
+
+
+class AccessibilityContractTests(unittest.TestCase):
+    def test_accessibility_styles_preserve_keyboard_and_readability_support(self):
+        from pathlib import Path
+
+        app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        self.assertIn(":focus-visible", app_source)
+        self.assertIn("min-height: 44px", app_source)
+        self.assertIn("prefers-reduced-motion: reduce", app_source)
+        self.assertIn("forced-colors: active", app_source)
+        self.assertIn("stWidgetLabel", app_source)
+        self.assertIn("stCaptionContainer", app_source)
