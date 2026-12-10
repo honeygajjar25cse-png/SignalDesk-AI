@@ -13,6 +13,10 @@ from signaldesk_engine import (
     load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
 )
 from signaldesk_reports import generate_research_pdf
+from signaldesk_ai import (
+    AIProviderError, is_ai_configured,
+    generate_research_brief, run_multi_agent_debate,
+)
 
 initialize_database()
 
@@ -438,6 +442,10 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
+    if is_ai_configured():
+        st.success("AI provider connected", icon="🤖")
+    else:
+        st.info("AI provider not configured — rule-based tools remain available.", icon="ℹ️")
 
 
 # -----------------------------------------
@@ -1192,6 +1200,34 @@ if st.session_state.active_page == "AI Research":
             "represented as verified unless independently reviewed."
         )
 
+        st.markdown('<div class="section-heading">🧠 AI research analyst</div>', unsafe_allow_html=True)
+        research_ai_key = f"{symbol}|{report_metrics['market_data_date']}|{len(research_articles)}"
+        if is_ai_configured():
+            if st.button("Generate source-grounded AI research brief", key="generate_ai_research_brief"):
+                with st.spinner("AI analyst is reviewing the supplied metrics and evidence..."):
+                    try:
+                        st.session_state["research_ai_brief"] = generate_research_brief({
+                            "symbol": symbol,
+                            "metrics": report_metrics,
+                            "headlines": research_articles,
+                            "evidence": evidence_for_symbol,
+                            "forecast": latest_forecast,
+                        })
+                        st.session_state["research_ai_brief_key"] = research_ai_key
+                        st.session_state.pop("research_ai_brief_error", None)
+                    except AIProviderError as error:
+                        st.session_state["research_ai_brief_error"] = str(error)
+            if st.session_state.get("research_ai_brief_key") == research_ai_key:
+                st.markdown(st.session_state.get("research_ai_brief", ""))
+            if st.session_state.get("research_ai_brief_error"):
+                st.warning(st.session_state["research_ai_brief_error"])
+        else:
+            st.info(
+                "Connect an OpenAI API key to enable the AI research analyst. "
+                "Add OPENAI_API_KEY in Streamlit Cloud → App settings → Secrets, "
+                "or locally in .streamlit/secrets.toml. The key is never stored in this app."
+            )
+
         st.caption(
             "Data may be delayed or incomplete. Technical indicators use historical "
             "prices and do not establish future performance. Educational research only."
@@ -1359,6 +1395,54 @@ elif st.session_state.active_page == "Agent Debate":
                 "Technical indicators alone cannot establish company value or future returns."
             ]
 
+            # Optional independent LLM agents; the rule-based scorecard remains separate.
+            ai_debate_result = None
+            ai_debate_error = None
+            debate_cache_key = f"{symbol}|{latest:.6f}|{sma20:.6f}|{momentum:.3f}|{volatility:.3f}"
+            if is_ai_configured():
+                if st.session_state.get("debate_ai_cache_key") != debate_cache_key:
+                    related_evidence = [
+                        item for item in load_evidence()
+                        if symbol.upper() in (
+                            str(item.get("claim", "")) + " " +
+                            str(item.get("passage", "")) + " " +
+                            str(item.get("source_title", ""))
+                        ).upper()
+                    ][:8]
+                    try:
+                        with st.spinner("Bull, Bear and Neutral agents are analysing independently; the Judge is reviewing their arguments..."):
+                            st.session_state["debate_ai_result"] = run_multi_agent_debate({
+                                "symbol": symbol,
+                                "metrics": {
+                                    "latest_close": latest,
+                                    "sma20": sma20,
+                                    "sma50": sma50,
+                                    "momentum_21d_pct": momentum,
+                                    "annualized_volatility_pct": volatility,
+                                    "technical_view": (
+                                        "Positive technical trend" if latest > sma20
+                                        else "Negative technical trend" if latest < sma20
+                                        else "Mixed technical trend"
+                                    ),
+                                    "market_data_date": str(data.index[-1].date()),
+                                },
+                                "evidence": related_evidence,
+                                "headlines": [],
+                                "forecast": {},
+                            })
+                        st.session_state["debate_ai_cache_key"] = debate_cache_key
+                        st.session_state.pop("debate_ai_error", None)
+                    except AIProviderError as error:
+                        st.session_state["debate_ai_error"] = str(error)
+                        st.session_state["debate_ai_cache_key"] = debate_cache_key
+                ai_debate_result = st.session_state.get("debate_ai_result")
+                ai_debate_error = st.session_state.get("debate_ai_error")
+                if st.button("↻ Re-run independent AI debate", key="rerun_ai_debate"):
+                    st.session_state.pop("debate_ai_cache_key", None)
+                    st.session_state.pop("debate_ai_result", None)
+                    st.session_state.pop("debate_ai_error", None)
+                    st.rerun()
+
             # JUDGE AGENT
             if bull_score > bear_score:
                 verdict = "BULLISH"
@@ -1410,7 +1494,7 @@ elif st.session_state.active_page == "Agent Debate":
                             {agent[2]}
                         </div>
                         <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
-                            ● RULE-BASED REVIEW
+                            {"● OPENAI LLM" if ai_debate_result else "● RULE-BASED REVIEW"}
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -1474,9 +1558,27 @@ elif st.session_state.active_page == "Agent Debate":
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
+            if ai_debate_result:
+                st.markdown('<div class="section-heading">🧠 Independent AI agent reports</div>', unsafe_allow_html=True)
+                ai_tab1, ai_tab2, ai_tab3 = st.tabs(["🐂 AI Bull", "🐻 AI Bear", "⚖️ AI Neutral"])
+                with ai_tab1:
+                    st.markdown(ai_debate_result["bull"])
+                with ai_tab2:
+                    st.markdown(ai_debate_result["bear"])
+                with ai_tab3:
+                    st.markdown(ai_debate_result["neutral"])
+                st.markdown('<div class="section-heading">👑 Independent AI Judge synthesis</div>', unsafe_allow_html=True)
+                st.markdown(ai_debate_result["judge"])
+                st.caption(
+                    "Four separate model responses were generated from the supplied price metrics "
+                    "and saved evidence. They are AI-generated interpretations, not verified facts."
+                )
+            elif ai_debate_error:
+                st.warning("AI debate unavailable: " + ai_debate_error)
+
             # JUDGE VERDICT
             st.markdown(
-                '<div class="section-heading">👑 Judge Agent — Final verdict</div>',
+                '<div class="section-heading">📊 Rule-based technical scorecard</div>',
                 unsafe_allow_html=True
             )
 
@@ -1502,12 +1604,19 @@ elif st.session_state.active_page == "Agent Debate":
             with v3:
                 st.metric("Debate agreement", f"{agreement}%")
 
-            st.warning(
-                "Important: These agents are currently rule-based technical "
-                "analysis modules, not independent AI language models. "
-                "The agreement indicator is not a forecast probability or "
-                "a measure of calibrated confidence."
-            )
+            if ai_debate_result:
+                st.info(
+                    "The scorecard above remains deterministic and rule-based. The separate AI "
+                    "Judge synthesis is generated by an LLM from the supplied context. The "
+                    "agreement indicator is not a calibrated probability."
+                )
+            else:
+                st.warning(
+                    "AI debate is not active. These perspectives are currently rule-based "
+                    "technical analysis modules. Add an API key to enable independent LLM "
+                    "agents. The agreement indicator is not a forecast probability or a "
+                    "measure of calibrated confidence."
+                )
 
             st.markdown("""
             <div class="panel">
