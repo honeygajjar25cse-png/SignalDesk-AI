@@ -102,6 +102,14 @@ def render_competition_desk():
         st.session_state.pop("competition_forecast_error", None)
         st.session_state.pop("competition_price_fingerprint", None)
     if price_file is not None:
+        if st.session_state.get("competition_demo_mode"):
+            for demo_key in (
+                "competition_documents", "competition_documents_fingerprint",
+                "competition_feed_items", "competition_feed_fingerprint",
+                "competition_screened_feed", "competition_screened_feed_fingerprint",
+                "competition_citation_result", "competition_citation_claim_text",
+            ):
+                st.session_state.pop(demo_key, None)
         st.session_state["competition_demo_mode"] = False
         fingerprint = hashlib.sha256(price_file.getvalue()).hexdigest()
         if st.session_state.get("competition_price_fingerprint") != fingerprint:
