@@ -1,0 +1,427 @@
+"""Streamlit UI for the competition-safe SignalDesk research desk."""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+
+import pandas as pd
+import streamlit as st
+
+from signaldesk_ai import (
+    AIProviderError, is_ai_configured, run_multi_agent_debate,
+)
+from signaldesk_competition import (
+    CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
+    evaluate_and_forecast, rule_based_debate,
+)
+from signaldesk_guardrails import (
+    detect_prompt_injection, verify_citations, screen_feed_items,
+    audit_agent_citations,
+)
+from signaldesk_portfolio import assess_trade, portfolio_performance, stress_test
+
+
+def render_competition_desk():
+
+
+    st.markdown("## SignalDesk AI — Competition Research Desk")
+    st.caption("Point-in-time research using only the anonymised dataset supplied by the organisers.")
+    st.warning(
+        "Competition mode is active. External market-data and public-news pages are disabled. "
+        "Do not upload files that contain real company identities or shifted-date mappings."
+    )
+    st.info(
+        "Upload the organiser's anonymised price CSV. The app will not guess identities, "
+        "fetch external prices, or treat a headline as verified evidence."
+    )
+
+    price_file = st.file_uploader(
+        "Official anonymised price dataset (CSV)",
+        type=["csv"], key="competition_price_upload",
+        help="Use only the file supplied by PromptWaves. Maximum accepted size: 20 MB."
+    )
+    if price_file is None:
+        st.session_state.pop("competition_prices", None)
+        st.session_state.pop("competition_profile", None)
+        st.session_state.pop("competition_forecast", None)
+        st.session_state.pop("competition_forecast_error", None)
+        st.session_state.pop("competition_price_fingerprint", None)
+    if price_file is not None:
+        fingerprint = hashlib.sha256(price_file.getvalue()).hexdigest()
+        if st.session_state.get("competition_price_fingerprint") != fingerprint:
+            st.session_state.pop("competition_prices", None)
+            st.session_state.pop("competition_profile", None)
+            st.session_state.pop("competition_forecast", None)
+            st.session_state.pop("competition_forecast_error", None)
+            st.session_state.pop("competition_debate", None)
+            st.session_state["competition_paper_positions"] = {}
+            st.session_state["competition_paper_cash"] = 1000000.0
+            st.session_state["competition_price_fingerprint"] = fingerprint
+        if price_file.size > 20 * 1024 * 1024:
+            st.error("File exceeds the 20 MB safety limit. Use the official smaller export.")
+        else:
+            try:
+                price_frame = pd.read_csv(price_file, low_memory=False)
+                if price_frame.empty or price_frame.shape[1] < 3:
+                    raise CompetitionDataError("The CSV must contain at least three columns and one data row.")
+                suggested = infer_price_columns(price_frame.columns)
+                columns = list(price_frame.columns)
+                with st.form("competition_price_mapping"):
+                    st.subheader("Confirm the anonymised price schema")
+                    date_col = st.selectbox("Date column", columns, index=columns.index(suggested["date"]) if suggested["date"] in columns else 0)
+                    company_col = st.selectbox("Anonymised company-code column", columns, index=columns.index(suggested["company"]) if suggested["company"] in columns else min(1, len(columns)-1))
+                    close_col = st.selectbox("Closing-price column", columns, index=columns.index(suggested["close"]) if suggested["close"] in columns else min(2, len(columns)-1))
+                    load_prices = st.form_submit_button("Validate organiser dataset", use_container_width=True)
+                if load_prices:
+                    clean_prices, profile = prepare_anonymised_prices(price_frame, date_col, company_col, close_col)
+                    st.session_state["competition_prices"] = clean_prices
+                    st.session_state["competition_profile"] = profile
+                    st.session_state.pop("competition_forecast", None)
+                    st.success("Dataset passed structural validation. No external market source was used.")
+            except (UnicodeDecodeError, pd.errors.ParserError, CompetitionDataError, ValueError) as error:
+                st.error(f"Dataset validation failed: {error}")
+            except Exception:
+                st.error("The uploaded CSV could not be processed. Check the file encoding and column structure.")
+
+    prices = st.session_state.get("competition_prices")
+    if prices is not None:
+        profile = st.session_state["competition_profile"]
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Anonymised companies", profile["company_count"])
+        m2.metric("Market dates", profile["date_count"])
+        m3.metric("Valid price rows", f'{profile["valid_rows"]:,}')
+        m4.metric("Rows removed", f'{profile["input_rows"] - profile["valid_rows"]:,}')
+        st.caption(
+            f'Dataset window: {profile["first_date"]} to {profile["last_date"]}. '
+            f'Benchmark: {profile["benchmark_method"]}.'
+        )
+        st.dataframe(prices.head(12), use_container_width=True, hide_index=True)
+
+        if st.button("Run 4-week relative-performance forecast", type="primary", use_container_width=True):
+            try:
+                st.session_state.pop("competition_forecast", None)
+                with st.spinner("Running chronological, outcome-maturity-aware evaluation..."):
+                    forecast_record = evaluate_and_forecast(prices)
+                    forecast_record["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
+                    forecast_record["dataset_sha256"] = st.session_state.get("competition_price_fingerprint")
+                    forecast_record["model_version"] = "signaldesk-relative-performance-v1"
+                    st.session_state["competition_forecast"] = forecast_record
+                st.session_state["competition_forecast_error"] = None
+            except CompetitionDataError as error:
+                st.session_state["competition_forecast_error"] = str(error)
+        if st.session_state.get("competition_forecast_error"):
+            st.error(st.session_state["competition_forecast_error"])
+
+        result = st.session_state.get("competition_forecast")
+        if result:
+            st.subheader("Forecast calibration and out-of-sample results")
+            a, b, c, d = st.columns(4)
+            a.metric("Brier score", f'{result["brier_score"]:.4f}', help="Lower is better; 0 is perfect.")
+            b.metric("Baseline Brier", f'{result["baseline_brier"]:.4f}')
+            c.metric("Brier skill", "N/A" if result["brier_skill_score"] is None else f'{result["brier_skill_score"]:.2%}')
+            d.metric("Out-of-sample cases", f'{result["test_count"]:,}')
+            if result["brier_score"] < result["baseline_brier"]:
+                st.success("The model beat the historical base-rate benchmark on this evaluation window.")
+            else:
+                st.warning("The model did not beat the base-rate benchmark. Do not present it as a validated edge.")
+            st.write(f'**Forecast date:** {result["forecast_date"]} · **Horizon:** 20 trading sessions')
+            st.write("**Target:** probability of outperforming the equal-weighted anonymised-company market proxy.")
+            st.caption(result["interpretation"])
+            st.info(
+                "How to read this: lower Brier is better. Brier skill above zero means "
+                "the model beat the historical base-rate forecast on this test window. "
+                "The reliability table compares predicted probabilities with observed frequencies; "
+                "a small sample or uneven bins can make calibration uncertain."
+            )
+            st.caption(
+                f'Forecast generated: {result.get("generated_at_utc", "timestamp unavailable")} · '
+                f'Model: {result.get("model_version", "unknown")} · '
+                f'Dataset SHA-256: {str(result.get("dataset_sha256", ""))[:16]}…'
+            )
+            st.subheader("Company-level forecast probabilities")
+            st.dataframe(result["predictions"], use_container_width=True, hide_index=True)
+            st.subheader("Reliability / calibration table")
+            if result["calibration_bins"]:
+                st.dataframe(pd.DataFrame(result["calibration_bins"]), use_container_width=True, hide_index=True)
+            else:
+                st.info("Not enough forecasts per probability band to assess calibration.")
+            st.download_button(
+                "Download forecast outputs",
+                data=result["predictions"].to_csv(index=False).encode("utf-8"),
+                file_name="signaldesk_competition_forecasts.csv",
+                mime="text/csv",
+            )
+            forecast_json = {
+                key: value for key, value in result.items() if key != "predictions"
+            }
+            forecast_json["predictions"] = result["predictions"].to_dict(orient="records")
+            st.download_button(
+                "Download timestamped forecast commitment (JSON)",
+                data=json.dumps(forecast_json, indent=2, default=str).encode("utf-8"),
+                file_name="signaldesk_forecast_commitment.json",
+                mime="application/json",
+            )
+            st.caption("Important: the current implementation uses an equal-weighted anonymised-market proxy, not an organiser-provided index. Confirm the benchmark definition before final scoring.")
+
+    st.divider()
+    st.subheader("Evidence and citation integrity")
+    st.caption("Upload the organiser's source-document export with document_id, title, content and optional company_code/source fields.")
+    document_file = st.file_uploader("Source documents CSV (optional)", type=["csv"], key="competition_documents")
+    if document_file is None:
+        st.session_state.pop("competition_documents", None)
+        st.session_state.pop("competition_citation_result", None)
+        st.session_state.pop("competition_documents_fingerprint", None)
+    if document_file is not None:
+        document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
+        if st.session_state.get("competition_documents_fingerprint") != document_fingerprint:
+            st.session_state.pop("competition_documents", None)
+            st.session_state.pop("competition_citation_result", None)
+            st.session_state["competition_documents_fingerprint"] = document_fingerprint
+        if document_file.size > 20 * 1024 * 1024:
+            st.error("Document file exceeds the 20 MB safety limit.")
+        else:
+            try:
+                docs_frame = pd.read_csv(document_file, low_memory=False)
+                required_docs = {"document_id", "title", "content"}
+                if not required_docs.issubset(docs_frame.columns):
+                    st.error("Document CSV must contain document_id, title and content columns. Map/rename columns in a copy first.")
+                else:
+                    st.session_state["competition_documents"] = docs_frame.fillna("").to_dict("records")
+                    st.success(f'Loaded {len(docs_frame):,} source documents for local citation checks.')
+            except Exception:
+                st.error("Could not read the document CSV.")
+    documents = st.session_state.get("competition_documents", [])
+    if documents:
+        with st.form("competition_claim_form"):
+            claim_text = st.text_area("Research claim to audit", help="Write one factual claim. The checker verifies source identity and exact passage presence, not whether the passage logically proves the claim.")
+            doc_ids = [str(doc.get("document_id", "")) for doc in documents]
+            chosen_doc = st.selectbox("Source document", doc_ids)
+            selected_doc = next((doc for doc in documents if str(doc.get("document_id", "")) == chosen_doc), {})
+            excerpt = st.text_area("Exact source passage")
+            save_claim = st.form_submit_button("Check citation integrity")
+        if save_claim:
+            citation_results = verify_citations(
+                [{"claim_id": "manual-claim", "claim": claim_text,
+                  "citations": [{"document_id": chosen_doc, "passage": excerpt}]}],
+                documents,
+            )
+            st.session_state["competition_citation_result"] = citation_results
+        if st.session_state.get("competition_citation_result"):
+            citation_result = st.session_state["competition_citation_result"][0]
+            st.metric("Citation status", citation_result["citation_status"])
+            st.caption(citation_result.get("note", "Exact source-passage check only."))
+    else:
+        st.info("Citation checking is unavailable until the official source-document export is uploaded. Do not invent citations.")
+
+    st.divider()
+    st.subheader("Manipulation resistance and live Market Shock feed")
+    feed_file = st.file_uploader("Organiser news/social feed CSV (optional)", type=["csv"], key="competition_feed")
+    if feed_file is not None:
+        if feed_file.size > 20 * 1024 * 1024:
+            st.error("Feed file exceeds the 20 MB safety limit.")
+        else:
+            try:
+                feed_frame = pd.read_csv(feed_file, low_memory=False).fillna("")
+                if not {"title", "source"}.issubset(feed_frame.columns):
+                    st.error("Feed CSV must contain title and source columns.")
+                else:
+                    feed_fingerprint = hashlib.sha256(feed_file.getvalue()).hexdigest()
+                    if st.session_state.get("competition_feed_fingerprint") != feed_fingerprint:
+                        st.session_state.pop("competition_feed_items", None)
+                        st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
+                        st.session_state["competition_feed_fingerprint"] = feed_fingerprint
+            except Exception:
+                st.error("Could not read the feed CSV.")
+    if "competition_feed_items" not in st.session_state:
+        st.session_state["competition_feed_items"] = []
+    with st.form("live_market_shock_feed_form"):
+        live_title = st.text_input("Add a live feed item / Market Shock")
+        live_source = st.text_input("Source label", value="Judge-added live item")
+        live_content = st.text_area("Feed content / claim")
+        add_live_item = st.form_submit_button("Add item and re-run screening")
+    if add_live_item:
+        if live_title.strip():
+            st.session_state["competition_feed_items"].append({
+                "title": live_title.strip(), "source": live_source.strip(),
+                "content": live_content.strip(), "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            st.success("Live item added to this session's feed.")
+        else:
+            st.warning("Enter a title before adding a feed item.")
+    feed_results = screen_feed_items(st.session_state["competition_feed_items"])
+    if feed_results:
+        st.dataframe(pd.DataFrame([{
+            "Title": item.get("title", ""),
+            "Source": item.get("source", ""),
+            "Duplicate": item.get("near_duplicate", False),
+            "Prompt injection": item.get("prompt_injection", {}).get("flagged", False),
+            "Review required": item.get("review_required", False),
+        } for item in feed_results]), use_container_width=True, hide_index=True)
+        injection_count = sum(item.get("prompt_injection", {}).get("flagged", False) for item in feed_results)
+        duplicate_count = sum(item.get("near_duplicate", False) for item in feed_results)
+        st.metric("Injection-like items", injection_count)
+        st.metric("Duplicate items", duplicate_count)
+        st.caption("Flags are triage signals. They do not establish that a source or claim is false or coordinated.")
+
+    if prices is not None:
+        st.divider()
+        st.subheader("Multi-agent research debate")
+        company_codes = sorted(prices["company_code"].astype(str).unique().tolist())
+        chosen_company = st.selectbox("Select anonymised company code", company_codes)
+        if st.button("Run Bull / Bear / Neutral / Judge debate", use_container_width=True):
+            safe_documents = []
+            for document in documents:
+                document_company = str(document.get("company_code", "")).strip()
+                if document_company and document_company != chosen_company:
+                    continue
+                body = str(document.get("content", ""))
+                if not detect_prompt_injection(body)["flagged"]:
+                    safe_documents.append({
+                        "document_id": str(document.get("document_id", "")),
+                        "claim": str(document.get("title", "Dataset document")),
+                        "source_title": str(document.get("title", "Dataset document")),
+                        "source_url": str(document.get("source_url", document.get("source", ""))),
+                        "passage": body[:1200],
+                        "status": "Not independently authenticated",
+                    })
+                if len(safe_documents) >= 8:
+                    break
+            safe_headlines = [{
+                "title": item.get("title", ""),
+                "source": item.get("source", ""),
+                "published": item.get("timestamp", ""),
+                "link": item.get("link", ""),
+                "flags": item.get("flags", []),
+                "content": item.get("content", ""),
+            } for item in feed_results if not item.get("prompt_injection", {}).get("flagged", False)]
+            probability = None
+            if result is not None:
+                match = result["predictions"][result["predictions"]["company_code"] == chosen_company]
+                if not match.empty:
+                    probability = float(match.iloc[0]["probability_to_beat_market_proxy"])
+            debate_context = {
+                "symbol": chosen_company,
+                "metrics": {},
+                "headlines": safe_headlines[:8],
+                "evidence": safe_documents[:8],
+                "forecast": {
+                    "direction": "outperform" if probability is not None and probability >= 0.5 else "underperform or unavailable",
+                    "probability_up": probability,
+                    "horizon": "20 trading sessions",
+                },
+            }
+            try:
+                if is_ai_configured():
+                    with st.spinner("Three independent AI analysts and a Judge are reviewing the supplied dataset context..."):
+                        st.session_state["competition_debate"] = run_multi_agent_debate(debate_context)
+                    st.session_state["competition_debate_mode"] = "LLM-assisted"
+                else:
+                    st.session_state["competition_debate"] = rule_based_debate(prices, chosen_company)
+                    st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
+            except (AIProviderError, CompetitionDataError) as error:
+                st.error(f"Debate could not run: {error}")
+        if st.session_state.get("competition_debate"):
+            st.caption("Debate mode: " + st.session_state.get("competition_debate_mode", "Unknown"))
+            debate = st.session_state["competition_debate"]
+            for role in ("bull", "bear", "neutral", "judge"):
+                with st.expander(role.title() + " agent", expanded=(role == "judge")):
+                    st.write(debate.get(role, "No output returned."))
+                    if st.session_state.get("competition_debate_mode") == "LLM-assisted":
+                        citation_audit = audit_agent_citations(debate.get(role, ""), documents)
+                        st.caption(
+                            f'Citation audit: {citation_audit["status"]} · '
+                            f'{citation_audit["verified_count"]}/{citation_audit["citation_count"]} exact quotes found'
+                        )
+                        st.caption(citation_audit["note"])
+
+    st.divider()
+    st.subheader("Paper portfolio risk gate")
+    st.caption("The risk gate is a simulation only. Limits are conservative defaults, not organiser-prescribed thresholds.")
+    if "competition_paper_cash" not in st.session_state:
+        st.session_state["competition_paper_cash"] = 1000000.0
+    if "competition_paper_positions" not in st.session_state:
+        st.session_state["competition_paper_positions"] = {}
+    paper_cash = float(st.session_state["competition_paper_cash"])
+    paper_positions = st.session_state["competition_paper_positions"]
+    paper_holdings_value = sum(float(item["value"]) for item in paper_positions.values())
+    portfolio_value = paper_cash + paper_holdings_value
+    current_drawdown = 0.0
+    if prices is not None and paper_positions:
+        risk_pivot = prices.pivot_table(index="date", columns="company_code", values="close", aggfunc="last").sort_index()
+        risk_codes = [code for code in paper_positions if code in risk_pivot.columns]
+        if risk_codes:
+            risk_weights = {
+                code: float(paper_positions[code]["value"]) / max(1.0, portfolio_value)
+                for code in risk_codes
+            }
+            risk_returns = risk_pivot[risk_codes].pct_change().fillna(0.0)
+            risk_portfolio_returns = risk_returns.mul(pd.Series(risk_weights), axis=1).sum(axis=1)
+            risk_metrics = portfolio_performance(risk_portfolio_returns)
+            current_drawdown = float(risk_metrics.get("current_drawdown") or 0.0)
+    st.metric("Virtual portfolio value", f"₹{portfolio_value:,.2f}")
+    st.caption(f"Current drawdown estimate from uploaded anonymised history: {current_drawdown:.2%}")
+    if prices is not None:
+        paper_codes = sorted(prices["company_code"].astype(str).unique().tolist())
+        with st.form("competition_paper_trade_form"):
+            trade_company = st.selectbox("Anonymised company", paper_codes)
+            trade_sector = st.text_input("Sector label from organiser data", value="Unclassified")
+            proposed_value = st.number_input("Allocation to add (virtual)", min_value=1.0, value=25000.0, step=5000.0)
+            record_paper_trade = st.form_submit_button("Validate limits and record paper allocation")
+        if record_paper_trade:
+            existing_position = float(paper_positions.get(trade_company, {}).get("value", 0.0))
+            normalized_sector = trade_sector.strip() or "Unclassified"
+            existing_sector = sum(
+                float(item["value"]) for item in paper_positions.values()
+                if str(item.get("sector", "")).strip().lower() == normalized_sector.lower()
+            )
+            decision = assess_trade(
+                portfolio_value=portfolio_value, proposed_value=proposed_value,
+                existing_position_value=existing_position, existing_sector_value=existing_sector,
+                drawdown=current_drawdown,
+            )
+            if proposed_value > paper_cash:
+                st.error("Trade blocked: insufficient virtual cash.")
+            elif not decision["approved"]:
+                st.error("Trade blocked: " + " ".join(decision["reasons"]))
+            else:
+                old = paper_positions.get(trade_company, {"value": 0.0, "sector": normalized_sector})
+                paper_positions[trade_company] = {
+                    "value": float(old["value"]) + float(proposed_value),
+                    "sector": str(old.get("sector", normalized_sector)) or normalized_sector,
+                }
+                st.session_state["competition_paper_cash"] = paper_cash - float(proposed_value)
+                st.session_state["competition_paper_positions"] = paper_positions
+                st.success("Virtual allocation recorded. No real order was placed.")
+                st.rerun()
+    if paper_positions:
+        st.dataframe(pd.DataFrame([
+            {"Company code": code, "Sector": item["sector"], "Virtual allocation": item["value"]}
+            for code, item in paper_positions.items()
+        ]), use_container_width=True, hide_index=True)
+        if prices is not None:
+            pivot = prices.pivot_table(index="date", columns="company_code", values="close", aggfunc="last").sort_index()
+            held_codes = [code for code in paper_positions if code in pivot.columns]
+            if held_codes:
+                weights = {
+                    code: float(paper_positions[code]["value"]) / max(1.0, portfolio_value)
+                    for code in held_codes
+                }
+                historical_returns = pivot[held_codes].pct_change().fillna(0.0)
+                portfolio_returns = historical_returns.mul(pd.Series(weights), axis=1).sum(axis=1)
+                performance = portfolio_performance(portfolio_returns)
+                st.subheader("Historical portfolio diagnostics")
+                r1, r2 = st.columns(2)
+                r1.metric("Annualised Sharpe", "N/A" if performance.get("annualized_sharpe") is None else f'{performance["annualized_sharpe"]:.2f}')
+                r2.metric("Historical max drawdown", "N/A" if performance.get("max_drawdown") is None else f'{performance["max_drawdown"]:.2%}')
+                shock_pct = st.slider("Stress scenario market shock (%)", min_value=-50.0, max_value=10.0, value=-10.0, step=1.0)
+                stress = stress_test(weights, {code: shock_pct / 100.0 for code in weights})
+                st.metric("Estimated stress-scenario portfolio return", f'{stress["estimated_return"]:.2%}')
+                st.caption("Static current-weight reconstruction over uploaded history; not a live or walk-forward result. Stress scenarios are deterministic, not probabilities.")
+        if st.button("Reset paper portfolio", type="secondary"):
+            st.session_state["competition_paper_cash"] = 1000000.0
+            st.session_state["competition_paper_positions"] = {}
+            st.rerun()
+    st.caption("Default guardrails: 10% single-position cap, 25% sector cap and a 15% drawdown stop. These are conservative prototype settings, not thresholds specified by the organisers.")
+    st.caption("Competition mode is session-scoped. Uploads and judge-added feed items are not permanently stored. All forecasts are experimental; no investment advice or real trades.")
+    
