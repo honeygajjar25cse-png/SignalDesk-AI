@@ -26,7 +26,7 @@ class UntrustedFeedRenderingTests(unittest.TestCase):
                 self.assertIsNone(safe_http_url(value))
 
     def test_safe_http_url_rejects_control_characters(self):
-        self.assertIsNone(safe_http_url("https://example.org/\\nheader"))
+        self.assertIsNone(safe_http_url("https://example.org/\nheader"))
 
 
 if __name__ == "__main__":
