@@ -50,6 +50,7 @@ def portfolio_performance(returns: pd.Series, periods_per_year: int = 252) -> di
         "total_return": float(wealth.iloc[-1] - 1.0),
         "annualized_sharpe": sharpe,
         "max_drawdown": float(drawdown.min()),
+        "current_drawdown": float(drawdown.iloc[-1]),
         "worst_period_return": float(values.min()),
     }
 
