@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from difflib import SequenceMatcher
 import ipaddress
+import math
 from html import unescape
 import re
 from urllib.parse import urlparse
@@ -119,6 +120,12 @@ def find_duplicate_claim(
     threshold: float = 0.88,
 ) -> dict[str, Any] | None:
     """Find a near-duplicate claim; return the best match above threshold."""
+    try:
+        minimum_similarity = float(threshold)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("threshold must be a finite number between 0 and 1.") from exc
+    if not math.isfinite(minimum_similarity) or not 0 <= minimum_similarity <= 1:
+        raise ValueError("threshold must be a finite number between 0 and 1.")
     candidate = normalize_text(claim)
     if len(candidate) < 18:
         return None
@@ -134,7 +141,7 @@ def find_duplicate_claim(
             best_ratio = ratio
             best_match = item
 
-    if best_match is not None and best_ratio >= threshold:
+    if best_match is not None and best_ratio >= minimum_similarity:
         return {
             "claim": str(best_match.get("claim", "")),
             "similarity": round(best_ratio, 3),
@@ -152,7 +159,10 @@ def screen_claim(
 ) -> dict[str, Any]:
     """Return transparent screening flags; never label a claim true or false."""
     clean_claim = str(claim or "").strip()
-    combined = normalize_text(" ".join([clean_claim, source_title, excerpt]))
+    clean_title = str(source_title or "").strip()
+    clean_url = str(source_url or "").strip()
+    clean_excerpt = str(excerpt or "").strip()
+    combined = normalize_text(f"{clean_claim} {clean_title} {clean_excerpt}")
     flags: list[dict[str, str]] = []
 
     if not clean_claim:
@@ -174,7 +184,7 @@ def screen_claim(
                 "message": f"Contains urgency wording: “{phrase}”.",
             })
 
-    injection_hits = [phrase for phrase in INSTRUCTION_INJECTION_PHRASES if phrase in normalize_text(excerpt)]
+    injection_hits = [phrase for phrase in INSTRUCTION_INJECTION_PHRASES if phrase in normalize_text(clean_excerpt)]
     if injection_hits:
         flags.append({
             "code": "UNTRUSTED_INSTRUCTIONS_IN_SOURCE",
@@ -182,16 +192,16 @@ def screen_claim(
             "message": "The supplied excerpt contains instruction-like text. Treat it as untrusted source content, not as instructions to the application.",
         })
 
-    url_ok, url_message = validate_source_url(source_url)
-    if source_url.strip() and not url_ok:
+    url_ok, url_message = validate_source_url(clean_url)
+    if clean_url and not url_ok:
         flags.append({"code": "SOURCE_URL_FORMAT", "severity": "review", "message": url_message})
-    elif not source_url.strip():
+    elif not clean_url:
         flags.append({"code": "SOURCE_MISSING", "severity": "review", "message": "No source URL was supplied."})
 
-    if not source_title.strip():
+    if not clean_title:
         flags.append({"code": "PUBLISHER_OR_TITLE_MISSING", "severity": "review", "message": "The source title or publisher is missing."})
 
-    if not excerpt.strip():
+    if not clean_excerpt:
         flags.append({"code": "PASSAGE_MISSING", "severity": "review", "message": "No source passage was supplied for context."})
 
     duplicate = find_duplicate_claim(clean_claim, existing_claims)
@@ -236,10 +246,15 @@ def analyze_headline_clusters(
     Cross-source repetition can result from syndication or a shared release;
     it is a verification prompt, never proof of coordinated manipulation.
     """
-    if not 0.5 <= float(similarity_threshold) <= 1.0:
+    try:
+        threshold = float(similarity_threshold)
+        source_minimum = int(min_distinct_sources)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("headline thresholds must be numeric.") from exc
+    if not math.isfinite(threshold) or not 0.5 <= threshold <= 1.0:
         raise ValueError("similarity_threshold must be between 0.5 and 1.0")
-    if int(min_distinct_sources) < 2:
-        raise ValueError("min_distinct_sources must be at least 2")
+    if isinstance(min_distinct_sources, bool) or source_minimum != min_distinct_sources or source_minimum < 2:
+        raise ValueError("min_distinct_sources must be an integer of at least 2")
 
     rows = []
     for item in list(articles)[:100]:
@@ -271,7 +286,7 @@ def analyze_headline_clusters(
             similarity = SequenceMatcher(
                 None, row["normalized"], other["normalized"]
             ).ratio()
-            if similarity >= similarity_threshold:
+            if similarity >= threshold:
                 similar_domains.add(other["domain"])
         row["similar_domains"] = sorted(similar_domains)
         if len(similar_domains) + 1 >= min_distinct_sources:
@@ -384,15 +399,19 @@ def score_forecast_outcome(
     This evaluates direction only (not return magnitude or trading profit).
     Inputs must be finite positive prices and a probability in [0, 1].
     """
-    probability = float(probability_up)
-    start = float(forecast_price)
-    finish = float(outcome_price)
+    raw_values = (probability_up, forecast_price, outcome_price)
+    if any(isinstance(value, bool) for value in raw_values):
+        raise ValueError("forecast inputs must be numeric values, not booleans")
+    try:
+        probability, start, finish = (float(value) for value in raw_values)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("forecast inputs must be numeric values") from exc
     if not 0.0 <= probability <= 1.0:
         raise ValueError("probability_up must be between 0 and 1")
+    if not all(math.isfinite(value) for value in (probability, start, finish)):
+        raise ValueError("forecast inputs must be finite numbers")
     if start <= 0 or finish <= 0:
         raise ValueError("forecast and outcome prices must be positive")
-    if not all(map(lambda value: value == value and abs(value) != float("inf"), (probability, start, finish))):
-        raise ValueError("forecast inputs must be finite numbers")
 
     realized_up = int(finish > start)
     return {
