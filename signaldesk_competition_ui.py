@@ -803,6 +803,7 @@ def render_competition_desk():
     )
     st.metric("Judge-visible evidence coverage", f'{readiness["evidence_coverage_points"]}/100')
     st.caption(readiness["interpretation"])
+    st.caption("External validation still needed: " + " · ".join(readiness["external_dependencies_missing"]))
     readiness_frame = pd.DataFrame([{
         "Criterion": row["criterion"],
         "Weight": row["weight"],
