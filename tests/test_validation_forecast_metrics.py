@@ -24,6 +24,12 @@ class InputValidationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     normalize_ticker_symbol(value)
 
+    def test_rejects_non_text_values(self):
+        for value in (None, 123, True, ["AAPL"], {"symbol": "AAPL"}):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    normalize_ticker_symbol(value)
+
     def test_rejects_empty_or_malformed_separators(self):
         for value in ("", "   ", "..", "AAPL..NS", "AAPL-"):
             with self.subTest(value=value):
@@ -44,6 +50,16 @@ class WalkForwardIndexTests(unittest.TestCase):
         self.assertEqual(len(result), 40)
         self.assertEqual(result[0], 855)
         self.assertEqual(result[-1], 894)
+
+    def test_rejects_duplicate_positions_and_non_integer_arguments(self):
+        with self.assertRaises(ValueError):
+            matured_training_indices([1, 2, 2, 3], 10, 2)
+        with self.assertRaises(ValueError):
+            matured_training_indices([1, 2, 3], 10.5, 2)
+        with self.assertRaises(ValueError):
+            matured_training_indices([1, 2, 3], 10, True)
+        with self.assertRaises(ValueError):
+            matured_training_indices([1, 2, 3], 10, 2, 3.5)
 
     def test_rejects_unsorted_positions_and_invalid_arguments(self):
         with self.assertRaises(ValueError):
@@ -68,6 +84,12 @@ class CalibrationSummaryTests(unittest.TestCase):
             calibration_summary([0.1], [2])
         with self.assertRaises(ValueError):
             calibration_summary([], [])
+        with self.assertRaises(ValueError):
+            calibration_summary([0.2], [1], bins=2.5)
+        with self.assertRaises(ValueError):
+            calibration_summary([0.2], [1], bins=True)
+        with self.assertRaises(ValueError):
+            calibration_summary([0.2], [1], bins=1)
 
 
 if __name__ == "__main__":
