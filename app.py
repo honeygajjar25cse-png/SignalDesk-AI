@@ -349,6 +349,24 @@ div[data-testid="stAlert"] {
 
 st.markdown("""
 <style>
+/* A keyboard user can bypass repeated sidebar navigation and jump to page content. */
+.skip-link {
+    position: absolute;
+    left: -10000px;
+    top: 8px;
+    z-index: 10000;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #17263d;
+    color: #ffffff !important;
+    font-weight: 700;
+}
+.skip-link:focus {
+    left: 12px;
+    outline: 3px solid #155eef !important;
+    outline-offset: 3px !important;
+}
+
 /* Keep keyboard focus clearly visible across native Streamlit controls. */
 :where(button, a, input, textarea, select, [role="button"], [role="radio"],
        [role="tab"], [role="checkbox"], [role="combobox"], [tabindex]):focus-visible {
@@ -600,6 +618,14 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
+
+
+# Provide a keyboard-accessible way to bypass the repeated sidebar navigation.
+st.markdown(
+    '<a class="skip-link" href="#main-content">Skip to main content</a>'
+    '<div id="main-content" tabindex="-1"></div>',
+    unsafe_allow_html=True,
+)
 
 
 # -----------------------------------------
