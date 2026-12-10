@@ -41,6 +41,14 @@ flowchart TD
 | Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
 | Risk Manager | Stock and sector exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector labels are manually selected and not independently verified |
 
+## Accessibility and usability
+
+The interface includes visible keyboard focus states, visible labels for interactive controls, semantic section headings, high-contrast secondary text and underlined links. Interactive controls use larger minimum target heights, chart sections include nearby text descriptions, and reduced-motion preferences are respected. A static accessibility contract test runs in CI to catch missing or collapsed widget labels and missing chart descriptions. These are practical accessibility improvements, not a claim of full WCAG conformance; a manual screen-reader and browser audit is still required.
+
+## Performance
+
+Market-history requests are cached for five minutes to reduce repeated downloads when users revisit the same symbol and period. The interface uses a system font stack rather than blocking on a third-party font download.
+
 ## A 90-second judge walkthrough
 
 1. Open **AI Research** and enter a ticker such as `RELIANCE.NS`.
