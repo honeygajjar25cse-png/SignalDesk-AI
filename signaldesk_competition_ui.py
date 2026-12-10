@@ -25,6 +25,7 @@ from signaldesk_evaluation import (
     score_manipulation_fixture, triage_claim_support,
 )
 from signaldesk_judge_audit import build_judge_readiness_audit
+from signaldesk_evidence_bundle import build_judge_evidence_bundle
 from signaldesk_portfolio import (
     assess_trade, portfolio_performance, stress_test,
     walk_forward_momentum_backtest,
@@ -838,6 +839,28 @@ def render_competition_desk():
         data=json.dumps(readiness, indent=2, default=str).encode("utf-8"),
         file_name="signaldesk_judge_readiness_audit.json",
         mime="application/json",
+    )
+    evidence_bundle, evidence_manifest = build_judge_evidence_bundle(
+        readiness_audit=readiness,
+        synthetic_demo=bool(st.session_state.get("competition_demo_mode")),
+        dataset_sha256=st.session_state.get("competition_price_fingerprint"),
+        forecast=st.session_state.get("competition_forecast"),
+        debate=st.session_state.get("competition_debate"),
+        citation_result=citation_rows,
+        manipulation_metrics=st.session_state.get("competition_manipulation_metrics"),
+        backtest=st.session_state.get("competition_walk_forward"),
+    )
+    st.download_button(
+        "Download complete judge evidence bundle (ZIP)",
+        data=evidence_bundle,
+        file_name="signaldesk_judge_evidence_bundle.zip",
+        mime="application/zip",
+        use_container_width=True,
+        help="Includes generated forecasts, audit, debate, citation checks, manipulation metrics and portfolio outputs. Raw uploaded source documents and API keys are excluded.",
+    )
+    st.caption(
+        f"Evidence bundle contains {len(evidence_manifest['included_files'])} generated artifacts. "
+        "Synthetic-demo status and dataset fingerprint are recorded in its manifest."
     )
     with st.expander("What evidence is present and what is still missing", expanded=False):
         for row in readiness["rows"]:
