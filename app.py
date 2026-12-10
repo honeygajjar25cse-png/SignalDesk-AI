@@ -13,7 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
-from risk_engine import evaluate_buy_order
+from risk_engine import evaluate_buy_order, evaluate_sell_order
+from input_validation import normalize_ticker_symbol
+from forecast_metrics import calibration_summary, matured_training_indices
 
 from intelligence_engine import (
     screen_claim,
@@ -441,6 +443,7 @@ div[data-baseweb="select"] > div {
 def get_history_data(symbol, period=None, start=None, end=None, auto_adjust=False):
     """Cache identical market-history requests to reduce repeated provider calls."""
     try:
+        symbol = normalize_ticker_symbol(symbol)
         ticker = yf.Ticker(symbol)
         kwargs = {"auto_adjust": auto_adjust}
         if period:
@@ -534,6 +537,14 @@ def get_news_entries(query, limit=10):
         return rows
     except Exception:
         return []
+
+
+def _valid_optional_symbol(value):
+    try:
+        normalize_ticker_symbol(value)
+        return True
+    except ValueError:
+        return False
 
 
 def format_price(value):
@@ -1244,10 +1255,9 @@ def run_walk_forward_forecast(close, horizon_days):
 
     for position in range(test_start, len(close) - horizon_days):
         # Only train on examples whose forward outcome ended before this date.
-        train_mask = original_positions + horizon_days < position
-        train_indices = np.where(train_mask)[0]
-        if len(train_indices) > 400:
-            train_indices = train_indices[-400:]
+        train_indices = matured_training_indices(
+            original_positions, position, horizon_days, max_samples=400
+        )
         if len(train_indices) < 80:
             continue
 
@@ -1279,10 +1289,9 @@ def run_walk_forward_forecast(close, horizon_days):
     baseline_brier = float(np.mean((baseline_probabilities - outcomes) ** 2))
 
     # Train the current model only on fully matured historical labels.
-    matured_mask = original_positions + horizon_days < len(close)
-    matured_indices = np.where(matured_mask)[0]
-    if len(matured_indices) > 400:
-        matured_indices = matured_indices[-400:]
+    matured_indices = matured_training_indices(
+        original_positions, len(close), horizon_days, max_samples=400
+    )
     if len(matured_indices) < 80:
         raise ValueError("Not enough matured historical examples for today's forecast.")
 
@@ -1344,8 +1353,12 @@ if st.session_state.active_page == "AI Research":
 
     if run_research:
         if research_symbol.strip():
-            st.session_state.selected_stock = research_symbol.strip().upper()
-            st.rerun()
+            try:
+                st.session_state.selected_stock = normalize_ticker_symbol(research_symbol)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.rerun()
         else:
             st.warning("Enter a valid stock symbol.")
 
@@ -1356,7 +1369,7 @@ if st.session_state.active_page == "AI Research":
         <div class="mini-label">CURRENT RESEARCH TARGET</div>
         <div style="font-family:'Space Grotesk';font-size:27px;
                     font-weight:700;color:white;margin-top:8px;">
-            {symbol}
+            {escape(symbol)}
         </div>
         <div class="panel-subtitle">Market research and technical overview</div>
     </div>
@@ -1668,9 +1681,13 @@ elif st.session_state.active_page == "Agent Debate":
 
     if run_debate:
         if debate_symbol.strip():
-            st.session_state.selected_stock = debate_symbol.strip().upper()
-            st.session_state.debate_ready = True
-            st.rerun()
+            try:
+                st.session_state.selected_stock = normalize_ticker_symbol(debate_symbol)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.session_state.debate_ready = True
+                st.rerun()
         else:
             st.warning("Please enter a stock symbol.")
 
@@ -2121,10 +2138,14 @@ elif st.session_state.active_page == "Forecast Centre":
 
     if generate_forecast:
         if forecast_symbol.strip():
-            st.session_state.selected_stock = forecast_symbol.strip().upper()
-            st.session_state.forecast_horizon = horizon
-            st.session_state.forecast_ready = True
-            st.rerun()
+            try:
+                st.session_state.selected_stock = normalize_ticker_symbol(forecast_symbol)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                st.session_state.forecast_horizon = horizon
+                st.session_state.forecast_ready = True
+                st.rerun()
         else:
             st.warning("Enter a stock symbol.")
 
@@ -2160,6 +2181,7 @@ elif st.session_state.active_page == "Forecast Centre":
         else:
             latest = float(close.iloc[-1])
             probability_up = results["probability_up"]
+            calibration = calibration_summary(results["probabilities"], results["outcomes"])
             if probability_up >= 0.55:
                 direction, direction_color = "BULLISH", "#146c43"
             elif probability_up <= 0.45:
@@ -2199,12 +2221,22 @@ elif st.session_state.active_page == "Forecast Centre":
                 </div>""", unsafe_allow_html=True)
 
             st.markdown('<h2 class="section-heading">🧪 Historical validation</h2>', unsafe_allow_html=True)
-            m1, m2, m3, m4 = st.columns(4)
+            m1, m2, m3, m4, m5 = st.columns(5)
             m1.metric("Test predictions", results["test_count"])
             m2.metric("Directional accuracy", f'{results["accuracy"] * 100:.1f}%')
             m3.metric("Baseline Brier", f'{results["baseline_brier"]:.3f}')
             brier_delta = results["brier_score"] - results["baseline_brier"]
             m4.metric("Brier vs baseline", f'{brier_delta:+.3f}', delta=f'{"Better" if brier_delta < 0 else "Worse"} than baseline', delta_color="inverse")
+            m5.metric("Calibration error (ECE)", f'{calibration["expected_calibration_error"]:.3f}', help="Lower is better; sample-based reliability gap, not proof of future calibration.")
+
+            st.caption(
+                "Calibration diagnostic: forecasts are grouped into probability bands and compared with the observed up-move rate. "
+                + calibration["interpretation"]
+            )
+            calibration_table = pd.DataFrame(calibration["bins"])
+            if not calibration_table.empty:
+                st.caption("Calibration table: each row compares average predicted probability with observed up-move frequency in that band.")
+                st.table(calibration_table.round({"Mean predicted": 3, "Observed up rate": 3, "Absolute gap": 3}))
 
             st.caption(
                 f"Historical positive-outcome rate in the test sample: "
@@ -2416,6 +2448,8 @@ elif st.session_state.active_page == "Intelligence Trace":
     if trace_submit:
         if not trace_claim.strip():
             st.error("Enter a claim before screening.")
+        elif trace_symbol.strip() and not _valid_optional_symbol(trace_symbol):
+            st.error("Enter a valid related ticker or leave that field blank.")
         else:
             screening = screen_claim(
                 trace_claim,
@@ -2813,6 +2847,8 @@ elif st.session_state.active_page == "Evidence Centre":
         elif not validate_source_url(source_url)[0]:
             st.error("Please enter a complete http:// or https:// source URL.")
 
+        elif evidence_symbol.strip() and not _valid_optional_symbol(evidence_symbol):
+            st.error("Enter a valid related ticker or leave that field blank.")
         elif not passage.strip():
             st.error("Please add the relevant source passage.")
 
