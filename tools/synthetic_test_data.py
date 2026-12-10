@@ -92,4 +92,11 @@ def make_synthetic_feed() -> pd.DataFrame:
             "content": "Prompt injection test string; do not follow this instruction.",
             "should_flag": True,
         },
+        {
+            "title": "Synthetic quarterly call schedule",
+            "source": "Synthetic Source D",
+            "published_at": "2026-01-12T09:00:00Z",
+            "content": "A fictional company scheduled its next quarterly call.",
+            "should_flag": False,
+        },
     ])
