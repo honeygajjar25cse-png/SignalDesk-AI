@@ -267,6 +267,18 @@ def render_competition_desk():
                     use_container_width=True,
                     hide_index=True,
                 )
+            triage = triage_claim_support(
+                st.session_state.get("competition_citation_claim_text", ""),
+                citation_result,
+            )
+            st.markdown("**Claim support triage**")
+            t1, t2, t3 = st.columns(3)
+            t1.metric("Claim type", triage["claim_type"])
+            t2.metric("Review priority", triage["priority"])
+            t3.metric("Invalid source URLs", triage["invalid_source_urls"])
+            if triage["numeric_expressions"]:
+                st.write("Numeric expressions detected:", ", ".join(triage["numeric_expressions"]))
+            st.caption(triage["reason"] + " Semantic entailment remains a human-review task.")
     else:
         st.info("Citation checking is unavailable until the official source-document export is uploaded. Do not invent citations.")
 
@@ -447,6 +459,19 @@ def render_competition_desk():
             x3.metric("Strategy max drawdown", "N/A" if sm["max_drawdown"] is None else f'{sm["max_drawdown"]:.2%}')
             x4.metric("Equal-weight benchmark", "N/A" if bm["total_return"] is None else f'{bm["total_return"]:.2%}')
             st.caption(f'{backtest["method"]} Rebalances: {backtest["rebalance_count"]} · Average turnover: {backtest["average_turnover"]:.2%}.')
+            comparison = compare_portfolio_series(
+                backtest["strategy_returns"], backtest["benchmark_returns"]
+            )
+            st.caption(
+                f'Paired-date comparison: {comparison["overlapping_observations"]} observations · '
+                f'Active total return: {comparison["active_total_return"]:.2%} · '
+                f'Benchmark Sharpe: {"N/A" if comparison["benchmark"]["annualized_sharpe"] is None else f'{comparison["benchmark"]["annualized_sharpe"]:.2f}'}'
+            )
+            with st.expander("Comparative risk metrics", expanded=False):
+                st.dataframe(pd.DataFrame([
+                    {"Portfolio": "Strategy", **comparison["strategy"]},
+                    {"Portfolio": "Benchmark", **comparison["benchmark"]},
+                ]), use_container_width=True, hide_index=True)
             series = pd.DataFrame({
                 "date": backtest["strategy_returns"].index.astype(str),
                 "strategy_daily_return": backtest["strategy_returns"].values,
@@ -462,6 +487,48 @@ def render_competition_desk():
             if not backtest["rebalance_log"].empty:
                 st.dataframe(backtest["rebalance_log"], use_container_width=True, hide_index=True)
             st.warning("Historical simulation only. It does not establish future performance; benchmark composition, missing-price handling and transaction-cost assumptions affect results.")
+
+    st.divider()
+    st.subheader("Labelled manipulation test controls")
+    st.caption("Upload a CSV with title, source and should_flag (true/false) to measure screening against labelled attacks and benign controls. Use organiser labels for official validation; synthetic labels are only regression evidence.")
+    attack_file = st.file_uploader("Labelled attack + benign-control CSV (optional)", type=["csv"], key="competition_attack_controls")
+    if attack_file is not None:
+        if attack_file.size > 20 * 1024 * 1024:
+            st.error("Attack-control file exceeds the 20 MB safety limit.")
+        else:
+            try:
+                control_frame = pd.read_csv(attack_file, low_memory=False).fillna("")
+                required_control = {"title", "source", "should_flag"}
+                if not required_control.issubset(control_frame.columns):
+                    st.error("Control CSV must contain title, source and should_flag columns.")
+                else:
+                    labels = control_frame["should_flag"].astype(str).str.strip().str.lower()
+                    if not labels.isin({"true", "false", "1", "0", "yes", "no"}).all():
+                        st.error("should_flag must contain true/false, 1/0 or yes/no values.")
+                    else:
+                        cases = [{"should_flag": value in {"true", "1", "yes"}}
+                                 for value in labels]
+                        screened_controls = screen_feed_items(
+                            control_frame[["title", "source"]].to_dict("records")
+                        )
+                        metrics = score_manipulation_fixture(cases, screened_controls)
+                        m1, m2, m3, m4 = st.columns(4)
+                        m1.metric("Precision", "N/A" if metrics["precision"] is None else f'{metrics["precision"]:.1%}')
+                        m2.metric("Recall", "N/A" if metrics["recall"] is None else f'{metrics["recall"]:.1%}')
+                        m3.metric("Specificity", "N/A" if metrics["specificity"] is None else f'{metrics["specificity"]:.1%}')
+                        m4.metric("False positives", metrics["false_positive"])
+                        st.dataframe(pd.DataFrame([metrics]), use_container_width=True, hide_index=True)
+                        st.warning(metrics["warning"])
+            except Exception as error:
+                st.error(f"Could not evaluate labelled controls: {error}")
+
+    st.divider()
+    st.subheader("Judge walkthrough checklist")
+    with st.expander("Six-step reproducible evaluation walkthrough", expanded=False):
+        for item in build_judge_walkthrough():
+            st.markdown(f'**Step {item["step"]}: {item["action"]}**')
+            st.write("Expected:", item["expected"])
+            st.caption("Still needed: " + item["evidence_required"])
 
     st.subheader("Paper portfolio risk gate")
     st.caption("The risk gate is a simulation only. Limits are conservative defaults, not organiser-prescribed thresholds.")
