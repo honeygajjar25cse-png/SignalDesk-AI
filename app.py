@@ -1,5 +1,6 @@
 import feedparser
 import os
+import hashlib
 from urllib.parse import quote, urlparse
 import streamlit as st
 import yfinance as yf
@@ -42,6 +43,23 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Visible keyboard focus, larger control targets and reduced-motion support.
+st.markdown("""
+<style>
+:focus-visible { outline: 3px solid #075fc7 !important; outline-offset: 3px !important; }
+.stButton > button, [role="button"], input, textarea, select { min-height: 42px; }
+a { text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
 
 # -----------------------------------------
 # SESSION STATE
@@ -438,19 +456,22 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("""
-    <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
-        <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
-            SYSTEM STATUS
+    if COMPETITION_MODE:
+        st.info("Competition mode · external market sources disabled")
+    else:
+        st.markdown("""
+        <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
+            <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
+                SYSTEM STATUS
+            </div>
+            <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
+                ● Dashboard online
+            </div>
+            <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
+                Market data availability depends on the data provider.
+            </div>
         </div>
-        <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
-            ● Dashboard online
-        </div>
-        <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
-            Market data availability depends on the data provider.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
     if is_ai_configured():
@@ -905,7 +926,17 @@ if st.session_state.active_page == "Competition Desk":
         type=["csv"], key="competition_price_upload",
         help="Use only the file supplied by PromptWaves. Maximum accepted size: 20 MB."
     )
+    if price_file is None:
+        st.session_state.pop("competition_prices", None)
+        st.session_state.pop("competition_profile", None)
+        st.session_state.pop("competition_forecast", None)
     if price_file is not None:
+        fingerprint = hashlib.sha256(price_file.getvalue()).hexdigest()
+        if st.session_state.get("competition_price_fingerprint") != fingerprint:
+            st.session_state.pop("competition_prices", None)
+            st.session_state.pop("competition_profile", None)
+            st.session_state.pop("competition_forecast", None)
+            st.session_state["competition_price_fingerprint"] = fingerprint
         if price_file.size > 20 * 1024 * 1024:
             st.error("File exceeds the 20 MB safety limit. Use the official smaller export.")
         else:
