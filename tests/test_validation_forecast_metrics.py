@@ -54,10 +54,10 @@ class WalkForwardIndexTests(unittest.TestCase):
 
 class CalibrationSummaryTests(unittest.TestCase):
     def test_perfectly_calibrated_probability_bands_have_zero_error(self):
-        probabilities = np.array([0.1, 0.1, 0.9, 0.9])
+        probabilities = np.array([0.0, 0.0, 1.0, 1.0])
         outcomes = np.array([0, 0, 1, 1])
         result = calibration_summary(probabilities, outcomes, bins=5)
-        self.assertAlmostEqual(result["expected_calibration_error"], 0.1)
+        self.assertAlmostEqual(result["expected_calibration_error"], 0.0)
         self.assertEqual(result["sample_count"], 4)
         self.assertEqual(len(result["bins"]), 2)
 
