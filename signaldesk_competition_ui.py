@@ -462,10 +462,12 @@ def render_competition_desk():
             comparison = compare_portfolio_series(
                 backtest["strategy_returns"], backtest["benchmark_returns"]
             )
+            benchmark_sharpe = comparison["benchmark"]["annualized_sharpe"]
+            benchmark_sharpe_text = "N/A" if benchmark_sharpe is None else f"{benchmark_sharpe:.2f}"
             st.caption(
                 f'Paired-date comparison: {comparison["overlapping_observations"]} observations · '
                 f'Active total return: {comparison["active_total_return"]:.2%} · '
-                f'Benchmark Sharpe: {"N/A" if comparison["benchmark"]["annualized_sharpe"] is None else f'{comparison["benchmark"]["annualized_sharpe"]:.2f}'}'
+                f'Benchmark Sharpe: {benchmark_sharpe_text}'
             )
             with st.expander("Comparative risk metrics", expanded=False):
                 st.dataframe(pd.DataFrame([
