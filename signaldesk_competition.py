@@ -136,6 +136,11 @@ def prepare_anonymised_prices(
     duplicates_removed = before_dedupe - len(valid)
     valid["date"] = valid["date"].dt.tz_convert(None)
     valid = valid.sort_values(["date", "company_code"]).reset_index(drop=True)
+    official_benchmark_used = (
+        "benchmark_close" in valid.columns and valid["benchmark_close"].notna().any()
+    )
+    if benchmark_column and not official_benchmark_used:
+        raise CompetitionDataError("No valid benchmark observations remain after price validation.")
 
     company_count = int(valid["company_code"].nunique())
     dates = int(valid["date"].nunique())
@@ -156,9 +161,9 @@ def prepare_anonymised_prices(
         "invalid_or_nonpositive_prices": invalid_price,
         "missing_or_invalid_volume_rows": invalid_volume,
         "volume_used": "volume" in valid.columns,
-        "official_benchmark_used": "benchmark_close" in valid.columns,
+        "official_benchmark_used": bool(official_benchmark_used),
         "invalid_benchmark_rows": invalid_benchmark,
-        "benchmark_method": "Organiser-provided benchmark series" if "benchmark_close" in valid.columns else "Equal-weighted anonymised-company market proxy",
+        "benchmark_method": "Organiser-provided benchmark series" if official_benchmark_used else "Equal-weighted anonymised-company market proxy",
         "sector_used": "sector" in valid.columns,
         "sector_count": int(valid["sector"].nunique()) if "sector" in valid.columns else None,
         "sector_conflicting_companies": (
