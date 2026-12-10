@@ -2347,7 +2347,7 @@ elif st.session_state.active_page == "News Verification":
             cluster_analysis = analyze_headline_clusters([
                 {
                     "headline": item.get("title", "Untitled article"),
-                    "link": item.get("source", {}).get("href", item.get("link", "")),
+                    "link": (item.get("source") or {}).get("href") or item.get("link", ""),
                 }
                 for item in articles
             ])
@@ -2369,14 +2369,13 @@ elif st.session_state.active_page == "News Verification":
                 headline = article.get("title", "Untitled article")
                 headline_lower = headline.lower()
 
-                source_info = article.get("source", {})
+                source_info = article.get("source") or {}
                 source_name = source_info.get(
                     "title", "Source not identified"
                 )
 
                 article_link = article.get("link", "")
-                publisher_link = source_info.get("href", article_link)
-                domain = urlparse(publisher_link).netloc
+                domain = cluster_by_headline.get(headline, {}).get("domain", "")
 
                 flags = []
                 for term in suspicious_terms:
