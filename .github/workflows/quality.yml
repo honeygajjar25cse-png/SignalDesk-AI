@@ -1,0 +1,35 @@
+name: SignalDesk quality checks
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+    branches: ["main"]
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install "ruff>=0.8,<1.0" "coverage>=7.6,<8"
+      - name: Static quality checks
+        run: ruff check .
+      - name: Compile Python files
+        run: python -m compileall -q .
+      - name: Run unit tests
+        run: |
+          coverage run --branch -m unittest discover -s tests -v
+          coverage report --include="ai_agents.py,forecast_metrics.py,forecast_model.py,market_data.py,input_validation.py,intelligence_engine.py,risk_engine.py,storage.py" --fail-under=85
