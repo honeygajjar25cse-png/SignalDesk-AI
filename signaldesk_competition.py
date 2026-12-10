@@ -287,7 +287,11 @@ def evaluate_and_forecast(
         ),
     }
 
-def rule_based_debate(prices: pd.DataFrame, company_code: str) -> dict[str, str]:
+def rule_based_debate(
+    prices: pd.DataFrame,
+    company_code: str,
+    feed_items: list[dict] | None = None,
+) -> dict[str, str]:
     """Provide transparent Bull/Bear/Neutral/Judge roles when no LLM is configured."""
     history = prices[prices["company_code"].astype(str) == str(company_code)].sort_values("date")
     close = pd.to_numeric(history["close"], errors="coerce").dropna()
@@ -311,10 +315,28 @@ def rule_based_debate(prices: pd.DataFrame, company_code: str) -> dict[str, str]
         if momentum_20 < 0 or volatility > 0.03 else
         "Bear agent: no strong downside signal appears in the limited price indicators; missing fundamentals remain a risk."
     )
+    from signaldesk_guardrails import detect_prompt_injection
+
+    safe_events = []
+    for item in (feed_items or [])[:8]:
+        event_text = str(item.get("title", "")) + " " + str(item.get("content", ""))
+        if not detect_prompt_injection(event_text)["flagged"]:
+            safe_events.append(
+                f'{str(item.get("event_type", "Feed item"))}: '
+                f'{str(item.get("title", ""))[:180]} '
+                f'{str(item.get("content", ""))[:240]}'
+            )
+    event_note = (
+        " Unverified live feed context for review (not treated as fact): "
+        + " | ".join(safe_events[:3])
+        if safe_events else
+        " No unverified live feed item was used in this fallback."
+    )
     neutral = (
-        f"Neutral agent: the observable inputs are price-only. "
+        f"Neutral agent: observable price inputs only. "
         f"5/20/60-session momentum: {momentum_5:.2%}, {momentum_20:.2%}, {momentum_60:.2%}. "
-        "No filing, macro, or verified-news conclusion is inferred from these prices."
+        "No filing, macro, or news conclusion is inferred without primary-source confirmation."
+        + event_note
     )
     if (momentum_20 > 0 and momentum_60 > 0) and not (volatility > 0.03):
         conclusion = "Cautiously positive price trend; fundamental and document evidence are still required."
@@ -325,7 +347,7 @@ def rule_based_debate(prices: pd.DataFrame, company_code: str) -> dict[str, str]
     judge = (
         "Judge agent: compare the Bull, Bear and Neutral cases. "
         f"Decision: {conclusion} "
-        "This is a deterministic technical debate, not an LLM-generated judgement or investment advice."
+        + event_note + " This is a deterministic technical debate, not an LLM-generated judgement or investment advice."
     )
     return {"bull": bull, "bear": bear, "neutral": neutral, "judge": judge}
 
