@@ -18,9 +18,10 @@ class PerformanceContractTests(unittest.TestCase):
             "@st.cache_data(ttl=300, show_spinner=False)\ndef get_market_quote_batch",
             self.app,
         )
-        self.assertIn("unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))[:25]", self.app)
-        self.assertIn("worker_count = min(4, len(unique_symbols))", self.app)
-        self.assertIn("ThreadPoolExecutor(max_workers=worker_count)", self.app)
+        market_source = (APP_PATH.parent / "market_data.py").read_text(encoding="utf-8")
+        self.assertIn("MAX_QUOTE_BATCH = 25", market_source)
+        self.assertIn("MAX_QUOTE_WORKERS = 4", market_source)
+        self.assertIn("ThreadPoolExecutor(max_workers=worker_count)", market_source)
 
     def test_dashboard_deduplicates_index_and_watchlist_symbols(self):
         self.assertIn(
