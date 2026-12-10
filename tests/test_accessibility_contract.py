@@ -97,7 +97,7 @@ class AccessibilityContractTests(unittest.TestCase):
         self._assert_contrast("#ffffff", "#17263d")
         self.assertIn(".skip-link:focus", self.source)
         self.assertIn("outline: 3px solid var(--a11y-focus)", self.source)
-        for background in ("#ffffff", "#f4f7fb", "#f7faff", "#080d19", "#0c1323"):
+        for background in ("#ffffff", "#f4f7fb", "#f7faff", "#080d19", "#0c1323", "#17263d"):
             self._assert_contrast("#3b82f6", background, minimum=3.0)
 
     def test_dark_surface_text_and_status_colors_meet_aa(self):
