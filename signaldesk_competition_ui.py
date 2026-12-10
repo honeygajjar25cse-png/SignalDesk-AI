@@ -189,6 +189,7 @@ def render_competition_desk():
     if document_file is None:
         st.session_state.pop("competition_documents", None)
         st.session_state.pop("competition_citation_result", None)
+        st.session_state.pop("competition_citation_claim_text", None)
         st.session_state.pop("competition_documents_fingerprint", None)
     if document_file is not None:
         document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
@@ -233,6 +234,7 @@ def render_competition_desk():
                 documents,
             )
             st.session_state["competition_citation_result"] = citation_results
+            st.session_state["competition_citation_claim_text"] = claim_text.strip()
         if st.session_state.get("competition_citation_result"):
             citation_result = st.session_state["competition_citation_result"][0]
             st.metric("Citation status", citation_result["citation_status"])
@@ -279,10 +281,14 @@ def render_competition_desk():
             st.warning("Enter a title before adding a feed item.")
     feed_results = screen_feed_items(st.session_state["competition_feed_items"])
     if feed_results:
+        citation_result_list = st.session_state.get("competition_citation_result", [])
+        citation_status = citation_result_list[0].get("citation_status", "UNVERIFIED") if citation_result_list else "UNVERIFIED"
+        citation_claim_text = st.session_state.get("competition_citation_claim_text", "")
         st.dataframe(pd.DataFrame([{
             "Title": item.get("title", ""),
             "Source": item.get("source", ""),
             "Type": item.get("event_type", "News / social"),
+            "Source status": citation_status if str(item.get("title", "")).strip() == citation_claim_text else "UNVERIFIED",
             "Duplicate": item.get("near_duplicate", False),
             "Prompt injection": item.get("prompt_injection", {}).get("flagged", False),
             "Quarantined": item.get("quarantined", False),
