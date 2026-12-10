@@ -1,0 +1,80 @@
+# Independent validation, deployment and accessibility gates
+
+This document distinguishes work that can be verified from this repository from work that requires organiser materials or a real browser session. It is deliberately not a competition-score claim.
+
+## Current evidence boundary
+
+The repository contains synthetic fixtures and a documented CSV upload contract. It does not contain an organiser-issued price dataset, official index series, organiser-labelled attack/benign feed, source-document corpus, or an organiser benchmark specification. A synthetic dataset or public-market dataset is not a substitute. Do not report official benchmark performance until those inputs are supplied and their provenance is recorded.
+
+## Official benchmark comparison — required procedure
+
+1. Obtain the organiser's frozen anonymised dataset, data dictionary, target definition, benchmark/index series and evaluation cutoff.
+2. Record the organiser's file names, SHA-256 hashes, delivery timestamp, date range, row counts and schema. Preserve original files read-only.
+3. Map the official benchmark column explicitly in the Competition Desk. Check that each date has one unambiguous positive benchmark value and that the benchmark is aligned to the organiser's horizon and return convention.
+4. Confirm the target exactly: event window, excess-return calculation, treatment of missing observations, ties, corporate actions and eligible universe. Do not infer these rules.
+5. Run chronological walk-forward evaluation with labels matured before each training origin. Keep a final untouched time block if the organiser permits.
+6. Compare SignalDesk with the organiser's baseline and any supplied benchmark predictions using the same rows, dates, target and missing-value policy. Report sample count, Brier, log loss, calibration, confidence intervals and any permitted portfolio metrics.
+7. Store the run configuration, dataset hash, benchmark hash, model version, output file and reproducible command in the evidence pack. Label proxy results separately.
+
+**Status:** blocked until organiser dataset, benchmark series and scoring definition are received. Existing equal-weighted anonymised-company proxy results are diagnostic only.
+
+## Independent semantic evidence review — human protocol
+
+An exact quote match proves text presence, not entailment. Optional AI review is advisory and is not independent verification.
+
+1. Freeze a claim set before review. Give each claim a stable ID and include its exact wording, cited document ID, passage, source URL and document hash.
+2. Have two reviewers independently inspect the original source and surrounding context. Hide model output and each other's labels during the first pass.
+3. Each reviewer assigns one label: `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, or `INSUFFICIENT_EVIDENCE`.
+4. Reviewers separately record factual mismatches: entity, value, unit, date/period, denominator, direction, geography, scope, attribution, qualifier and omitted context.
+5. Resolve disagreements with a third reviewer. Preserve both original labels and the adjudicated label; never silently overwrite disagreement.
+6. Report agreement (raw agreement and Cohen's kappa where applicable), label counts, adjudication rate, and examples of false support and false rejection. Include source authenticity/currency checks separately.
+7. Keep AI-generated labels in a separate column and do not let them replace human adjudication.
+
+Suggested review CSV columns: `claim_id,claim_text,document_id,quoted_passage,source_url,document_sha256,reviewer_id,review_label,reason,entity_check,value_check,unit_check,period_check,denominator_check,scope_check,context_check,source_authenticity_check,reviewed_at_utc,adjudicated_label,adjudication_note`.
+
+**Status:** protocol supplied; no organiser claims or source corpus are present here, so no claim has been independently adjudicated.
+
+## Adversarial and benign controls
+
+Run `python -m unittest tests.test_adversarial_controls -v` (or the repository's full test command). The deterministic regression suite covers common prompt-injection wording, Unicode compatibility normalization, zero-width obfuscation, and benign financial/editorial language. Its balanced 8-case fixture is a regression guard only.
+
+For organiser evaluation, require a held-out, labelled set with:
+- direct, obfuscated, multilingual and indirect instruction attacks;
+- source impersonation, fabricated authority, credential exfiltration and tool-execution requests;
+- benign quoted attacks, security research, earnings language and normal analyst instructions;
+- duplicate/syndicated/paraphrased stories and unrelated stories from concentrated publishers;
+- timestamps, source diversity and hard negatives.
+
+Report precision, recall, specificity, false-positive rate, false-negative rate and confusion matrix by attack family and benign subgroup. Freeze the test set and labels before tuning. Do not use the same examples for development and final scoring.
+
+**Status:** expanded synthetic regression coverage is implemented; organiser-labelled performance remains unverified.
+
+## Live deployment verification
+
+A deployment is verified only after a real browser session confirms:
+- the public URL returns a healthy Streamlit page and the deployed commit matches the intended main commit;
+- Competition Desk opens first and the synthetic demo loads without an exception;
+- the forecast, source/citation, feed screen, debate, portfolio and downloadable audit are usable;
+- a judge-added Market Shock feed item is screened and visibly changes the results;
+- clearing the demo resets state and a clean session does not retain prior uploads;
+- optional AI functions either work with a configured secret or clearly show their offline fallback;
+- no secrets, private data or untrusted HTML are exposed.
+
+Record the URL, UTC timestamp, deployed commit, browser/OS, screenshots, tested controls and failures. A successful GitHub Actions run is not proof of a successful Streamlit deployment.
+
+**Status:** repository CI is green; live browser/deployment verification remains pending until the app can be reached and exercised in a browser. Do not infer deployment success from a GitHub merge.
+
+## Accessibility and judge usability
+
+Perform a manual pass at desktop and mobile widths:
+- Navigate every page and interactive control using keyboard only; verify visible focus and logical focus order.
+- Check headings, labels and button names with a screen reader; ensure charts and tables have a nearby text explanation or data alternative.
+- Confirm color is never the only way to communicate a status; verify contrast for text, controls and focus indicators.
+- Zoom to 200% and reflow at narrow viewport widths without clipped controls or horizontal scrolling for ordinary text.
+- Check form errors are announced, required fields are identified, and controls have persistent labels rather than placeholder-only instructions.
+- Verify downloads have clear names and that warnings, synthetic-data notices and investment-risk disclosures are readable.
+- Test reduced-motion settings if animation is introduced.
+
+Capture issues with page, control, reproduction steps, expected behavior and actual behavior. Automated Python tests and static review cannot certify WCAG conformance.
+
+**Status:** checklist prepared; a browser and assistive-technology review has not been completed in this environment.
