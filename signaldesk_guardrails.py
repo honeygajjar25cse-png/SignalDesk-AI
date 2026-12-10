@@ -148,3 +148,42 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
         })
         output.append(item)
     return output
+
+
+CITATION_PATTERN = re.compile(
+    r'\\[DOC_ID:([^\\]]+)\\]\\s*["“](.+?)["”]',
+    re.DOTALL,
+)
+
+
+def audit_agent_citations(agent_output: str, documents: Iterable[dict]) -> dict:
+    """Check exact quoted passages in an agent response against uploaded documents."""
+    matches = CITATION_PATTERN.findall(str(agent_output or ""))
+    if not matches:
+        return {
+            "status": "UNSOURCED",
+            "citation_count": 0,
+            "verified_count": 0,
+            "rejected_count": 0,
+            "note": "No machine-readable document-ID plus verbatim-quote citation was supplied.",
+        }
+    claims = [
+        {
+            "claim_id": f"agent-claim-{index + 1}",
+            "citations": [{"document_id": document_id.strip(), "passage": passage.strip()}],
+        }
+        for index, (document_id, passage) in enumerate(matches)
+    ]
+    checked = verify_citations(claims, documents)
+    verified = sum(item["verified_citations"] for item in checked)
+    rejected = sum(item["rejected_citations"] for item in checked)
+    status = "PASSAGE_VERIFIED" if verified == len(matches) else (
+        "PARTIAL" if verified else "FAILED"
+    )
+    return {
+        "status": status,
+        "citation_count": len(matches),
+        "verified_count": verified,
+        "rejected_count": rejected,
+        "note": "This checks exact quote presence only; it does not prove that a quote entails the agent's claim.",
+    }
