@@ -32,6 +32,22 @@ class CompetitionTests(unittest.TestCase):
         self.assertEqual(profile["valid_rows"], len(frame))
         self.assertEqual(set(normalized.columns), {"date", "company_code", "close"})
 
+    def test_optional_volume_and_sector_are_preserved_and_used(self):
+        frame = self.make_prices()
+        frame["Volume"] = 100000 + np.arange(len(frame)) * 10
+        frame["Sector"] = frame["Company Code"].map(
+            {f"A{i}": "Sector One" if i < 5 else "Sector Two" for i in range(1, 9)}
+        )
+        clean, profile = prepare_anonymised_prices(
+            frame, "Date", "Company Code", "Close", "Volume", "Sector"
+        )
+        self.assertTrue(profile["volume_used"])
+        self.assertTrue(profile["sector_used"])
+        self.assertIn("volume", clean.columns)
+        self.assertIn("sector", clean.columns)
+        result = evaluate_and_forecast(clean)
+        self.assertGreater(len(result["predictions"]), 0)
+
     def test_formula_like_company_codes_are_rejected(self):
         frame = self.make_prices()
         frame.loc[0, "Company Code"] = "=HYPERLINK(1)"
