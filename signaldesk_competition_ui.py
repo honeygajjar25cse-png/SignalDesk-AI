@@ -197,7 +197,6 @@ def render_competition_desk():
             claim_text = st.text_area("Research claim to audit", help="Write one factual claim. The checker verifies source identity and exact passage presence, not whether the passage logically proves the claim.")
             doc_ids = [str(doc.get("document_id", "")) for doc in documents]
             chosen_doc = st.selectbox("Source document", doc_ids)
-            selected_doc = next((doc for doc in documents if str(doc.get("document_id", "")) == chosen_doc), {})
             excerpt = st.text_area("Exact source passage")
             save_claim = st.form_submit_button("Check citation integrity")
         if save_claim:
