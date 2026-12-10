@@ -1014,7 +1014,7 @@ div[data-testid="stDataFrame"] { border: 1px solid #e2e9f2; border-radius: 14px;
 .workflow-card .step { color:#174ea6; font-size:10px; font-weight:800; letter-spacing:.15em; }
 .workflow-card h4 { color:#1d2d43; font-size:15px; margin:9px 0 6px; }
 .workflow-card p { color:#52647b; font-size:12px; line-height:1.6; margin:0; }
-.sidebar-brand-mark { width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:linear-gradient(135deg,#397ed5,#8b72e8); color:white; font-weight:900; margin-right:9px; }
+.sidebar-brand-mark { width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:#174ea6; color:#ffffff !important; font-weight:900; margin-right:9px; }
 .footer { line-height:1.8; }
 @media (max-width: 760px) {
   .hero { padding: 24px !important; }
@@ -2110,7 +2110,13 @@ elif st.session_state.active_page == "Agent Debate":
                     for record_id in cited_ids:
                         cited = evidence_by_id.get(record_id)
                         if cited:
-                            st.markdown(f"- [{cited.get('source_title', 'Source')}]({cited.get('source_url', '')}) · {cited.get('status', 'Not reviewed')}")
+                            st.write(
+                                f"{cited.get('source_title', 'Source')} · "
+                                f"{cited.get('status', 'Not reviewed')}"
+                            )
+                            cited_url = cited.get("source_url", "")
+                            if cited_url and validate_source_url(cited_url)[0]:
+                                st.link_button("Open cited source", cited_url)
                 st.caption(ai_result.get("note", "AI-generated analysis requires human review."))
 
             st.markdown("""
@@ -2531,8 +2537,8 @@ elif st.session_state.active_page == "Intelligence Trace":
             with st.expander(f"{screening['screening_label']} · {item['claim'][:100]}"):
                 st.caption(f"Submitted: {item['created_at']} · Related symbol: {item['symbol'] or 'Not specified'}")
                 st.markdown(f"**Source:** {item['source_title'] or 'Not supplied'}")
-                if item["source_url"] and screening["source_url_format_valid"]:
-                    st.markdown(f"[Open submitted source]({item['source_url']})")
+                if item["source_url"] and screening["source_url_format_valid"] and validate_source_url(item["source_url"])[0]:
+                    st.link_button("Open submitted source", item["source_url"])
                 elif item["source_url"]:
                     st.caption("Submitted source URL is not in an accepted format and is not linked.")
                 if item["excerpt"]:
