@@ -83,7 +83,15 @@ class SignalDeskAITests(unittest.TestCase):
 
     @patch("signaldesk_ai._responses_call")
     def test_debate_runs_three_independent_agents_and_a_judge(self, mock_call):
-        mock_call.side_effect = ["Bull view", "Bear view", "Neutral view", "Judge synthesis"]
+        def response_for_role(instructions, context, max_output_tokens=700):
+            if "BULL analyst" in instructions:
+                return "Bull view"
+            if "BEAR analyst" in instructions:
+                return "Bear view"
+            if "NEUTRAL auditor" in instructions:
+                return "Neutral view"
+            return "Judge synthesis"
+        mock_call.side_effect = response_for_role
         result = run_multi_agent_debate({"symbol": "TCS.NS", "metrics": {"latest_close": 3500}})
         self.assertEqual(result, {
             "bull": "Bull view",
