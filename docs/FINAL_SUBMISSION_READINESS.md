@@ -5,15 +5,17 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 ## Repository and automated checks
 
 - Repository: https://github.com/honeygajjar25cse-png/SignalDesk-AI
-- Latest main commit verified in this readiness update: `636a158be91ef1b3e634e3d1063ff10af39af3c2` (includes the judge evidence ZIP and Chromium workflow test).
+- Latest main commit verified in this readiness update: `a724fa59636e93c437636e0659ebb10ce9779d99` (includes the judge evidence ZIP, Chromium judge workflow test, and visible Market Shock confirmation).
 - Pull request #20: https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/20
 - Pull request #22 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/22 — downloadable judge evidence ZIP and regression tests.
 - Pull request #23 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/23 — Chromium browser regression; PR CI passed.
-- Pull request #24 (live Market Shock browser coverage): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/24 — pending CI/merge.
+- Pull request #24 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/24 — verifies a judge-added Market Shock appears in the re-screened feed and is removed by Clear demo.
 - Full Research Desk is the default. Dashboard, AI Research, Agent Debate, Forecast Centre, Forecast History, Dataset Lab, News Verification, Evidence Centre, Paper Portfolio, Risk Manager and Competition Desk remain available.
 - Optional judge presentation: set `SIGNALDESK_COMPETITION_MODE=true`. Do not change this unless you intentionally want Competition Desk-only navigation.
 - Main-branch GitHub Actions for the evidence-bundle implementation: https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48517320960 (completed successfully).
-- PR #23 Chromium end-to-end workflow test passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518331243. Main-branch post-merge run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518552064 was in progress at this readiness update. PR #24 adds explicit judge-added Market Shock browser coverage.
+- PR #23 Chromium workflow test passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518331243.
+- PR #24 Market Shock browser test passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48519388203 (87 unit/regression tests plus Chromium browser test, compilation, import checks, dependency consistency, Ruff, undefined-name scan, Bandit and pip-audit).
+- Main-branch post-merge CI for PR #23 passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518552064. The PR #24 merge's main-branch workflow should be checked separately.
 
 ## Before sending to judges
 
@@ -43,7 +45,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 
 - The repository has a complete research workspace and a dedicated Competition Desk.
 - The code includes probabilistic forecasting diagnostics, exact-passage citation checks, manipulation screening, multi-role debate, a session-scoped paper portfolio and risk controls.
-- Automated repository quality/security and Chromium browser checks passed on PR #23. Main-branch post-merge workflow and PR #24 Market Shock extension are tracked separately.
+- Automated repository quality/security and Chromium browser checks passed on PR #23 and PR #24. PR #24 is merged; verify its post-merge main-branch workflow before final handoff.
 - Synthetic demonstrations are labelled and must not be presented as organiser results.
 - Forecasting, manipulation detection and portfolio performance remain subject to validation on official challenge data.
 
