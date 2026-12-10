@@ -20,6 +20,7 @@ from intelligence_engine import (
     validate_source_url,
     score_forecast_outcome,
     build_evidence_brief,
+    analyze_headline_clusters,
 )
 
 # ----------------------------------------
@@ -2316,8 +2317,12 @@ elif st.session_state.active_page == "News Verification":
         )
 
         with st.spinner("Collecting and screening headlines..."):
-            news_feed = feedparser.parse(news_url)
-            articles = news_feed.entries[:20]
+            try:
+                news_feed = feedparser.parse(news_url)
+                articles = news_feed.entries[:20]
+            except Exception as news_error:
+                articles = []
+                st.error(f"News provider is temporarily unavailable: {news_error}")
 
         if not articles:
             st.warning(
@@ -2339,13 +2344,22 @@ elif st.session_state.active_page == "News Verification":
                 "breaking scandal"
             ]
 
+            cluster_analysis = analyze_headline_clusters([
+                {
+                    "headline": item.get("title", "Untitled article"),
+                    "link": item.get("link", ""),
+                }
+                for item in articles
+            ])
+            cluster_by_headline = {
+                item["headline"]: item
+                for item in cluster_analysis["articles"]
+            }
             reviewed_articles = []
-            seen_headlines = set()
 
             for article in articles:
 
                 headline = article.get("title", "Untitled article")
-                headline_lower = headline.lower()
 
                 source_info = article.get("source", {})
                 source_name = source_info.get(
@@ -2356,27 +2370,17 @@ elif st.session_state.active_page == "News Verification":
                 domain = urlparse(article_link).netloc
 
                 flags = []
-
-                # Check for suspicious promotional or alarming language
-                for term in suspicious_terms:
-                    if term in headline_lower:
+                for flag_code in cluster_by_headline.get(headline, {}).get("flags", []):
+                    if flag_code == "SIMILAR_HEADLINE_ACROSS_DISTINCT_PUBLISHERS":
                         flags.append(
-                            f"Contains suspicious phrase: '{term}'"
+                            "Similar headline appears across distinct publishers; "
+                            "this may be syndication, not independent confirmation."
                         )
+                    elif flag_code == "SOURCE_CONCENTRATION":
+                        flags.append("More than half of scanned items come from this one domain.")
 
-                # Check for repeated headlines
-                normalized_headline = " ".join(
-                    headline_lower.split()
-                )
-
-                if normalized_headline in seen_headlines:
-                    flags.append("Duplicate headline")
-
-                seen_headlines.add(normalized_headline)
-
-                # Check source information
                 if not domain:
-                    flags.append("Source link is missing")
+                    flags.append("Source link is missing or has no valid host")
 
                 if source_name == "Source not identified":
                     flags.append("Publisher is not identified")
@@ -2407,6 +2411,15 @@ elif st.session_state.active_page == "News Verification":
             col1.metric("Articles scanned", total_articles)
             col2.metric("Flagged for review", len(flagged_articles))
             col3.metric("Unique domains", unique_sources)
+
+            if cluster_analysis["cross_source_repetition_detected"]:
+                st.warning(
+                    "Cross-publisher repetition detected. Similar headlines may "
+                    "come from syndication or a shared release; do not count them "
+                    "as independent confirmation without checking original reporting."
+                )
+            st.caption(cluster_analysis["interpretation"])
+            st.caption(cluster_analysis["disclaimer"])
 
             st.markdown("---")
             st.subheader("📊 Screening summary")
