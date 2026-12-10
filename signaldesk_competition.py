@@ -307,12 +307,13 @@ def evaluate_and_forecast(
         raise CompetitionDataError("Not enough feature-complete dates for chronological evaluation.")
 
     test_dates = dates[max(1, int(len(dates) * 0.75)):]
-    # Space evaluation origins by the full forecast horizon. This reduces
-    # overlap between 20-session outcome windows and makes the calibration
-    # sample less dependent than weekly overlapping origins.
-    evaluation_dates = test_dates[::horizon_sessions]
-    last_selected_index = (len(evaluation_dates) - 1) * horizon_sessions
-    if test_dates and (len(test_dates) - 1 - last_selected_index) >= horizon_sessions:
+    # Evaluate weekly (every five sessions) to retain enough out-of-sample
+    # cases for a meaningful minimum sample. Calibration still uses only
+    # prior out-of-fold forecasts whose complete outcomes matured before the
+    # current origin. The resulting cases are time-dependent, so sample count
+    # must not be interpreted as an independent-observation count.
+    evaluation_dates = test_dates[::5]
+    if test_dates and evaluation_dates[-1] != test_dates[-1]:
         evaluation_dates.append(test_dates[-1])
     probabilities, raw_probabilities, outcomes, baselines, outcome_dates = [], [], [], [], []
     for test_date in evaluation_dates:
