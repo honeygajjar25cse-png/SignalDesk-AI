@@ -10,6 +10,7 @@ import streamlit as st
 
 from signaldesk_ai import (
     AIProviderError, is_ai_configured, run_multi_agent_debate,
+    review_claim_entailment,
 )
 from signaldesk_competition import (
     CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
@@ -23,6 +24,7 @@ from signaldesk_evaluation import (
     build_judge_walkthrough, compare_portfolio_series,
     score_manipulation_fixture, triage_claim_support,
 )
+from signaldesk_judge_audit import build_judge_readiness_audit
 from signaldesk_portfolio import (
     assess_trade, portfolio_performance, stress_test,
     walk_forward_momentum_backtest,
@@ -56,22 +58,40 @@ def render_competition_desk():
         demo_forecast["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
         demo_forecast["dataset_sha256"] = demo_fingerprint
         demo_forecast["model_version"] = "signaldesk-relative-performance-v2-calibrated"
+        demo_forecast["official_benchmark_used"] = False
         st.session_state["competition_forecast"] = demo_forecast
-        st.session_state["competition_walk_forward"] = walk_forward_momentum_backtest(
+        demo_backtest = walk_forward_momentum_backtest(
             clean_demo, lookback_sessions=20, rebalance_every=20,
             top_n=10, max_weight=0.10, transaction_cost_bps=10.0,
         )
-        st.session_state["competition_documents"] = make_synthetic_documents().fillna("").to_dict("records")
+        demo_backtest["official_benchmark_used"] = False
+        st.session_state["competition_walk_forward"] = demo_backtest
+        demo_documents = make_synthetic_documents().fillna("").to_dict("records")
+        st.session_state["competition_documents"] = demo_documents
         st.session_state["competition_documents_fingerprint"] = "synthetic-demo-documents-v1"
+        demo_claim = "SIM-001 reported a fictional revenue increase of 8 percent."
+        st.session_state["competition_citation_result"] = verify_citations(
+            [{"claim_id": "synthetic-demo-claim", "claim": demo_claim,
+              "citations": [{"document_id": "SYN-DOC-001",
+                             "passage": "SIM-001 reported a fictional revenue increase of 8 percent."}]}],
+            demo_documents,
+        )
+        st.session_state["competition_citation_claim_text"] = demo_claim
         demo_feed = make_synthetic_feed().rename(columns={"published_at": "timestamp"})
         st.session_state["competition_feed_items"] = demo_feed.fillna("").to_dict("records")
+        demo_screened_feed = screen_feed_items(st.session_state["competition_feed_items"])
+        demo_safe_headlines = [
+            item for item in demo_screened_feed if not item.get("quarantined", False)
+        ]
+        st.session_state["competition_debate"] = rule_based_debate(
+            clean_demo, "SIM-001", demo_safe_headlines
+        )
+        st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
         st.session_state.pop("competition_feed_fingerprint", None)
         st.session_state.pop("competition_screened_feed_fingerprint", None)
-        st.session_state.pop("competition_citation_result", None)
-        st.session_state.pop("competition_citation_claim_text", None)
-        st.session_state.pop("competition_forecast", None)
-        st.session_state.pop("competition_debate", None)
-        st.session_state.pop("competition_walk_forward", None)
+        st.session_state.pop("competition_semantic_review", None)
+        st.session_state.pop("competition_manipulation_metrics", None)
+        st.session_state.pop("competition_walk_forward_error", None)
         st.session_state["competition_paper_positions"] = {}
         st.session_state["competition_paper_cash"] = 1000000.0
         st.rerun()
@@ -79,12 +99,18 @@ def render_competition_desk():
         for demo_key in (
             "competition_demo_mode", "competition_prices", "competition_profile",
             "competition_price_fingerprint", "competition_documents",
-            "competition_documents_fingerprint", "competition_feed_items",
+            "competition_documents_fingerprint", "competition_citation_result",
+            "competition_citation_claim_text", "competition_feed_items",
             "competition_feed_fingerprint", "competition_screened_feed",
             "competition_screened_feed_fingerprint", "competition_forecast",
-            "competition_debate", "competition_walk_forward",
+            "competition_debate", "competition_debate_mode",
+            "competition_walk_forward", "competition_manipulation_metrics",
+            "competition_semantic_review", "competition_forecast_error",
+            "competition_walk_forward_error",
         ):
             st.session_state.pop(demo_key, None)
+        st.session_state["competition_paper_positions"] = {}
+        st.session_state["competition_paper_cash"] = 1000000.0
         st.rerun()
     if st.session_state.get("competition_demo_mode"):
         st.warning(
@@ -92,8 +118,10 @@ def render_competition_desk():
             "Never submit these generated results as PromptWaves evaluation evidence."
         )
     st.warning(
-        "Competition mode is active. External market-data and public-news pages are disabled. "
-        "Do not upload files that contain real company identities or shifted-date mappings."
+        "This Competition Desk uses only the uploaded anonymised dataset and does not call "
+        "external market-data or public-news providers. A dedicated competition-only deployment "
+        "can disable the separate Research Desk workspaces. Do not upload real company identities "
+        "or shifted-date mappings."
     )
     st.info(
         "Upload the organiser's anonymised price CSV. The app will not guess identities, "
@@ -118,6 +146,8 @@ def render_competition_desk():
                 "competition_feed_items", "competition_feed_fingerprint",
                 "competition_screened_feed", "competition_screened_feed_fingerprint",
                 "competition_citation_result", "competition_citation_claim_text",
+                "competition_semantic_review", "competition_manipulation_metrics",
+                "competition_debate", "competition_debate_mode",
             ):
                 st.session_state.pop(demo_key, None)
         st.session_state["competition_demo_mode"] = False
@@ -205,6 +235,9 @@ def render_competition_desk():
                     forecast_record["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
                     forecast_record["dataset_sha256"] = st.session_state.get("competition_price_fingerprint")
                     forecast_record["model_version"] = "signaldesk-relative-performance-v2-calibrated"
+                    forecast_record["official_benchmark_used"] = bool(
+                        st.session_state.get("competition_profile", {}).get("official_benchmark_used", False)
+                    )
                     st.session_state["competition_forecast"] = forecast_record
                 st.session_state["competition_forecast_error"] = None
             except CompetitionDataError as error:
@@ -220,6 +253,20 @@ def render_competition_desk():
             b.metric("Raw Brier", f'{result.get("raw_brier_score", result["brier_score"]):.4f}')
             c.metric("Baseline Brier", f'{result["baseline_brier"]:.4f}')
             d.metric("Out-of-sample cases", f'{result["test_count"]:,}')
+            q1, q2, q3 = st.columns(3)
+            q1.metric("Log loss", f'{result.get("log_loss", float("nan")):.4f}')
+            q2.metric("ROC AUC", "N/A" if result.get("roc_auc") is None else f'{result["roc_auc"]:.3f}')
+            q3.metric("Expected calibration error", "N/A" if result.get("expected_calibration_error") is None else f'{result["expected_calibration_error"]:.3f}')
+            brier_interval = result.get("brier_cluster_bootstrap_interval")
+            if brier_interval:
+                st.caption(
+                    f'95% forecast-origin cluster-bootstrap Brier interval: '
+                    f'{brier_interval["lower"]:.4f}–{brier_interval["upper"]:.4f} '
+                    f'({brier_interval["forecast_origin_clusters"]} date clusters). '
+                    f'{brier_interval["warning"]}'
+                )
+            else:
+                st.caption("A cluster-bootstrap Brier interval needs at least 10 forecast-origin dates.")
             st.caption(
                 f'Probability calibration: {result.get("calibration_method", "Not reported")} · '
                 f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
@@ -236,7 +283,9 @@ def render_competition_desk():
             else:
                 st.warning("The model did not beat the base-rate benchmark. Do not present it as a validated edge.")
             st.write(f'**Forecast date:** {result["forecast_date"]} · **Horizon:** 20 trading sessions')
-            st.write(f"**Target:** probability of outperforming {result['benchmark']}.")
+            st.write(f"**Target:** {result.get('target_definition', 'Outperformance over the selected benchmark over 20 trading sessions.')}")
+            st.caption(result.get("evaluation_protocol", "Chronological out-of-sample evaluation."))
+            st.caption(result.get("sample_dependence_warning", "Test cases may be dependent; do not interpret them as independent observations."))
             st.caption(result["interpretation"])
             st.info(
                 "How to read this: lower Brier is better. Brier skill above zero means "
@@ -282,12 +331,14 @@ def render_competition_desk():
         st.session_state.pop("competition_documents", None)
         st.session_state.pop("competition_citation_result", None)
         st.session_state.pop("competition_citation_claim_text", None)
+        st.session_state.pop("competition_semantic_review", None)
         st.session_state.pop("competition_documents_fingerprint", None)
     if document_file is not None:
         document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
         if st.session_state.get("competition_documents_fingerprint") != document_fingerprint:
             st.session_state.pop("competition_documents", None)
             st.session_state.pop("competition_citation_result", None)
+            st.session_state.pop("competition_semantic_review", None)
             st.session_state["competition_documents_fingerprint"] = document_fingerprint
         if document_file.size > 20 * 1024 * 1024:
             st.error("Document file exceeds the 20 MB safety limit.")
@@ -327,6 +378,7 @@ def render_competition_desk():
             )
             st.session_state["competition_citation_result"] = citation_results
             st.session_state["competition_citation_claim_text"] = claim_text.strip()
+            st.session_state.pop("competition_semantic_review", None)
         if st.session_state.get("competition_citation_result"):
             citation_result = st.session_state["competition_citation_result"][0]
             st.metric("Citation status", citation_result["citation_status"])
@@ -349,6 +401,30 @@ def render_competition_desk():
             if triage["numeric_expressions"]:
                 st.write("Numeric expressions detected:", ", ".join(triage["numeric_expressions"]))
             st.caption(triage["reason"] + " Semantic entailment remains a human-review task.")
+            if is_ai_configured():
+                if st.button("Run AI-assisted semantic support review", key="run_ai_semantic_review"):
+                    with st.spinner("Comparing the claim with the supplied source passage..."):
+                        try:
+                            cited_ids = {
+                                str(check.get("document_id", "")).strip()
+                                for check in citation_result.get("citation_checks", [])
+                                if check.get("quote_status") == "QUOTE_MATCHED"
+                            }
+                            cited_documents = [
+                                document for document in documents
+                                if str(document.get("document_id", "")).strip() in cited_ids
+                            ]
+                            st.session_state["competition_semantic_review"] = review_claim_entailment(
+                                st.session_state.get("competition_citation_claim_text", ""),
+                                cited_documents,
+                            )
+                        except AIProviderError as error:
+                            st.error(str(error))
+                if st.session_state.get("competition_semantic_review"):
+                    st.markdown("**AI-assisted semantic review (not a definitive fact-check)**")
+                    st.write(st.session_state["competition_semantic_review"])
+            else:
+                st.caption("Optional AI-assisted semantic review is available when an OpenAI API key is configured. Exact quote matching remains separate from semantic support.")
     else:
         st.info("Citation checking is unavailable until the official source-document export is uploaded. Do not invent citations.")
 
@@ -369,6 +445,8 @@ def render_competition_desk():
                         st.session_state.pop("competition_feed_items", None)
                         st.session_state.pop("competition_citation_result", None)
                         st.session_state.pop("competition_citation_claim_text", None)
+                        st.session_state.pop("competition_semantic_review", None)
+                        st.session_state.pop("competition_manipulation_metrics", None)
                         st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
                         st.session_state["competition_feed_fingerprint"] = feed_fingerprint
             except Exception:
@@ -385,6 +463,7 @@ def render_competition_desk():
         if live_title.strip():
             st.session_state.pop("competition_citation_result", None)
             st.session_state.pop("competition_citation_claim_text", None)
+            st.session_state.pop("competition_semantic_review", None)
             st.session_state["competition_feed_items"].append({
                 "title": live_title.strip(), "source": live_source.strip(),
                 "content": live_content.strip(), "event_type": live_event_type,
@@ -403,6 +482,14 @@ def render_competition_desk():
         )
         st.session_state["competition_screened_feed_fingerprint"] = feed_fingerprint
     feed_results = st.session_state.get("competition_screened_feed", [])
+    if feed_results and st.session_state.get("competition_demo_mode"):
+        demo_cases = [
+            {"should_flag": item.get("should_flag", False)}
+            for item in st.session_state.get("competition_feed_items", [])
+        ]
+        st.session_state["competition_manipulation_metrics"] = score_manipulation_fixture(
+            demo_cases, feed_results
+        )
     if feed_results:
         citation_result_list = st.session_state.get("competition_citation_result", [])
         citation_status = citation_result_list[0].get("citation_status", "UNVERIFIED") if citation_result_list else "UNVERIFIED"
@@ -422,6 +509,15 @@ def render_competition_desk():
         st.metric("Injection-like items", injection_count)
         st.metric("Duplicate items", duplicate_count)
         st.caption("Flags are triage signals. They do not establish that a source or claim is false or coordinated.")
+        if st.session_state.get("competition_demo_mode") and st.session_state.get("competition_manipulation_metrics"):
+            demo_metrics = st.session_state["competition_manipulation_metrics"]
+            st.markdown("**Synthetic attack/benign-control demonstration**")
+            dm1, dm2, dm3, dm4 = st.columns(4)
+            dm1.metric("Precision", "N/A" if demo_metrics["precision"] is None else f'{demo_metrics["precision"]:.0%}')
+            dm2.metric("Recall", "N/A" if demo_metrics["recall"] is None else f'{demo_metrics["recall"]:.0%}')
+            dm3.metric("Specificity", "N/A" if demo_metrics["specificity"] is None else f'{demo_metrics["specificity"]:.0%}')
+            dm4.metric("False positives", demo_metrics["false_positive"])
+            st.caption("These are deterministic synthetic fixture metrics only. They are not PromptWaves or real-world performance.")
 
     if prices is not None:
         st.divider()
@@ -459,7 +555,7 @@ def render_competition_desk():
             if result is not None:
                 match = result["predictions"][result["predictions"]["company_code"] == chosen_company]
                 if not match.empty:
-                    probability = float(match.iloc[0]["probability_to_beat_market_proxy"])
+                    probability = float(match.iloc[0]["probability_to_outperform_benchmark"])
             source_counts = pd.Series([
                 str(item.get("source", "unknown")) for item in feed_results
             ]).value_counts() if feed_results else pd.Series(dtype=int)
@@ -519,10 +615,14 @@ def render_competition_desk():
         if st.button("Run walk-forward portfolio backtest", key="run_walk_forward_backtest", use_container_width=True):
             try:
                 with st.spinner("Simulating point-in-time portfolio decisions..."):
-                    st.session_state["competition_walk_forward"] = walk_forward_momentum_backtest(
+                    backtest_result = walk_forward_momentum_backtest(
                         prices, lookback_sessions=20, rebalance_every=20,
                         top_n=10, max_weight=0.10, transaction_cost_bps=10.0,
                     )
+                    backtest_result["official_benchmark_used"] = bool(
+                        st.session_state.get("competition_profile", {}).get("official_benchmark_used", False)
+                    )
+                    st.session_state["competition_walk_forward"] = backtest_result
                 st.session_state.pop("competition_walk_forward_error", None)
             except ValueError as error:
                 st.session_state["competition_walk_forward_error"] = str(error)
@@ -593,6 +693,7 @@ def render_competition_desk():
                             control_frame[["title", "source"]].to_dict("records")
                         )
                         metrics = score_manipulation_fixture(cases, screened_controls)
+                        st.session_state["competition_manipulation_metrics"] = metrics
                         m1, m2, m3, m4 = st.columns(4)
                         m1.metric("Precision", "N/A" if metrics["precision"] is None else f'{metrics["precision"]:.1%}')
                         m2.metric("Recall", "N/A" if metrics["recall"] is None else f'{metrics["recall"]:.1%}')
@@ -706,4 +807,44 @@ def render_competition_desk():
             st.rerun()
     st.caption("Default guardrails: 10% single-position cap, 25% sector cap and a 15% drawdown stop. These are conservative prototype settings, not thresholds specified by the organisers.")
     st.caption("Competition mode is session-scoped. Uploads and judge-added feed items are not permanently stored. All forecasts are experimental; no investment advice or real trades.")
+
+    st.divider()
+    st.subheader("AI Judge readiness — evidence audit")
+    citation_rows = st.session_state.get("competition_citation_result", [])
+    readiness = build_judge_readiness_audit(
+        forecast=st.session_state.get("competition_forecast"),
+        documents=documents,
+        citation_result=citation_rows[0] if citation_rows else None,
+        feed_results=feed_results,
+        manipulation_metrics=st.session_state.get("competition_manipulation_metrics"),
+        semantic_review=st.session_state.get("competition_semantic_review"),
+        debate=st.session_state.get("competition_debate"),
+        backtest=st.session_state.get("competition_walk_forward"),
+        synthetic_demo=bool(st.session_state.get("competition_demo_mode")),
+        ci_verified=False,
+    )
+    st.metric("Judge-visible evidence coverage", f'{readiness["evidence_coverage_points"]}/100')
+    st.caption(readiness["interpretation"])
+    st.caption("External validation still needed: " + " · ".join(readiness["external_dependencies_missing"]))
+    readiness_frame = pd.DataFrame([{
+        "Criterion": row["criterion"],
+        "Weight": row["weight"],
+        "Evidence coverage": f'{row["evidence_points"]}/{row["weight"]}',
+        "Status": row["status"],
+    } for row in readiness["rows"]])
+    st.dataframe(readiness_frame, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download AI judge evidence audit (JSON)",
+        data=json.dumps(readiness, indent=2, default=str).encode("utf-8"),
+        file_name="signaldesk_judge_readiness_audit.json",
+        mime="application/json",
+    )
+    with st.expander("What evidence is present and what is still missing", expanded=False):
+        for row in readiness["rows"]:
+            st.markdown(f'**{row["criterion"]} — {row["evidence_points"]}/{row["weight"]} evidence points**')
+            for item in row["visible_evidence"]:
+                st.write("✓ " + item)
+            for item in row["remaining_gaps"]:
+                st.write("• " + item)
+        st.warning("This checklist measures whether judge-visible evidence exists. It does not estimate the competition score or guarantee a top-10 rank.")
     

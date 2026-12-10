@@ -274,6 +274,45 @@ def _apply_platt_calibrator(model, probabilities: np.ndarray) -> np.ndarray:
     logits = np.log(p / (1.0 - p)).reshape(-1, 1)
     return _predict(model, logits)
 
+def _cluster_bootstrap_brier_interval(
+    probabilities: np.ndarray,
+    outcomes: np.ndarray,
+    origin_dates: list[str],
+    *,
+    iterations: int = 500,
+    seed: int = 20261210,
+) -> dict | None:
+    """Descriptive percentile interval resampling whole forecast-origin dates."""
+    p = np.asarray(probabilities, dtype=float)
+    y = np.asarray(outcomes, dtype=float)
+    if len(p) != len(y) or len(p) != len(origin_dates):
+        raise ValueError("Probabilities, outcomes and origin dates must have equal lengths.")
+    groups: dict[str, np.ndarray] = {}
+    for date in sorted(set(origin_dates)):
+        groups[date] = np.flatnonzero(np.asarray(origin_dates, dtype=object) == date)
+    if len(groups) < 10:
+        return None
+    dates = list(groups)
+    rng = np.random.default_rng(seed)
+    scores = np.empty(iterations, dtype=float)
+    for iteration in range(iterations):
+        sampled_dates = rng.choice(dates, size=len(dates), replace=True)
+        sampled_indices = np.concatenate([groups[date] for date in sampled_dates])
+        scores[iteration] = float(np.mean((p[sampled_indices] - y[sampled_indices]) ** 2))
+    lower, upper = np.quantile(scores, [0.025, 0.975])
+    return {
+        "lower": float(lower),
+        "upper": float(upper),
+        "forecast_origin_clusters": int(len(groups)),
+        "bootstrap_iterations": int(iterations),
+        "method": "Percentile bootstrap resampling complete forecast-origin date clusters.",
+        "warning": (
+            "Descriptive interval only. Shared companies and overlapping 20-session "
+            "outcomes can still create serial dependence across forecast origins."
+        ),
+    }
+
+
 def evaluate_and_forecast(
     prices: pd.DataFrame,
     horizon_sessions: int = 20,
@@ -315,7 +354,7 @@ def evaluate_and_forecast(
     evaluation_dates = test_dates[::5]
     if test_dates and evaluation_dates[-1] != test_dates[-1]:
         evaluation_dates.append(test_dates[-1])
-    probabilities, raw_probabilities, outcomes, baselines, outcome_dates = [], [], [], [], []
+    probabilities, raw_probabilities, outcomes, baselines, outcome_dates, origin_dates = [], [], [], [], [], []
     for test_date in evaluation_dates:
         train = labelled[labelled["outcome_date"] < test_date]
         test = labelled[labelled["date"] == test_date]
@@ -350,6 +389,7 @@ def evaluate_and_forecast(
         outcomes.extend(test["label"].to_numpy(dtype=float).tolist())
         baselines.extend([float(y_train.mean())] * len(test))
         outcome_dates.extend(test["outcome_date"].tolist())
+        origin_dates.extend([pd.Timestamp(test_date).date().isoformat()] * len(test))
 
     if len(probabilities) < 30:
         raise CompetitionDataError(
@@ -399,23 +439,70 @@ def evaluate_and_forecast(
             np.asarray([item[0] for item in matured_oof]),
             np.asarray([item[1] for item in matured_oof]),
         )
-    latest["probability_to_beat_market_proxy"] = (
+    latest["probability_to_outperform_benchmark"] = (
         _apply_platt_calibrator(final_calibrator, latest_raw_probabilities)
         if final_calibrator is not None else latest_raw_probabilities
     )
     latest["forecast_direction"] = np.where(
-        latest["probability_to_beat_market_proxy"] >= 0.5,
+        latest["probability_to_outperform_benchmark"] >= 0.5,
         "More likely to outperform",
         "More likely to underperform",
     )
 
     predictions = latest[[
-        "company_code", "probability_to_beat_market_proxy", "forecast_direction"
-    ]].sort_values("probability_to_beat_market_proxy", ascending=False)
+        "company_code", "probability_to_outperform_benchmark", "forecast_direction"
+    ]].sort_values("probability_to_outperform_benchmark", ascending=False)
+    positive_count = int(np.sum(y == 1))
+    negative_count = int(np.sum(y == 0))
+    if positive_count and negative_count:
+        ordered = np.argsort(p, kind="mergesort")
+        sorted_p = p[ordered]
+        ranks = np.empty(len(p), dtype=float)
+        cursor = 0
+        while cursor < len(p):
+            end = cursor + 1
+            while end < len(p) and sorted_p[end] == sorted_p[cursor]:
+                end += 1
+            ranks[ordered[cursor:end]] = (cursor + 1 + end) / 2.0
+            cursor = end
+        auc = float(
+            (ranks[y == 1].sum() - positive_count * (positive_count + 1) / 2)
+            / (positive_count * negative_count)
+        )
+    else:
+        auc = None
+    clipped_p = np.clip(p, 1e-12, 1 - 1e-12)
+    log_loss = float(-np.mean(y * np.log(clipped_p) + (1 - y) * np.log(1 - clipped_p)))
+    expected_calibration_error = float(sum(
+        (item["count"] / len(y)) * abs(item["mean_probability"] - item["observed_frequency"])
+        for item in calibration
+    )) if calibration else None
+    brier_interval = _cluster_bootstrap_brier_interval(p, y, origin_dates)
+    benchmark_method = panel.attrs.get(
+        "benchmark_method", "Equal-weighted anonymised-company market proxy"
+    )
+    official_benchmark = benchmark_method == "Organiser-provided benchmark series"
+    target_description = (
+        "Probability that the anonymised company outperforms the organiser-provided benchmark "
+        "over the next 20 trading sessions."
+        if official_benchmark else
+        "Probability that the anonymised company outperforms the equal-weighted anonymised-company "
+        "market proxy over the next 20 trading sessions."
+    )
     return {
         "forecast_date": pd.Timestamp(latest_date).date().isoformat(),
         "horizon_sessions": 20,
-        "benchmark": panel.attrs.get("benchmark_method", "Equal-weighted anonymised-company market proxy"),
+        "benchmark": benchmark_method,
+        "official_benchmark_used": bool(official_benchmark),
+        "target_definition": target_description,
+        "evaluation_protocol": (
+            "Chronological 75% initial training window; evaluation origins every five trading sessions; "
+            "20-session outcomes enter training/calibration only after full outcome maturity."
+        ),
+        "sample_dependence_warning": (
+            "20-session outcomes overlap and multiple companies share market dates; test_count is not "
+            "an independent-observation count."
+        ),
         "brier_score": brier,
         "raw_brier_score": raw_brier,
         "calibration_method": "Matured out-of-fold Platt scaling" if final_calibrator is not None else "Raw logistic probabilities (insufficient matured calibration history)",
@@ -423,13 +510,20 @@ def evaluate_and_forecast(
         "baseline_brier": baseline_brier,
         "brier_skill_score": float(1 - brier / baseline_brier) if baseline_brier > 0 else None,
         "accuracy": accuracy,
+        "log_loss": log_loss,
+        "roc_auc": auc,
+        "expected_calibration_error": expected_calibration_error,
+        "brier_cluster_bootstrap_interval": brier_interval,
+        "majority_class_accuracy": float(max(y.mean(), 1.0 - y.mean())),
         "test_count": int(len(y)),
         "base_rate": float(y.mean()),
         "calibration_bins": calibration,
         "predictions": predictions.reset_index(drop=True),
         "interpretation": (
-            "Probabilities are experimental and uncalibrated unless the reliability "
-            "table demonstrates calibration. The benchmark is an equal-weighted proxy."
+            "Probabilities are experimental. Review Brier score, baseline skill, log loss, ROC AUC "
+            "and reliability bins together; none guarantees future performance. "
+            + ("The organiser-provided benchmark is the target." if official_benchmark
+               else "The equal-weighted anonymised-company proxy is not an official index.")
         ),
     }
 

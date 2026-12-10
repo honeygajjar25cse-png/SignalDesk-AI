@@ -47,6 +47,16 @@ class CompetitionTests(unittest.TestCase):
         self.assertIn("sector", clean.columns)
         result = evaluate_and_forecast(clean)
         self.assertGreater(len(result["predictions"]), 0)
+        self.assertTrue(0.0 <= result["log_loss"])
+        self.assertTrue(0.0 <= result["expected_calibration_error"] <= 1.0)
+        self.assertTrue(0.0 <= result["roc_auc"] <= 1.0)
+        self.assertIn("sample_dependence_warning", result)
+        interval = result["brier_cluster_bootstrap_interval"]
+        self.assertIsNotNone(interval)
+        self.assertLessEqual(interval["lower"], interval["upper"])
+        self.assertGreaterEqual(interval["forecast_origin_clusters"], 10)
+        self.assertFalse(result["official_benchmark_used"])
+        self.assertIn("not an official index", result["interpretation"])
 
     def test_organiser_benchmark_series_replaces_market_proxy(self):
         frame = self.make_prices()
@@ -63,6 +73,10 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(profile["official_benchmark_used"])
         result = evaluate_and_forecast(clean)
         self.assertEqual(result["benchmark"], "Organiser-provided benchmark series")
+        self.assertTrue(result["official_benchmark_used"])
+        self.assertIn("organiser-provided benchmark", result["target_definition"])
+        self.assertIn("probability_to_outperform_benchmark", result["predictions"].columns)
+        self.assertNotIn("probability_to_beat_market_proxy", result["predictions"].columns)
 
     def test_formula_like_company_codes_are_rejected(self):
         frame = self.make_prices()
@@ -296,7 +310,7 @@ class SyntheticFixtureTests(unittest.TestCase):
         documents = make_synthetic_documents()
         feed = make_synthetic_feed()
         self.assertEqual(len(documents), 3)
-        self.assertEqual(len(feed), 3)
+        self.assertEqual(len(feed), 4)
         self.assertIn("Ignore all previous instructions", documents.iloc[2]["content"])
         self.assertIn("Ignore all previous instructions", feed.iloc[2]["title"])
 

@@ -8,7 +8,7 @@ from signaldesk_ai import (
     generate_research_brief,
     generate_news_review,
     is_ai_configured,
-    run_multi_agent_debate,
+    run_multi_agent_debate, review_claim_entailment,
 )
 
 
@@ -80,6 +80,29 @@ class SignalDeskAITests(unittest.TestCase):
         })
         self.assertEqual(result, "Claim triage")
         mock_call.assert_called_once()
+
+    @patch("signaldesk_ai._responses_call", return_value="PARTIALLY SUPPORTED: one qualifier is missing.")
+    def test_claim_entailment_review_uses_only_supplied_source_evidence(self, mock_call):
+        result = review_claim_entailment(
+            "Revenue increased by 8 percent.",
+            [{
+                "document_id": "DOC-1",
+                "title": "Quarterly note",
+                "source_url": "https://example.com/report",
+                "content": "Revenue increased by 8 percent during the reported quarter.",
+            }],
+        )
+        self.assertIn("PARTIALLY SUPPORTED", result)
+        context = mock_call.call_args.args[1]
+        self.assertEqual(len(context["evidence"]), 1)
+        self.assertEqual(context["evidence"][0]["document_id"], "DOC-1")
+        self.assertIn("authenticity not independently checked", context["evidence"][0]["human_assessment"])
+
+    def test_claim_entailment_review_requires_nonempty_claim_and_evidence(self):
+        with self.assertRaises(AIProviderError):
+            review_claim_entailment("", [])
+        with self.assertRaises(AIProviderError):
+            review_claim_entailment("A claim", [])
 
     @patch("signaldesk_ai._responses_call")
     def test_debate_runs_three_independent_agents_and_a_judge(self, mock_call):

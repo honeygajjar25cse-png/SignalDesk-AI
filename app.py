@@ -85,7 +85,8 @@ if "selected_stock" not in st.session_state:
     st.session_state.selected_stock = ""
 
 if "active_page" not in st.session_state:
-    st.session_state.active_page = "Competition Desk" if COMPETITION_MODE else "Dashboard"
+    # Lead with the competition experience while retaining every Research Desk page.
+    st.session_state.active_page = "Competition Desk"
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page

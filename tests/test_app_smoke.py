@@ -13,6 +13,7 @@ class CompetitionAppSmokeTests(unittest.TestCase):
         try:
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30).run()
             self.assertEqual(len(app.exception), 0, str(app.exception))
+            self.assertEqual(app.session_state["active_page"], "Competition Desk")
             options = app.radio[0].options
             for page in ("Dashboard", "AI Research", "Agent Debate", "Paper Portfolio", "Risk Manager", "Competition Desk"):
                 self.assertIn(page, options)
@@ -34,7 +35,18 @@ class CompetitionAppSmokeTests(unittest.TestCase):
             self.assertTrue(app.session_state["competition_demo_mode"])
             self.assertEqual(app.session_state["competition_profile"]["company_count"], 50)
             self.assertEqual(len(app.session_state["competition_documents"]), 3)
-            self.assertEqual(len(app.session_state["competition_feed_items"]), 3)
+            self.assertEqual(len(app.session_state["competition_feed_items"]), 4)
+            self.assertIn("competition_forecast", app.session_state)
+            self.assertIn("competition_walk_forward", app.session_state)
+            self.assertEqual(app.session_state["competition_citation_result"][0]["citation_status"], "QUOTE_MATCHED")
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["cases"], 4)
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["true_positive"], 2)
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["false_positive"], 1)
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["true_negative"], 1)
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["false_negative"], 0)
+            self.assertEqual(app.session_state["competition_debate_mode"], "Deterministic offline fallback")
+            self.assertTrue(all(app.session_state["competition_debate"].get(role) for role in ("bull", "bear", "neutral", "judge")))
+            self.assertTrue(app.session_state["competition_demo_mode"])
         finally:
             if previous is None:
                 os.environ.pop("SIGNALDESK_COMPETITION_MODE", None)

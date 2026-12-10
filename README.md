@@ -2,7 +2,7 @@
 
 **An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The full Research Desk opens by default; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
+SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The Competition Desk opens first for judges, while the full Research Desk remains available in the sidebar; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
@@ -21,7 +21,7 @@ Run locally:
 
 Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-The complete Research Desk is the default. To run a dedicated competition-only instance, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
+The Competition Desk is the first page on a fresh session, and all Research Desk pages remain available unless `SIGNALDESK_COMPETITION_MODE=true` is set in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
 
 ### One-click judge demonstration
 
@@ -29,12 +29,14 @@ The Competition Desk includes **Load interactive synthetic judge demo**. It load
 
 The banner explicitly identifies this as synthetic test data. Its metrics are for demonstrating software behavior only and must never be represented as PromptWaves data, official benchmark performance or competition evidence. Use **Clear demo** to reset the demonstration session before loading real organiser files.
 
+The demo preloads a reproducible forecast, walk-forward portfolio run, a matched example citation, and a feed with labelled benign/duplicate/injection examples. These appear immediately after the demo loads so a reviewer can inspect outputs before running the optional AI debate. The **AI Judge readiness — evidence audit** section reports only whether evidence artifacts are present and what remains missing. Its 0–100 evidence-coverage points are **not** a predicted competition score, a quality score, or a leaderboard rank. The audit deliberately reserves credit for unavailable organiser benchmarks, organiser-labelled attacks, semantic source review and live deployment validation.
+
 ## Competition Desk workflow
 
 1. Upload the organiser's anonymised price CSV (maximum 20 MB).
 2. Confirm the date, anonymised company-code and close-price columns.
 3. Inspect the validation profile and run the 20-trading-session relative-performance model.
-4. Review the Brier score, base-rate Brier benchmark, Brier skill, accuracy and reliability bins. Lower Brier is better; a model that does not beat its baseline must not be described as having a validated edge.
+4. Review Brier score, expanding base-rate Brier benchmark, Brier skill, log loss, ROC AUC, expected calibration error, accuracy, reliability bins and a date-cluster bootstrap interval for Brier score when at least ten evaluation origins are available. The interval is descriptive: overlapping 20-session outcomes may remain serially dependent. Lower Brier is better; a model that does not beat its baseline must not be described as having a validated edge.
 5. Upload source-document CSV with document_id, title, and content columns. Citation checks confirm that a referenced document exists and that the quoted passage occurs in its text. This exact-passage check does **not** prove that the passage logically supports the claim.
 6. Upload the organiser's news/social feed CSV with title and source columns. The screen flags duplicate headlines, source concentration, publication bursts, sensational language and prompt-injection-like instructions.
 7. Judges can add a new feed item live and re-run screening in the same session.
@@ -64,6 +66,7 @@ The current upload flow accepts separate CSV exports for prices (with optional v
 The competition desk now includes three additional evaluation aids:
 
 - **Claim support triage:** separates numeric claims from textual claims, blocks claims with missing/failed/ambiguous citations, and flags matched-quote claims for human review. Numeric values, units, periods and denominators must be checked against the original document. A quote match is not semantic entailment.
+- **Optional AI-assisted semantic review:** when an OpenAI API key is configured, the reviewer compares a claim with only the uniquely matched cited source document and classifies support, partial support, contradiction or insufficient evidence. It treats source text as untrusted, does not browse or authenticate sources, and is explicitly advisory; independent review remains necessary.
 - **Labelled manipulation controls:** upload a CSV containing `title`, `source` and `should_flag` (true/false) to calculate precision, recall, specificity, false positives and false negatives. Use organiser-labelled attacks and benign controls for official evaluation. Synthetic fixtures only prove regression behavior.
 - **Comparative portfolio diagnostics:** aligns strategy and benchmark returns on common dates and reports total return, annualised volatility, Sharpe, maximum drawdown, worst period and active return. The benchmark must be the organiser-defined series before claiming official comparability.
 - **Judge walkthrough:** a reproducible six-step manual script covers official data mapping, forecast review, source evidence, adversarial controls, portfolio comparison and clean-browser inspection.
