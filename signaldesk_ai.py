@@ -8,6 +8,7 @@ stored in application state or written to disk.
 from __future__ import annotations
 
 import json
+import math
 import os
 from typing import Any
 
@@ -37,7 +38,28 @@ def is_ai_configured() -> bool:
 
 
 def _model_name() -> str:
-    return os.environ.get("SIGNALDESK_OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    configured = os.environ.get("SIGNALDESK_OPENAI_MODEL", "").strip()
+    if configured:
+        return configured
+    try:
+        import streamlit as st
+        configured = str(st.secrets.get("SIGNALDESK_OPENAI_MODEL", "")).strip()
+    except Exception:
+        configured = ""
+    return configured or DEFAULT_MODEL
+
+
+def _json_safe(value: Any) -> Any:
+    """Convert non-finite and non-native scalar values into JSON-safe values."""
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
 
 
 def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
@@ -118,7 +140,7 @@ def _responses_call(instructions: str, context: dict[str, Any], max_output_token
         response = client.responses.create(
             model=_model_name(),
             instructions=instructions,
-            input=json.dumps(context, ensure_ascii=False, default=str),
+            input=json.dumps(_json_safe(context), ensure_ascii=False, allow_nan=False, default=str),
             max_output_tokens=max_output_tokens,
         )
         answer = str(getattr(response, "output_text", "") or "").strip()
