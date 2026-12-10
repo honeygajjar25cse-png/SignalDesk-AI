@@ -56,6 +56,11 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", self.source)
         self.assertIn("outline: 3px solid", self.source)
 
+    def test_major_sections_use_semantic_headings(self):
+        self.assertIn('<h1', self.source)
+        self.assertGreaterEqual(self.source.count('<h2 class="section-heading">'), 10)
+        self.assertNotIn('<div class="section-heading">', self.source)
+
     def test_charts_have_text_descriptions(self):
         lines = self.source.splitlines()
         chart_lines = [
