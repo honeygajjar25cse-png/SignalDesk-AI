@@ -483,7 +483,7 @@ def get_market_quote(symbol):
 @st.cache_data(ttl=300, show_spinner=False)
 def get_market_quote_batch(symbols):
     """Fetch a deduplicated dashboard quote set with a bounded worker pool."""
-    unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))
+    unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))[:25]
     if not unique_symbols:
         return {}
 
@@ -2485,6 +2485,12 @@ elif st.session_state.active_page == "Intelligence Trace":
     if trace_submit:
         if not trace_claim.strip():
             st.error("Enter a claim before screening.")
+        elif len(trace_claim.strip()) > 500:
+            st.error("Keep the financial claim within 500 characters.")
+        elif len(trace_source.strip()) > 200:
+            st.error("Keep the source title within 200 characters.")
+        elif len(trace_excerpt.strip()) > 5000:
+            st.error("Keep the source passage within 5,000 characters.")
         elif trace_symbol.strip() and not _valid_optional_symbol(trace_symbol):
             st.error("Enter a valid related ticker or leave that field blank.")
         else:
@@ -2878,14 +2884,23 @@ elif st.session_state.active_page == "Evidence Centre":
         if not claim.strip():
             st.error("Please enter a financial claim.")
 
+        elif len(claim.strip()) > 500:
+            st.error("Keep the financial claim within 500 characters.")
+
         elif not source_title.strip():
             st.error("Please enter the source title.")
+
+        elif len(source_title.strip()) > 200:
+            st.error("Keep the source title within 200 characters.")
 
         elif not validate_source_url(source_url)[0]:
             st.error("Please enter a complete http:// or https:// source URL.")
 
         elif evidence_symbol.strip() and not _valid_optional_symbol(evidence_symbol):
             st.error("Enter a valid related ticker or leave that field blank.")
+        elif len(passage.strip()) > 5000:
+            st.error("Keep the source passage within 5,000 characters.")
+
         elif not passage.strip():
             st.error("Please add the relevant source passage.")
 
@@ -3985,9 +4000,12 @@ with right_col:
                 st.error(str(error))
             else:
                 if new_watch not in st.session_state.watchlist:
-                    st.session_state.watchlist.append(new_watch)
-                    persist_workspace_state("watchlist")
-                    st.rerun()
+                    if len(st.session_state.watchlist) >= 20:
+                        st.warning("The watchlist is limited to 20 symbols to keep market-data requests responsive.")
+                    else:
+                        st.session_state.watchlist.append(new_watch)
+                        persist_workspace_state("watchlist")
+                        st.rerun()
                 else:
                     st.warning("This stock is already in your watchlist.")
     if st.session_state.watchlist:
