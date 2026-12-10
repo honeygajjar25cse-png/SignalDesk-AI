@@ -1723,6 +1723,10 @@ elif st.session_state.active_page == "News Verification":
             col1.metric("Articles scanned", total_articles)
             col2.metric("Flagged for review", len(flagged_articles))
             col3.metric("Unique domains", unique_sources)
+            st.caption(
+                f"Publisher-domain diversity: {screening_summary['source_diversity'] * 100:.1f}% "
+                "(unique publisher domains divided by articles scanned). This is a coverage measure, not a credibility score."
+            )
 
             st.markdown("---")
             st.subheader("📊 Screening summary")
