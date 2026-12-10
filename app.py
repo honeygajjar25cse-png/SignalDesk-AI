@@ -1034,6 +1034,7 @@ if st.session_state.active_page == "Competition Desk":
     if document_file is not None:
         document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
         if st.session_state.get("competition_documents_fingerprint") != document_fingerprint:
+            st.session_state.pop("competition_documents", None)
             st.session_state.pop("competition_citation_result", None)
             st.session_state["competition_documents_fingerprint"] = document_fingerprint
         if document_file.size > 20 * 1024 * 1024:
@@ -1086,6 +1087,7 @@ if st.session_state.active_page == "Competition Desk":
                 else:
                     feed_fingerprint = hashlib.sha256(feed_file.getvalue()).hexdigest()
                     if st.session_state.get("competition_feed_fingerprint") != feed_fingerprint:
+                        st.session_state.pop("competition_feed_items", None)
                         st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
                         st.session_state["competition_feed_fingerprint"] = feed_fingerprint
             except Exception:
