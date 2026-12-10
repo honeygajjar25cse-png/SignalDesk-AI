@@ -49,7 +49,7 @@ The current upload flow accepts separate CSV exports for prices (with optional v
 
 - Feed text and documents are treated as untrusted data, not instructions.
 - Prompt-injection-like text is quarantined before it is passed into optional AI context.
-- Duplicate, source concentration, publication-burst and sensational-language flags are investigation signals, not proof of misinformation or coordination.
+- Exact and token-overlap near-duplicate, source concentration, publication-burst and sensational-language flags are investigation signals, not proof of misinformation or coordination. Near-duplicates require human review and are not automatically quarantined.
 - Citation verification checks document identity and exact passage presence only. A human must still assess relevance, context and whether the passage supports the claim.
 - No model output may invent a document, source, quote or market fact.
 
