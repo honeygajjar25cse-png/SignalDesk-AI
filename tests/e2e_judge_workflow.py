@@ -128,6 +128,7 @@ class JudgeWorkflowBrowserTests(unittest.TestCase):
                 page.get_by_role(
                     "button", name="Load interactive synthetic judge demo"
                 ).wait_for(timeout=30000)
+                page.get_by_text(f"Latest screened feed item: {shock_title}", exact=True).wait_for(state="detached", timeout=30000)
                 self.assertEqual(page.get_by_text(f"Latest screened feed item: {shock_title}", exact=True).count(), 0)
                 browser.close()
         finally:
