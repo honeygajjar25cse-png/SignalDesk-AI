@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import re
+from html import escape
 from typing import Iterable
+from urllib.parse import urlsplit
 
 import pandas as pd
 
@@ -21,6 +23,28 @@ INJECTION_PATTERNS = (
     r"do\s+not\s+tell\s+the\s+user",
 )
 COMPILED_INJECTION = tuple(re.compile(p, re.IGNORECASE) for p in INJECTION_PATTERNS)
+
+
+def escape_untrusted_html(value: object) -> str:
+    """Escape untrusted feed text before placing it in an HTML fragment."""
+    return escape(str(value or ""), quote=True)
+
+
+def safe_http_url(value: object) -> str | None:
+    """Allow only absolute HTTP(S) URLs without credentials or control chars."""
+    candidate = str(value or "").strip()
+    if not candidate or any(ord(char) < 32 for char in candidate):
+        return None
+    try:
+        parsed = urlsplit(candidate)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+            return None
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        _ = parsed.port  # Force validation of malformed/out-of-range ports.
+    except ValueError:
+        return None
+    return candidate
 
 
 def detect_prompt_injection(text: str) -> dict:
