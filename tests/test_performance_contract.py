@@ -37,15 +37,18 @@ class PerformanceContractTests(unittest.TestCase):
         )
 
     def test_walk_forward_forecast_uses_searchsorted_matured_training_rows(self):
-        self.assertIn("matured_training_indices(", self.app)
-        self.assertIn("np.searchsorted(positions", (APP_PATH.parent / "forecast_metrics.py").read_text(encoding="utf-8"))
-        self.assertNotIn("train_mask = original_positions + horizon_days", self.app)
+        model_source = (APP_PATH.parent / "forecast_model.py").read_text(encoding="utf-8")
+        metrics_source = (APP_PATH.parent / "forecast_metrics.py").read_text(encoding="utf-8")
+        self.assertIn("matured_training_indices(", model_source)
+        self.assertIn("np.searchsorted(positions", metrics_source)
+        self.assertNotIn("train_mask = original_positions + horizon_days", model_source)
 
     def test_walk_forward_forecast_uses_precomputed_position_lookup(self):
-        self.assertIn("position_to_row = {", self.app)
-        self.assertIn("row = position_to_row.get(position)", self.app)
-        self.assertNotIn("np.where(original_positions == position)", self.app)
-        self.assertIn("latest_features = features.iloc[-1]", self.app)
+        model_source = (APP_PATH.parent / "forecast_model.py").read_text(encoding="utf-8")
+        self.assertIn("position_to_row = {", model_source)
+        self.assertIn("row = position_to_row.get(position)", model_source)
+        self.assertNotIn("np.where(original_positions == position)", model_source)
+        self.assertIn("latest_features = features.iloc[-1]", model_source)
 
     def test_forecast_calibration_diagnostic_is_visible(self):
         self.assertIn("calibration_summary(", self.app)
