@@ -177,6 +177,21 @@ class GuardrailTests(unittest.TestCase):
             "FAILED",
         )
 
+    def test_claim_support_triage_flags_missing_numbers_and_low_overlap(self):
+        from signaldesk_guardrails import assess_claim_support
+
+        numeric = assess_claim_support(
+            "Revenue increased by 42 percent in the quarter.",
+            "Revenue increased during the quarter.",
+        )
+        unrelated = assess_claim_support(
+            "The company announced a 42 percent revenue increase.",
+            "The board approved a new office lease in another city.",
+        )
+        self.assertEqual(numeric["support_triage"], "NUMERIC_DETAIL_NOT_IN_QUOTE")
+        self.assertEqual(unrelated["support_triage"], "LOW_TEXTUAL_OVERLAP")
+        self.assertIn("Human review", numeric["note"])
+
     def test_duplicate_document_ids_are_ambiguous_not_silently_overwritten(self):
         docs = [
             {"document_id": "D1", "content": "Revenue increased."},
