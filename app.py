@@ -21,7 +21,7 @@ from signaldesk_ai import (
 from signaldesk_data import profile_dataset, prepare_market_dataset
 from signaldesk_competition import (
     CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
-    evaluate_and_forecast,
+    evaluate_and_forecast, rule_based_debate,
 )
 from signaldesk_guardrails import detect_prompt_injection, verify_citations, screen_feed_items
 from signaldesk_portfolio import assess_trade, portfolio_performance, stress_test
@@ -1073,30 +1073,134 @@ if st.session_state.active_page == "Competition Desk":
         st.metric("Duplicate items", duplicate_count)
         st.caption("Flags are triage signals. They do not establish that a source or claim is false or coordinated.")
 
+    if prices is not None:
+        st.divider()
+        st.subheader("Multi-agent research debate")
+        company_codes = sorted(prices["company_code"].astype(str).unique().tolist())
+        chosen_company = st.selectbox("Select anonymised company code", company_codes)
+        if st.button("Run Bull / Bear / Neutral / Judge debate", use_container_width=True):
+            safe_documents = []
+            for document in documents:
+                body = str(document.get("content", ""))
+                if not detect_prompt_injection(body)["flagged"]:
+                    safe_documents.append({
+                        "claim": str(document.get("title", "Dataset document")),
+                        "source_title": str(document.get("title", "Dataset document")),
+                        "source_url": str(document.get("source", "")),
+                        "passage": body[:1200],
+                        "status": "Not independently authenticated",
+                    })
+            safe_headlines = [{
+                "title": item.get("title", ""),
+                "source": item.get("source", ""),
+                "published": item.get("timestamp", ""),
+                "link": item.get("link", ""),
+                "flags": item.get("flags", []),
+                "content": item.get("content", ""),
+            } for item in feed_results if not item.get("prompt_injection", {}).get("flagged", False)]
+            probability = None
+            if result is not None:
+                match = result["predictions"][result["predictions"]["company_code"] == chosen_company]
+                if not match.empty:
+                    probability = float(match.iloc[0]["probability_to_beat_market_proxy"])
+            debate_context = {
+                "symbol": chosen_company,
+                "metrics": {},
+                "headlines": safe_headlines[:8],
+                "evidence": safe_documents[:8],
+                "forecast": {
+                    "direction": "outperform" if probability is not None and probability >= 0.5 else "underperform or unavailable",
+                    "probability_up": probability,
+                    "horizon": "20 trading sessions",
+                },
+            }
+            try:
+                if is_ai_configured():
+                    with st.spinner("Three independent AI analysts and a Judge are reviewing the supplied dataset context..."):
+                        st.session_state["competition_debate"] = run_multi_agent_debate(debate_context)
+                    st.session_state["competition_debate_mode"] = "LLM-assisted"
+                else:
+                    st.session_state["competition_debate"] = rule_based_debate(prices, chosen_company)
+                    st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
+            except (AIProviderError, CompetitionDataError) as error:
+                st.error(f"Debate could not run: {error}")
+        if st.session_state.get("competition_debate"):
+            st.caption("Debate mode: " + st.session_state.get("competition_debate_mode", "Unknown"))
+            debate = st.session_state["competition_debate"]
+            for role in ("bull", "bear", "neutral", "judge"):
+                with st.expander(role.title() + " agent", expanded=(role == "judge")):
+                    st.write(debate.get(role, "No output returned."))
+
     st.divider()
     st.subheader("Paper portfolio risk gate")
     st.caption("The risk gate is a simulation only. Limits are conservative defaults, not organiser-prescribed thresholds.")
-    p1, p2, p3, p4 = st.columns(4)
-    with p1:
-        portfolio_value = st.number_input("Portfolio value", min_value=1.0, value=1000000.0, step=10000.0)
-    with p2:
-        proposed_value = st.number_input("Proposed paper trade", min_value=1.0, value=50000.0, step=5000.0)
-    with p3:
-        current_position = st.number_input("Current position value", min_value=0.0, value=0.0, step=5000.0)
-    with p4:
-        current_sector = st.number_input("Current sector exposure", min_value=0.0, value=0.0, step=5000.0)
-    current_drawdown = st.slider("Current portfolio drawdown", min_value=-50.0, max_value=0.0, value=0.0, step=0.5)
-    if st.button("Check paper trade limits"):
-        decision = assess_trade(
-            portfolio_value=portfolio_value, proposed_value=proposed_value,
-            existing_position_value=current_position, existing_sector_value=current_sector,
-            drawdown=current_drawdown / 100.0,
-        )
-        if decision["approved"]:
-            st.success("Trade passes the configured simulation limits. This is not a trade instruction.")
-        else:
-            st.error("Trade blocked by risk controls: " + " ".join(decision["reasons"]))
-
+    if "competition_paper_cash" not in st.session_state:
+        st.session_state["competition_paper_cash"] = 1000000.0
+        st.session_state["competition_paper_positions"] = {}
+    paper_cash = float(st.session_state["competition_paper_cash"])
+    paper_positions = st.session_state["competition_paper_positions"]
+    paper_holdings_value = sum(float(item["value"]) for item in paper_positions.values())
+    portfolio_value = paper_cash + paper_holdings_value
+    st.metric("Virtual portfolio value", f"₹{portfolio_value:,.2f}")
+    if prices is not None:
+        paper_codes = sorted(prices["company_code"].astype(str).unique().tolist())
+        with st.form("competition_paper_trade_form"):
+            trade_company = st.selectbox("Anonymised company", paper_codes)
+            trade_sector = st.text_input("Sector label from organiser data", value="Unclassified")
+            proposed_value = st.number_input("Allocation to add (virtual)", min_value=1.0, value=25000.0, step=5000.0)
+            current_drawdown = st.slider("Current portfolio drawdown (%)", min_value=-50.0, max_value=0.0, value=0.0, step=0.5)
+            record_paper_trade = st.form_submit_button("Validate limits and record paper allocation")
+        if record_paper_trade:
+            existing_position = float(paper_positions.get(trade_company, {}).get("value", 0.0))
+            existing_sector = sum(
+                float(item["value"]) for item in paper_positions.values()
+                if str(item.get("sector", "")).strip().lower() == trade_sector.strip().lower()
+            )
+            decision = assess_trade(
+                portfolio_value=portfolio_value, proposed_value=proposed_value,
+                existing_position_value=existing_position, existing_sector_value=existing_sector,
+                drawdown=current_drawdown / 100.0,
+            )
+            if proposed_value > paper_cash:
+                st.error("Trade blocked: insufficient virtual cash.")
+            elif not decision["approved"]:
+                st.error("Trade blocked: " + " ".join(decision["reasons"]))
+            else:
+                old = paper_positions.get(trade_company, {"value": 0.0, "sector": trade_sector})
+                paper_positions[trade_company] = {
+                    "value": float(old["value"]) + float(proposed_value),
+                    "sector": trade_sector.strip() or "Unclassified",
+                }
+                st.session_state["competition_paper_cash"] = paper_cash - float(proposed_value)
+                st.session_state["competition_paper_positions"] = paper_positions
+                st.success("Virtual allocation recorded. No real order was placed.")
+                st.rerun()
+    if paper_positions:
+        st.dataframe(pd.DataFrame([
+            {"Company code": code, "Sector": item["sector"], "Virtual allocation": item["value"]}
+            for code, item in paper_positions.items()
+        ]), use_container_width=True, hide_index=True)
+        if prices is not None:
+            pivot = prices.pivot_table(index="date", columns="company_code", values="close", aggfunc="last").sort_index()
+            held_codes = [code for code in paper_positions if code in pivot.columns]
+            if held_codes:
+                weights = {
+                    code: float(paper_positions[code]["value"]) / max(1.0, portfolio_value)
+                    for code in held_codes
+                }
+                historical_returns = pivot[held_codes].pct_change().fillna(0.0)
+                portfolio_returns = historical_returns.mul(pd.Series(weights), axis=1).sum(axis=1)
+                performance = portfolio_performance(portfolio_returns)
+                st.subheader("Historical portfolio diagnostics")
+                r1, r2 = st.columns(2)
+                r1.metric("Annualised Sharpe", "N/A" if performance.get("annualized_sharpe") is None else f'{performance["annualized_sharpe"]:.2f}')
+                r2.metric("Historical max drawdown", "N/A" if performance.get("max_drawdown") is None else f'{performance["max_drawdown"]:.2%}')
+                st.caption("Static current-weight reconstruction over the uploaded history; not a live or walk-forward portfolio result.")
+        if st.button("Reset paper portfolio", type="secondary"):
+            st.session_state["competition_paper_cash"] = 1000000.0
+            st.session_state["competition_paper_positions"] = {}
+            st.rerun()
+    st.caption("Default guardrails: 10% single-position cap, 25% sector cap and a 15% drawdown stop. These are conservative prototype settings, not thresholds specified by the organisers.")
     st.caption("Competition mode is session-scoped. Uploads and judge-added feed items are not permanently stored. All forecasts are experimental; no investment advice or real trades.")
     
 elif st.session_state.active_page == "Dataset Lab":
