@@ -31,6 +31,10 @@ class RiskEngineTests(unittest.TestCase):
             evaluate_buy_order(-1, 1000, 0, 0, 10000, 20, 40)
         with self.assertRaises(ValueError):
             evaluate_buy_order(100, 1000, 0, 0, 10000, 120, 40)
+        with self.assertRaises(ValueError):
+            evaluate_buy_order(float("nan"), 1000, 0, 0, 10000, 20, 40)
+        with self.assertRaises(ValueError):
+            evaluate_buy_order(100, 1000, 0, 0, 0, 20, 40)
 
 
 if __name__ == "__main__":
