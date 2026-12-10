@@ -26,6 +26,20 @@ class RiskEngineTests(unittest.TestCase):
         self.assertFalse(result["approved"])
         self.assertTrue(any("sector exposure" in reason for reason in result["reasons"]))
 
+    def test_approves_valid_paper_sell(self):
+        from risk_engine import evaluate_sell_order
+        result = evaluate_sell_order(10, 4, 125.0)
+        self.assertTrue(result["approved"])
+        self.assertEqual(result["quantity"], 4)
+        self.assertEqual(result["sale_value"], 500.0)
+
+    def test_rejects_oversell_zero_and_non_finite_sell_inputs(self):
+        from risk_engine import evaluate_sell_order
+        for values in ((3, 4, 100), (3, 0, 100), (3, 1, float("nan")), (3, 1, 0)):
+            with self.subTest(values=values):
+                with self.assertRaises(ValueError):
+                    evaluate_sell_order(*values)
+
     def test_rejects_invalid_inputs(self):
         with self.assertRaises(ValueError):
             evaluate_buy_order(-1, 1000, 0, 0, 10000, 20, 40)
