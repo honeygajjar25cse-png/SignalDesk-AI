@@ -13,7 +13,9 @@ _SYMBOL_PATTERN = re.compile(r"^[A-Z0-9^][A-Z0-9.^=_-]{0,23}$")
 
 def normalize_ticker_symbol(value: object) -> str:
     """Return a normalized ticker or raise ValueError for unsafe input."""
-    symbol = str(value or "").strip().upper()
+    if not isinstance(value, str):
+        raise ValueError("Stock symbols must be supplied as text.")
+    symbol = value.strip().upper()
     if not symbol:
         raise ValueError("Enter a stock symbol.")
     if len(symbol) > 24 or not _SYMBOL_PATTERN.fullmatch(symbol):
