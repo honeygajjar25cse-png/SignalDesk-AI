@@ -102,6 +102,10 @@ def validate_source_url(value: str) -> tuple[bool, str]:
             for label in labels
         ):
             return False, "The source hostname is not a valid public domain name."
+        # Reject legacy numeric IPv4 spellings (octal/hex/integer forms) that
+        # some URL stacks may interpret as loopback or private addresses.
+        if re.fullmatch(r"(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}", ascii_host):
+            return False, "Non-standard numeric IP hostnames are not accepted."
     else:
         if not address.is_global:
             return False, "Private, loopback and reserved IP destinations are not accepted."
