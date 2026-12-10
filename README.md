@@ -11,10 +11,10 @@ SignalDesk brings market context, explainable technical analysis, chronological 
 | Module | What it does |
 |---|---|
 | Dashboard | Market pulse, watchlist and research shortcuts |
-| AI Research | Company/market research view with price context and news links |
+| AI Research | Company/market research view with price context, source links and downloadable source-linked PDF report |
 | Agent Debate | Explainable bullish, bearish, neutral and judge-style technical perspectives |
 | Forecast Centre | Logistic direction model with chronological walk-forward validation |
-| News Verification | Screens promotional wording, near-duplicate headlines and publisher-domain diversity |
+| News Verification | Screens promotional wording, near-duplicate headlines, publisher-domain concentration and publication-time bursts |
 | Evidence Centre | Stores claims, source URLs, excerpts and human-entered assessments |
 | Paper Portfolio | Virtual buy/sell workflow with no real orders |
 | Risk Manager | Exposure, historical volatility, drawdown, VaR-style and correlation diagnostics |
@@ -62,6 +62,8 @@ GitHub Actions runs these checks for pushes to the main/feature branches and pul
 1. Connect the official competition dataset once its file, schema, scoring rubric and permitted-use rules are available. The app must not substitute synthetic data for the official evaluation dataset.
 2. Add outcome-maturity tracking so saved forecasts can be scored after their horizon completes.
 3. Add optional LLM-assisted evidence synthesis only with a configured provider key, citations and explicit source-grounding checks. The current debate module is transparent and rule-based.
+4. Expand the PDF research report after article-text retrieval and primary-source connectors are added; current news entries are headline metadata only.
+5. Use the judging demo guide in `docs/JUDGING_DEMO.md` for a repeatable three-minute walkthrough.
 4. Use a persistent managed database for multi-user hosted deployments.
 5. Add source-level reputation/ownership data only from a documented, maintainable provider.
 
