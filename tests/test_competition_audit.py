@@ -95,7 +95,11 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(0.0 <= result["raw_brier_score"] <= 1.0)
         self.assertTrue(0.0 <= result["brier_score"] <= 1.0)
         self.assertIn("calibration_method", result)
+        self.assertIn("expected_calibration_error", result)
         self.assertGreaterEqual(result["calibration_sample_count"], 0)
+        if result["expected_calibration_error"] is not None:
+            self.assertGreaterEqual(result["expected_calibration_error"], 0.0)
+            self.assertLessEqual(result["expected_calibration_error"], 1.0)
         self.assertIn(result["calibration_method"], {
             "Matured out-of-fold Platt scaling",
             "Raw logistic probabilities (insufficient matured calibration history)",
