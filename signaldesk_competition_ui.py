@@ -19,7 +19,7 @@ from signaldesk_guardrails import (
     detect_prompt_injection, verify_citations, screen_feed_items,
     audit_agent_citations,
 )
-from signaldesk_portfolio import assess_trade, portfolio_performance, stress_test
+from signaldesk_portfolio import (\n    assess_trade, portfolio_performance, stress_test,\n    walk_forward_momentum_backtest,\n)
 
 
 def render_competition_desk():
@@ -416,6 +416,50 @@ def render_competition_desk():
                         st.caption(citation_audit["note"])
 
     st.divider()
+    if prices is not None:
+        st.divider()
+        st.subheader("Walk-forward portfolio benchmark")
+        st.caption("A separate historical simulation: point-in-time momentum signals, next-session execution, equal-weight universe comparison and explicit transaction costs. This is a transparent baseline strategy, not a claim of optimal returns.")
+        with st.expander("Backtest assumptions", expanded=False):
+            st.write("20-session momentum lookback · rebalance every 20 sessions · top 10 eligible anonymised codes · maximum 10% per holding · 10 bps turnover cost. Missing held-asset daily returns are treated as zero.")
+        if st.button("Run walk-forward portfolio backtest", key="run_walk_forward_backtest", use_container_width=True):
+            try:
+                with st.spinner("Simulating point-in-time portfolio decisions..."):
+                    st.session_state["competition_walk_forward"] = walk_forward_momentum_backtest(
+                        prices, lookback_sessions=20, rebalance_every=20,
+                        top_n=10, max_weight=0.10, transaction_cost_bps=10.0,
+                    )
+                st.session_state.pop("competition_walk_forward_error", None)
+            except ValueError as error:
+                st.session_state["competition_walk_forward_error"] = str(error)
+        if st.session_state.get("competition_walk_forward_error"):
+            st.error(st.session_state["competition_walk_forward_error"])
+        backtest = st.session_state.get("competition_walk_forward")
+        if backtest:
+            sm = backtest["strategy_metrics"]
+            bm = backtest["benchmark_metrics"]
+            x1, x2, x3, x4 = st.columns(4)
+            x1.metric("Strategy total return", "N/A" if sm["total_return"] is None else f'{sm["total_return"]:.2%}')
+            x2.metric("Strategy Sharpe", "N/A" if sm["annualized_sharpe"] is None else f'{sm["annualized_sharpe"]:.2f}')
+            x3.metric("Strategy max drawdown", "N/A" if sm["max_drawdown"] is None else f'{sm["max_drawdown"]:.2%}')
+            x4.metric("Equal-weight benchmark", "N/A" if bm["total_return"] is None else f'{bm["total_return"]:.2%}')
+            st.caption(f'{backtest["method"]} Rebalances: {backtest["rebalance_count"]} · Average turnover: {backtest["average_turnover"]:.2%}.')
+            series = pd.DataFrame({
+                "date": backtest["strategy_returns"].index.astype(str),
+                "strategy_daily_return": backtest["strategy_returns"].values,
+                "benchmark_daily_return": backtest["benchmark_returns"].values,
+            })
+            st.line_chart(series.set_index("date")[["strategy_daily_return", "benchmark_daily_return"]])
+            st.download_button(
+                "Download walk-forward backtest returns",
+                data=series.to_csv(index=False).encode("utf-8"),
+                file_name="signaldesk_walk_forward_backtest.csv",
+                mime="text/csv",
+            )
+            if not backtest["rebalance_log"].empty:
+                st.dataframe(backtest["rebalance_log"], use_container_width=True, hide_index=True)
+            st.warning("Historical simulation only. It does not establish future performance; benchmark composition, missing-price handling and transaction-cost assumptions affect results.")
+
     st.subheader("Paper portfolio risk gate")
     st.caption("The risk gate is a simulation only. Limits are conservative defaults, not organiser-prescribed thresholds.")
     if "competition_paper_cash" not in st.session_state:
