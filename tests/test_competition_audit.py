@@ -150,11 +150,60 @@ class GuardrailTests(unittest.TestCase):
             docs,
         )
         missing = audit_agent_citations("Revenue grew without a source.", docs)
-        self.assertEqual(good["status"], "PASSAGE_VERIFIED")
+        self.assertEqual(good["status"], "QUOTE_MATCHED")
         self.assertEqual(bad["status"], "FAILED")
         self.assertEqual(missing["status"], "UNSOURCED")
 
-    def test_source_concentration_is_reviewed_without_automatic_quarantine(self):
+
+    def test_citation_match_normalizes_whitespace_but_not_missing_words(self):
+        docs = [{"document_id": "D1", "title": "Annual report",
+                 "source_url": "https://example.org/report",
+                 "content": "Revenue increased\\nby 12 percent in FY."}]
+        result = verify_citations(
+            [{"claim_id": "C1", "citations": [
+                {"document_id": "D1", "passage": "Revenue increased by 12 percent"}
+            ]}],
+            docs,
+        )[0]
+        self.assertEqual(result["citation_status"], "QUOTE_MATCHED")
+        self.assertTrue(result["citation_checks"][0]["source_url_valid"])
+        self.assertEqual(
+            verify_citations(
+                [{"claim_id": "C2", "citations": [
+                    {"document_id": "D1", "passage": "Revenue increased by 99 percent"}
+                ]}],
+                docs,
+            )[0]["citation_status"],
+            "FAILED",
+        )
+
+    def test_duplicate_document_ids_are_ambiguous_not_silently_overwritten(self):
+        docs = [
+            {"document_id": "D1", "content": "Revenue increased."},
+            {"document_id": "D1", "content": "Revenue decreased."},
+        ]
+        result = verify_citations(
+            [{"claim_id": "C1", "citations": [
+                {"document_id": "D1", "passage": "Revenue increased"}
+            ]}],
+            docs,
+        )[0]
+        self.assertEqual(result["citation_status"], "AMBIGUOUS_SOURCE_ID")
+        self.assertEqual(result["verified_citations"], 0)
+
+    def test_invalid_or_missing_source_url_does_not_claim_provenance(self):
+        docs = [{"document_id": "D1", "title": "Report",
+                 "source_url": "javascript:alert(1)", "content": "Revenue increased."}]
+        result = verify_citations(
+            [{"claim_id": "C1", "citations": [
+                {"document_id": "D1", "passage": "Revenue increased"}
+            ]}],
+            docs,
+        )[0]
+        self.assertEqual(result["citation_status"], "QUOTE_MATCHED")
+        self.assertFalse(result["citation_checks"][0]["source_url_valid"])
+        self.assertIn("does not prove", result["note"])
+\n    def test_source_concentration_is_reviewed_without_automatic_quarantine(self):
         items = [
             {"title": f"Distinct macro update {i}", "source": "Official source"}
             for i in range(4)
