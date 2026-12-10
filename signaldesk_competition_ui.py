@@ -388,9 +388,16 @@ def render_competition_desk():
     st.caption(f"Current drawdown estimate from uploaded anonymised history: {current_drawdown:.2%}")
     if prices is not None:
         paper_codes = sorted(prices["company_code"].astype(str).unique().tolist())
+        trade_company = st.selectbox("Anonymised company", paper_codes, key="competition_trade_company")
         with st.form("competition_paper_trade_form"):
-            trade_company = st.selectbox("Anonymised company", paper_codes)
-            trade_sector = st.text_input("Sector label from organiser data", value="Unclassified")
+            if "sector" in prices.columns:
+                sector_values = prices.loc[
+                    prices["company_code"].astype(str) == trade_company, "sector"
+                ].dropna().astype(str)
+                sector_default = sector_values.mode().iloc[0] if not sector_values.empty else "Unclassified"
+                trade_sector = st.text_input("Sector from organiser dataset", value=sector_default, disabled=True)
+            else:
+                trade_sector = st.text_input("Sector label (not present in price file)", value="Unclassified")
             proposed_value = st.number_input("Allocation to add (virtual)", min_value=1.0, value=25000.0, step=5000.0)
             record_paper_trade = st.form_submit_button("Validate limits and record paper allocation")
         if record_paper_trade:
