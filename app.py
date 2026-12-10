@@ -9,6 +9,7 @@ from uuid import uuid4
 from html import escape
 import os
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
@@ -472,6 +473,21 @@ def get_market_quote(symbol):
         return None, None, None
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def get_market_quote_batch(symbols):
+    """Fetch a deduplicated dashboard quote set with a bounded worker pool."""
+    unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))
+    if not unique_symbols:
+        return {}
+
+    # A small fixed pool reduces serial dashboard wait without creating
+    # unbounded requests to the market-data provider.
+    worker_count = min(4, len(unique_symbols))
+    with ThreadPoolExecutor(max_workers=worker_count) as executor:
+        quotes = list(executor.map(get_market_quote, unique_symbols))
+    return dict(zip(unique_symbols, quotes))
+
+
 @st.cache_data(ttl=300)
 def get_chart_data(symbol):
     try:
@@ -520,8 +536,8 @@ def format_price(value):
     return f"₹{value:,.2f}"
 
 
-def show_market_card(title, symbol):
-    price, change, percent = get_market_quote(symbol)
+def show_market_card(title, symbol, quote):
+    price, change, percent = quote
 
     if price is None:
         value_text = "Unavailable"
@@ -1031,9 +1047,11 @@ def predict_direction_probability(model, x_row):
     return float(1.0 / (1.0 + np.exp(-logit)))
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
 def run_walk_forward_forecast(close, horizon_days):
     """
-    Predict positive/negative forward returns in chronological order.
+    Cache deterministic walk-forward calculations for the same price history
+    and horizon so ordinary Streamlit reruns do not repeat model fitting.
     Each test prediction only trains on labels whose full outcome was
     already observable before that prediction date.
     """
@@ -3679,9 +3697,18 @@ st.markdown('<h2 class="section-heading">Market pulse</h2>', unsafe_allow_html=T
 st.caption("Latest available index quotes · Not an execution feed or investment recommendation.")
 market_cols = st.columns(4)
 market_items = [("NIFTY 50", "^NSEI"), ("SENSEX", "^BSESN"), ("S&P 500", "^GSPC"), ("NASDAQ", "^IXIC")]
+dashboard_symbols = tuple(dict.fromkeys(
+    [symbol for _, symbol in market_items] + list(st.session_state.watchlist)
+))
+with st.spinner("Loading the market snapshot..."):
+    dashboard_quotes = get_market_quote_batch(dashboard_symbols)
+
 for col, item in zip(market_cols, market_items):
     with col:
-        show_market_card(item[0], item[1])
+        show_market_card(
+            item[0], item[1],
+            dashboard_quotes.get(item[1], (None, None, None)),
+        )
 
 st.markdown('<h2 class="section-heading">Your research desk</h2>', unsafe_allow_html=True)
 left_col, right_col = st.columns([1.45, 1])
@@ -3731,7 +3758,9 @@ with right_col:
             st.warning("This stock is already in your watchlist.")
     if st.session_state.watchlist:
         for i, stock in enumerate(st.session_state.watchlist):
-            price, change, percent = get_market_quote(stock)
+            price, change, percent = dashboard_quotes.get(
+                stock, (None, None, None)
+            )
             if price is None:
                 price_text, change_text, change_class = "Price unavailable", "—", "neutral"
             else:
