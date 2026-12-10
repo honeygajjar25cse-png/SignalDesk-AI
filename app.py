@@ -1,6 +1,7 @@
 import feedparser
 import os
 import hashlib
+import json
 from urllib.parse import quote, urlparse
 import streamlit as st
 import yfinance as yf
@@ -985,8 +986,13 @@ if st.session_state.active_page == "Competition Desk":
 
         if st.button("Run 4-week relative-performance forecast", type="primary", use_container_width=True):
             try:
+                st.session_state.pop("competition_forecast", None)
                 with st.spinner("Running chronological, outcome-maturity-aware evaluation..."):
-                    st.session_state["competition_forecast"] = evaluate_and_forecast(prices)
+                    forecast_record = evaluate_and_forecast(prices)
+                    forecast_record["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
+                    forecast_record["dataset_sha256"] = st.session_state.get("competition_price_fingerprint")
+                    forecast_record["model_version"] = "signaldesk-relative-performance-v1"
+                    st.session_state["competition_forecast"] = forecast_record
                 st.session_state["competition_forecast_error"] = None
             except CompetitionDataError as error:
                 st.session_state["competition_forecast_error"] = str(error)
@@ -1008,6 +1014,17 @@ if st.session_state.active_page == "Competition Desk":
             st.write(f'**Forecast date:** {result["forecast_date"]} · **Horizon:** 20 trading sessions')
             st.write("**Target:** probability of outperforming the equal-weighted anonymised-company market proxy.")
             st.caption(result["interpretation"])
+            st.info(
+                "How to read this: lower Brier is better. Brier skill above zero means "
+                "the model beat the historical base-rate forecast on this test window. "
+                "The reliability table compares predicted probabilities with observed frequencies; "
+                "a small sample or uneven bins can make calibration uncertain."
+            )
+            st.caption(
+                f'Forecast generated: {result.get("generated_at_utc", "timestamp unavailable")} · '
+                f'Model: {result.get("model_version", "unknown")} · '
+                f'Dataset SHA-256: {str(result.get("dataset_sha256", ""))[:16]}…'
+            )
             st.subheader("Company-level forecast probabilities")
             st.dataframe(result["predictions"], use_container_width=True, hide_index=True)
             st.subheader("Reliability / calibration table")
@@ -1020,6 +1037,16 @@ if st.session_state.active_page == "Competition Desk":
                 data=result["predictions"].to_csv(index=False).encode("utf-8"),
                 file_name="signaldesk_competition_forecasts.csv",
                 mime="text/csv",
+            )
+            forecast_json = {
+                key: value for key, value in result.items() if key != "predictions"
+            }
+            forecast_json["predictions"] = result["predictions"].to_dict(orient="records")
+            st.download_button(
+                "Download timestamped forecast commitment (JSON)",
+                data=json.dumps(forecast_json, indent=2, default=str).encode("utf-8"),
+                file_name="signaldesk_forecast_commitment.json",
+                mime="application/json",
             )
             st.caption("Important: the current implementation uses an equal-weighted anonymised-market proxy, not an organiser-provided index. Confirm the benchmark definition before final scoring.")
 
