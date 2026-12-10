@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+.env.*
+
+# Streamlit secrets — never commit API keys
+.streamlit/secrets.toml
+
+# Local application data
+*.db
+*.sqlite
+*.sqlite3
+
+# Test and tooling artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/

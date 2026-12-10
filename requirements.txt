@@ -1,5 +1,7 @@
-streamlit
-pandas
-feedparser
-yfinance
-numpy
+streamlit>=1.36
+pandas>=2.0,<3
+feedparser>=6.0
+yfinance>=0.2.40
+numpy>=1.26,<3
+reportlab>=4.0,<5
+openai>=2.0,<3

@@ -6,6 +6,21 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 
+from signaldesk_engine import (
+    initialize_database, save_forecast, load_forecasts,
+    save_evidence, load_evidence, delete_evidence, clear_evidence,
+    screen_news_articles, calculate_return_metrics,
+    load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
+)
+from signaldesk_reports import generate_research_pdf
+from signaldesk_ai import (
+    AIProviderError, is_ai_configured,
+    generate_research_brief, generate_news_review, run_multi_agent_debate,
+)
+from signaldesk_data import profile_dataset, prepare_market_dataset
+
+initialize_database()
+
 # ----------------------------------------
 # PAGE CONFIGURATION
 # -----------------------------------------
@@ -32,6 +47,13 @@ if "active_page" not in st.session_state:
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
+
+# Restore the paper portfolio from SQLite once per browser session.
+if "paper_cash" not in st.session_state:
+    _portfolio_state = load_portfolio()
+    st.session_state.paper_cash = _portfolio_state["cash"]
+    st.session_state.paper_positions = _portfolio_state["positions"]
+    st.session_state.paper_transactions = _portfolio_state["transactions"]
 
 # -----------------------------------------
 # CUSTOM DESIGN
@@ -371,6 +393,7 @@ with st.sidebar:
 
     pages = [
         "Dashboard",
+        "Dataset Lab",
         "AI Research",
         "Agent Debate",
         "Forecast Centre",
@@ -421,6 +444,10 @@ with st.sidebar:
     """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
+    if is_ai_configured():
+        st.success("AI provider connected", icon="🤖")
+    else:
+        st.info("AI provider not configured — rule-based tools remain available.", icon="ℹ️")
 
 
 # -----------------------------------------
@@ -433,6 +460,12 @@ page_themes = {
         "glow": "rgba(64, 145, 255, .22)",
         "deep": "#101e36",
         "secondary": "#192d4b"
+    },
+    "Dataset Lab": {
+        "accent": "#5ec7c2",
+        "glow": "rgba(45, 190, 180, .18)",
+        "deep": "#102b31",
+        "secondary": "#16434a"
     },
     "AI Research": {
         "accent": "#42e0c1",
@@ -841,7 +874,156 @@ def run_walk_forward_forecast(close, horizon_days):
 # PAGE ROUTING
 # -----------------------------------------
 
-if st.session_state.active_page == "AI Research":
+if st.session_state.active_page == "Dataset Lab":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / DATA QUALITY WORKSPACE</div>
+        <h1>Dataset Lab.</h1>
+        <p>Inspect competition or research CSV files, understand their schema,
+        identify data-quality issues and prepare a clean price series without
+        silently changing the app's live forecasting data.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info(
+        "Upload the official competition dataset here when you find it. "
+        "This workspace profiles the file locally in your session; it does not "
+        "send the dataset to the AI provider or automatically replace Yahoo Finance data."
+    )
+    uploaded_dataset = st.file_uploader(
+        "Upload a CSV dataset",
+        type=["csv"],
+        help="CSV only for this first version. Do not upload passwords, API keys or personal data."
+    )
+
+    if uploaded_dataset is not None:
+        try:
+            uploaded_frame = pd.read_csv(uploaded_dataset)
+        except Exception as error:
+            st.error("The CSV could not be read. Check its encoding and file format.")
+            uploaded_frame = None
+
+        if uploaded_frame is not None and len(uploaded_frame.columns) == 0:
+            st.error("This CSV has no column headers. Add a header row and upload it again.")
+            uploaded_frame = None
+
+        if uploaded_frame is not None:
+            import hashlib
+            upload_fingerprint = hashlib.sha256(uploaded_dataset.getvalue()).hexdigest()
+            if st.session_state.get("dataset_lab_upload_fingerprint") != upload_fingerprint:
+                st.session_state.pop("dataset_lab_normalized", None)
+                st.session_state.pop("dataset_lab_quality", None)
+                st.session_state.pop("dataset_lab_filename", None)
+                st.session_state["dataset_lab_upload_fingerprint"] = upload_fingerprint
+
+            profile = profile_dataset(uploaded_frame)
+            st.markdown('<div class="section-heading">📊 Dataset overview</div>', unsafe_allow_html=True)
+            p1, p2, p3, p4 = st.columns(4)
+            p1.metric("Rows", f"{profile['rows']:,}")
+            p2.metric("Columns", profile["columns"])
+            p3.metric("Duplicate rows", profile["duplicate_rows"])
+            p4.metric("Missing cells", f"{profile['missing_cells']:,}")
+
+            st.write("**Detected date range:**", (
+                f"{profile['date_range']['start']} to {profile['date_range']['end']}"
+                if profile["date_range"] else "No date column detected"
+            ))
+            st.write("**Detected symbols:**", (
+                profile["symbol_count"] if profile["symbol_count"] is not None
+                else "No ticker/symbol column detected"
+            ))
+            st.write("**Suggested columns:**")
+            st.json(profile["inferred"])
+            st.write("**Missing values by column:**")
+            if profile["missing_by_column"]:
+                st.dataframe(
+                    pd.DataFrame(
+                        [{"Column": name, "Missing values": count}
+                         for name, count in profile["missing_by_column"].items()]
+                    ),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.success("No missing cells detected in the uploaded file.")
+
+            st.markdown('<div class="section-heading">🔧 Prepare a clean price series</div>', unsafe_allow_html=True)
+            inferred = profile["inferred"]
+            columns = list(uploaded_frame.columns)
+            date_default = columns.index(inferred["date"]) if inferred["date"] in columns else 0
+            close_default = columns.index(inferred["close"]) if inferred["close"] in columns else 0
+            with st.form("dataset_prepare_form"):
+                date_column = st.selectbox("Date column", columns, index=date_default)
+                close_column = st.selectbox("Closing-price column", columns, index=close_default)
+                symbol_options = ["(No symbol column)"] + columns
+                symbol_default = (
+                    symbol_options.index(inferred["symbol"])
+                    if inferred["symbol"] in columns else 0
+                )
+                symbol_choice = st.selectbox(
+                    "Symbol column (optional)", symbol_options, index=symbol_default
+                )
+                selected_symbol = st.text_input(
+                    "Filter to one symbol (optional)",
+                    placeholder="Example: RELIANCE.NS"
+                )
+                prepare_dataset = st.form_submit_button(
+                    "Validate and prepare dataset", use_container_width=True
+                )
+
+            if prepare_dataset:
+                try:
+                    normalized, quality = prepare_market_dataset(
+                        uploaded_frame,
+                        date_column,
+                        close_column,
+                        None if symbol_choice == "(No symbol column)" else symbol_choice,
+                        selected_symbol.strip() or None,
+                    )
+                    st.session_state["dataset_lab_normalized"] = normalized
+                    st.session_state["dataset_lab_quality"] = quality
+                    st.session_state["dataset_lab_filename"] = uploaded_dataset.name
+                except Exception as error:
+                    st.error("Dataset validation failed: " + str(error))
+
+            normalized = st.session_state.get("dataset_lab_normalized")
+            if normalized is not None:
+                st.markdown('<div class="section-heading">✅ Validation results</div>', unsafe_allow_html=True)
+                quality = st.session_state["dataset_lab_quality"]
+                q1, q2, q3, q4 = st.columns(4)
+                q1.metric("Valid rows", quality["valid_rows"])
+                q2.metric("Invalid dates", quality["invalid_dates"])
+                q3.metric("Invalid prices", quality["invalid_or_nonpositive_prices"])
+                q4.metric("Duplicates removed", quality["duplicates_removed"])
+                if normalized.empty:
+                    st.warning("No valid rows remain. Check the selected columns and symbol filter.")
+                else:
+                    st.dataframe(normalized.head(20), use_container_width=True, hide_index=True)
+                    st.download_button(
+                        "⬇️ Download normalized CSV",
+                        data=normalized.to_csv(index=False).encode("utf-8"),
+                        file_name="signaldesk_normalized_dataset.csv",
+                        mime="text/csv",
+                        use_container_width=True,
+                    )
+                    st.success(
+                        "The cleaned file is ready for review. It has not been used to train "
+                        "or score the forecast model; that requires confirmation of the official "
+                        "dataset schema, target definition and competition evaluation rules."
+                    )
+            st.markdown('<div class="section-heading">🔍 Preview uploaded rows</div>', unsafe_allow_html=True)
+            st.dataframe(uploaded_frame.head(12), use_container_width=True, hide_index=True)
+            st.caption(
+                f"File: {uploaded_dataset.name}. Uploaded content remains in this Streamlit "
+                "session and is not automatically persisted to the app database."
+            )
+    else:
+        st.info("No dataset uploaded yet. You can still use SignalDesk's existing market-data workspaces.")
+
+    st.button("← Back to Dashboard", key="back_to_dashboard_dataset", on_click=go_to_dashboard)
+
+elif st.session_state.active_page == "AI Research":
 
     st.markdown("""
     <div class="hero">
@@ -874,7 +1056,7 @@ if st.session_state.active_page == "AI Research":
             )
 
     if run_research:
-        if research_symbol.strip():
+        if is_valid_ticker(research_symbol):
             st.session_state.selected_stock = research_symbol.strip().upper()
             st.rerun()
         else:
@@ -1053,12 +1235,17 @@ if st.session_state.active_page == "AI Research":
             except Exception:
                 news_entries = []
 
+        research_articles = []
         if news_entries:
             for article in news_entries:
                 headline = article.get("title", "Untitled article")
                 article_link = article.get("link", "")
                 published = article.get("published", "Date unavailable")
                 source = article.get("source", {}).get("title", "News source")
+                research_articles.append({
+                    "title": headline, "link": article_link,
+                    "published": published, "source": source,
+                })
 
                 st.markdown(f"""
                 <div class="panel">
@@ -1119,6 +1306,85 @@ if st.session_state.active_page == "AI Research":
         </div>
         """, unsafe_allow_html=True)
 
+        # DOWNLOADABLE, AUDITABLE RESEARCH REPORT
+        st.markdown('<div class="section-heading">📄 Download research report</div>',
+                    unsafe_allow_html=True)
+        evidence_for_symbol = [
+            item for item in load_evidence()
+            if symbol.upper() in (
+                str(item.get("claim", "")) + " " +
+                str(item.get("passage", "")) + " " +
+                str(item.get("source_title", ""))
+            ).upper()
+        ]
+        saved_forecasts = load_forecasts(limit=200)
+        matching_forecasts = (
+            saved_forecasts[saved_forecasts["symbol"] == symbol]
+            if not saved_forecasts.empty else saved_forecasts
+        )
+        latest_forecast = (
+            matching_forecasts.iloc[0].to_dict()
+            if not matching_forecasts.empty else {}
+        )
+        report_metrics = {
+            "latest_close": latest,
+            "daily_change_pct": change_percent,
+            "sma20": sma20,
+            "sma50": sma50,
+            "momentum_21d_pct": momentum,
+            "annualized_volatility_pct": volatility,
+            "technical_view": technical_view,
+            "market_data_date": (
+                str(research_data.index[-1].date())
+                if len(research_data.index) else "Not available"
+            ),
+        }
+        report_articles, _report_news_summary = screen_news_articles(research_articles)
+        research_pdf = generate_research_pdf(
+            symbol, report_metrics, report_articles,
+            evidence_for_symbol, latest_forecast,
+        )
+        st.download_button(
+            "⬇️ Download source-linked research report (PDF)",
+            data=research_pdf,
+            file_name=f"SignalDesk_{symbol.replace('.', '_')}_Research_Report.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+        st.caption(
+            "The report links to source headlines and labels them as unverified metadata. "
+            "Only saved evidence passages appear as human-entered evidence; no article is "
+            "represented as verified unless independently reviewed."
+        )
+
+        st.markdown('<div class="section-heading">🧠 AI research analyst</div>', unsafe_allow_html=True)
+        research_ai_key = f"{symbol}|{report_metrics['market_data_date']}|{len(research_articles)}"
+        if is_ai_configured():
+            if st.button("Generate source-grounded AI research brief", key="generate_ai_research_brief"):
+                with st.spinner("AI analyst is reviewing the supplied metrics and evidence..."):
+                    try:
+                        st.session_state["research_ai_brief"] = generate_research_brief({
+                            "symbol": symbol,
+                            "metrics": report_metrics,
+                            "headlines": research_articles,
+                            "evidence": evidence_for_symbol,
+                            "forecast": latest_forecast,
+                        })
+                        st.session_state["research_ai_brief_key"] = research_ai_key
+                        st.session_state.pop("research_ai_brief_error", None)
+                    except AIProviderError as error:
+                        st.session_state["research_ai_brief_error"] = str(error)
+            if st.session_state.get("research_ai_brief_key") == research_ai_key:
+                st.markdown(st.session_state.get("research_ai_brief", ""))
+            if st.session_state.get("research_ai_brief_error"):
+                st.warning(st.session_state["research_ai_brief_error"])
+        else:
+            st.info(
+                "Connect an OpenAI API key to enable the AI research analyst. "
+                "Add OPENAI_API_KEY in Streamlit Cloud → App settings → Secrets, "
+                "or locally in .streamlit/secrets.toml. The key is never stored in this app."
+            )
+
         st.caption(
             "Data may be delayed or incomplete. Technical indicators use historical "
             "prices and do not establish future performance. Educational research only."
@@ -1136,8 +1402,8 @@ elif st.session_state.active_page == "Agent Debate":
     <div class="hero">
         <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE ARENA</div>
         <h1>Four perspectives.<br>One final verdict.</h1>
-        <p>Let independent research perspectives challenge one another.
-        Explore opportunities, question risks and reach an evidence-based conclusion.</p>
+        <p>Compare transparent bullish, bearish and neutral technical perspectives.
+        Each role explains the indicators behind its view; this is not an LLM-generated investment verdict.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1164,7 +1430,7 @@ elif st.session_state.active_page == "Agent Debate":
             )
 
     if run_debate:
-        if debate_symbol.strip():
+        if is_valid_ticker(debate_symbol):
             st.session_state.selected_stock = debate_symbol.strip().upper()
             st.session_state.debate_ready = True
             st.rerun()
@@ -1286,6 +1552,55 @@ elif st.session_state.active_page == "Agent Debate":
                 "Technical indicators alone cannot establish company value or future returns."
             ]
 
+            # Optional independent LLM agents; the rule-based scorecard remains separate.
+            ai_debate_result = None
+            ai_debate_error = None
+            debate_cache_key = f"{symbol}|{latest:.6f}|{sma20:.6f}|{momentum:.3f}|{volatility:.3f}"
+            if is_ai_configured():
+                if st.session_state.get("debate_ai_cache_key") != debate_cache_key:
+                    related_evidence = [
+                        item for item in load_evidence()
+                        if symbol.upper() in (
+                            str(item.get("claim", "")) + " " +
+                            str(item.get("passage", "")) + " " +
+                            str(item.get("source_title", ""))
+                        ).upper()
+                    ][:8]
+                    st.session_state.pop("debate_ai_result", None)
+                    try:
+                        with st.spinner("Bull, Bear and Neutral agents are analysing independently; the Judge is reviewing their arguments..."):
+                            st.session_state["debate_ai_result"] = run_multi_agent_debate({
+                                "symbol": symbol,
+                                "metrics": {
+                                    "latest_close": latest,
+                                    "sma20": sma20,
+                                    "sma50": sma50,
+                                    "momentum_21d_pct": momentum,
+                                    "annualized_volatility_pct": volatility,
+                                    "technical_view": (
+                                        "Positive technical trend" if latest > sma20
+                                        else "Negative technical trend" if latest < sma20
+                                        else "Mixed technical trend"
+                                    ),
+                                    "market_data_date": str(data.index[-1].date()),
+                                },
+                                "evidence": related_evidence,
+                                "headlines": [],
+                                "forecast": {},
+                            })
+                        st.session_state["debate_ai_cache_key"] = debate_cache_key
+                        st.session_state.pop("debate_ai_error", None)
+                    except AIProviderError as error:
+                        st.session_state["debate_ai_error"] = str(error)
+                        st.session_state["debate_ai_cache_key"] = debate_cache_key
+                ai_debate_result = st.session_state.get("debate_ai_result")
+                ai_debate_error = st.session_state.get("debate_ai_error")
+                if st.button("↻ Re-run independent AI debate", key="rerun_ai_debate"):
+                    st.session_state.pop("debate_ai_cache_key", None)
+                    st.session_state.pop("debate_ai_result", None)
+                    st.session_state.pop("debate_ai_error", None)
+                    st.rerun()
+
             # JUDGE AGENT
             if bull_score > bear_score:
                 verdict = "BULLISH"
@@ -1311,7 +1626,7 @@ elif st.session_state.active_page == "Agent Debate":
                 agreement = 50
 
             st.markdown(
-                '<div class="section-heading">🤖 Meet your research agents</div>',
+                '<div class="section-heading">🤖 Meet your research roles</div>',
                 unsafe_allow_html=True
             )
 
@@ -1337,7 +1652,7 @@ elif st.session_state.active_page == "Agent Debate":
                             {agent[2]}
                         </div>
                         <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
-                            ● ANALYSIS COMPLETE
+                            {"● OPENAI LLM" if ai_debate_result else "● RULE-BASED REVIEW"}
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -1401,9 +1716,27 @@ elif st.session_state.active_page == "Agent Debate":
 
                 st.markdown("</div>", unsafe_allow_html=True)
 
+            if ai_debate_result:
+                st.markdown('<div class="section-heading">🧠 Independent AI agent reports</div>', unsafe_allow_html=True)
+                ai_tab1, ai_tab2, ai_tab3 = st.tabs(["🐂 AI Bull", "🐻 AI Bear", "⚖️ AI Neutral"])
+                with ai_tab1:
+                    st.markdown(ai_debate_result["bull"])
+                with ai_tab2:
+                    st.markdown(ai_debate_result["bear"])
+                with ai_tab3:
+                    st.markdown(ai_debate_result["neutral"])
+                st.markdown('<div class="section-heading">👑 Independent AI Judge synthesis</div>', unsafe_allow_html=True)
+                st.markdown(ai_debate_result["judge"])
+                st.caption(
+                    "Four separate model responses were generated from the supplied price metrics "
+                    "and saved evidence. They are AI-generated interpretations, not verified facts."
+                )
+            elif ai_debate_error:
+                st.warning("AI debate unavailable: " + ai_debate_error)
+
             # JUDGE VERDICT
             st.markdown(
-                '<div class="section-heading">👑 Judge Agent — Final verdict</div>',
+                '<div class="section-heading">📊 Rule-based technical scorecard</div>',
                 unsafe_allow_html=True
             )
 
@@ -1429,12 +1762,19 @@ elif st.session_state.active_page == "Agent Debate":
             with v3:
                 st.metric("Debate agreement", f"{agreement}%")
 
-            st.warning(
-                "Important: These agents are currently rule-based technical "
-                "analysis modules, not independent AI language models. "
-                "The agreement indicator is not a forecast probability or "
-                "a measure of calibrated confidence."
-            )
+            if ai_debate_result:
+                st.info(
+                    "The scorecard above remains deterministic and rule-based. The separate AI "
+                    "Judge synthesis is generated by an LLM from the supplied context. The "
+                    "agreement indicator is not a calibrated probability."
+                )
+            else:
+                st.warning(
+                    "AI debate is not active. These perspectives are currently rule-based "
+                    "technical analysis modules. Add an API key to enable independent LLM "
+                    "agents. The agreement indicator is not a forecast probability or a "
+                    "measure of calibrated confidence."
+                )
 
             st.markdown("""
             <div class="panel">
@@ -1488,7 +1828,7 @@ elif st.session_state.active_page == "Forecast Centre":
         )
 
     if generate_forecast:
-        if forecast_symbol.strip():
+        if is_valid_ticker(forecast_symbol):
             st.session_state.selected_stock = forecast_symbol.strip().upper()
             st.session_state.forecast_horizon = horizon
             st.session_state.forecast_ready = True
@@ -1535,6 +1875,12 @@ elif st.session_state.active_page == "Forecast Centre":
             else:
                 direction, direction_color = "UNCERTAIN", "#f3c66b"
 
+            forecast_save_key = f"{symbol}|{horizon}|{close.index[-1]}|{latest:.6f}"
+            if st.session_state.get("last_saved_forecast_key") != forecast_save_key:
+                save_forecast(symbol, horizon, direction, probability_up, latest, results)
+                st.session_state.last_saved_forecast_key = forecast_save_key
+                st.toast("Forecast saved to Forecast History.", icon="💾")
+
             st.markdown('<div class="section-heading">🔮 Current forecast</div>', unsafe_allow_html=True)
             a, b, c, d = st.columns(4)
             with a:
@@ -1573,6 +1919,11 @@ elif st.session_state.active_page == "Forecast Centre":
             m3.metric("Baseline Brier", f'{results["baseline_brier"]:.3f}')
             brier_delta = results["brier_score"] - results["baseline_brier"]
             m4.metric("Brier vs baseline", f'{brier_delta:+.3f}', delta=f'{"Better" if brier_delta < 0 else "Worse"} than baseline', delta_color="inverse")
+            skill = (
+                1 - results["brier_score"] / results["baseline_brier"]
+                if results["baseline_brier"] > 0 else np.nan
+            )
+            st.metric("Brier skill vs baseline", f"{skill * 100:.1f}%" if np.isfinite(skill) else "N/A")
 
             st.caption(
                 f"Historical positive-outcome rate in the test sample: "
@@ -1683,87 +2034,47 @@ elif st.session_state.active_page == "News Verification":
             )
 
         else:
-            suspicious_terms = [
-                "guaranteed profit",
-                "100% return",
-                "insider secret",
-                "buy immediately",
-                "multibagger guaranteed",
-                "risk free",
-                "stock will explode",
-                "confirmed fraud",
-                "company is bankrupt",
-                "breaking scandal"
-            ]
-
-            reviewed_articles = []
-            seen_headlines = set()
-
+            source_articles = []
             for article in articles:
-
-                headline = article.get("title", "Untitled article")
-                headline_lower = headline.lower()
-
                 source_info = article.get("source", {})
-                source_name = source_info.get(
-                    "title", "Source not identified"
-                )
-
-                article_link = article.get("link", "")
-                domain = urlparse(article_link).netloc
-
-                flags = []
-
-                # Check for suspicious promotional or alarming language
-                for term in suspicious_terms:
-                    if term in headline_lower:
-                        flags.append(
-                            f"Contains suspicious phrase: '{term}'"
-                        )
-
-                # Check for repeated headlines
-                normalized_headline = " ".join(
-                    headline_lower.split()
-                )
-
-                if normalized_headline in seen_headlines:
-                    flags.append("Duplicate headline")
-
-                seen_headlines.add(normalized_headline)
-
-                # Check source information
-                if not domain:
-                    flags.append("Source link is missing")
-
-                if source_name == "Source not identified":
-                    flags.append("Publisher is not identified")
-
-                reviewed_articles.append({
-                    "headline": headline,
-                    "source": source_name,
-                    "domain": domain,
-                    "link": article_link,
-                    "flags": flags
+                source_articles.append({
+                    "title": article.get("title", "Untitled article"),
+                    "source": source_info.get("title", "Publisher not identified"),
+                    "link": article.get("link", ""),
+                    "published": article.get("published", ""),
                 })
 
-            total_articles = len(reviewed_articles)
-
+            reviewed_articles, screening_summary = screen_news_articles(source_articles)
+            total_articles = screening_summary["articles_scanned"]
             flagged_articles = [
-                article for article in reviewed_articles
-                if article["flags"]
+                article for article in reviewed_articles if article["flags"]
             ]
+            unique_sources = screening_summary["unique_domains"]
 
-            unique_sources = len(set(
-                article["domain"]
-                for article in reviewed_articles
-                if article["domain"]
-            ))
-
-            col1, col2, col3 = st.columns(3)
+            col1, col2, col3, col4, col5 = st.columns(5)
 
             col1.metric("Articles scanned", total_articles)
             col2.metric("Flagged for review", len(flagged_articles))
             col3.metric("Unique domains", unique_sources)
+            col4.metric("Top-domain share", f"{screening_summary['top_domain_share'] * 100:.0f}%")
+            col5.metric("Largest 24h cluster", screening_summary["max_24h_publication_cluster"])
+            st.caption(
+                f"Publisher-domain diversity: {screening_summary['source_diversity'] * 100:.1f}%. "
+                f"Publication burst detected: {'Yes' if screening_summary['publication_burst_detected'] else 'No'}. "
+                "These are observable pattern indicators, not a credibility score or proof of coordination."
+            )
+
+            if len(reviewed_articles) >= 4 and screening_summary["top_domain_share"] >= 0.5:
+                st.warning(
+                    f"Source concentration alert: {screening_summary['top_domain']} "
+                    f"accounts for {screening_summary['top_domain_share'] * 100:.0f}% "
+                    "of scanned stories. Seek independent primary and secondary sources."
+                )
+            if screening_summary["publication_burst_detected"]:
+                st.warning(
+                    "Publication burst alert: several stories appeared within 24 hours. "
+                    "This can reflect breaking news or coordinated amplification; investigate before concluding."
+                )
 
             st.markdown("---")
             st.subheader("📊 Screening summary")
@@ -1800,7 +2111,8 @@ elif st.session_state.active_page == "News Verification":
 
                     st.caption(
                         f"Publisher: {article['source']} | "
-                        f"Domain: {article['domain'] or 'Unknown'}"
+                        f"Domain: {article['domain'] or 'Unknown'} | "
+                        f"Published: {article['published']}"
                     )
 
                     if article["flags"]:
@@ -1819,6 +2131,50 @@ elif st.session_state.active_page == "News Verification":
                         )
 
             st.markdown("---")
+            st.subheader("🧠 AI-assisted news claim triage")
+            related_news_evidence = [
+                item for item in load_evidence()
+                if symbol.upper() in (
+                    str(item.get("claim", "")) + " " +
+                    str(item.get("passage", "")) + " " +
+                    str(item.get("source_title", ""))
+                ).upper()
+            ][:8]
+            news_ai_key = f"{symbol}|{len(reviewed_articles)}|{screening_summary['articles_scanned']}"
+            if is_ai_configured():
+                if st.button("Analyse headline claims against saved evidence", key="run_ai_news_review"):
+                    with st.spinner("AI analyst is comparing headline claims with the evidence you saved..."):
+                        try:
+                            st.session_state["news_ai_review"] = generate_news_review({
+                                "symbol": symbol,
+                                "metrics": {},
+                                "headlines": [
+                                    {
+                                        **article,
+                                        "title": article.get("headline", ""),
+                                        "flags": article.get("flags", []),
+                                    }
+                                    for article in reviewed_articles
+                                ],
+                                "screening_summary": screening_summary,
+                                "evidence": related_news_evidence,
+                                "forecast": {},
+                            })
+                            st.session_state["news_ai_review_key"] = news_ai_key
+                            st.session_state.pop("news_ai_review_error", None)
+                        except AIProviderError as error:
+                            st.session_state["news_ai_review_error"] = str(error)
+                if st.session_state.get("news_ai_review_key") == news_ai_key:
+                    st.markdown(st.session_state.get("news_ai_review", ""))
+                if st.session_state.get("news_ai_review_error"):
+                    st.warning(st.session_state["news_ai_review_error"])
+            else:
+                st.info(
+                    "Add OPENAI_API_KEY to Streamlit Secrets to enable AI claim triage. "
+                    "Without an API key, this page continues to use transparent screening rules."
+                )
+
+            st.markdown("---")
             st.subheader("🔎 Verification checklist")
 
             st.write(
@@ -1833,9 +2189,11 @@ elif st.session_state.active_page == "News Verification":
             st.write("5. Reject unsupported claims until reliable evidence is found.")
 
             st.caption(
-                "Current version: headline-based screening using "
-                "Google News RSS. It does not verify article contents, "
-                "publisher credibility or coordinated manipulation."
+                "Screening combines promotional wording, near-duplicate headlines, "
+                "publisher-domain concentration and publication-time bursts. "
+                "It does not verify article contents, identify beneficial ownership, "
+                "or prove coordinated manipulation. A breaking-news event can also "
+                "produce a legitimate publication burst."
             )
 
 elif st.session_state.active_page == "Evidence Centre":
@@ -1851,8 +2209,7 @@ elif st.session_state.active_page == "Evidence Centre":
         "Review the original document and relevant passage."
     )
 
-    if "evidence_records" not in st.session_state:
-        st.session_state.evidence_records = []
+    # Records are loaded from SQLite below, rather than kept only in session state.
 
     st.subheader("➕ Add a new evidence record")
 
@@ -1914,7 +2271,7 @@ elif st.session_state.active_page == "Evidence Centre":
         elif not source_title.strip():
             st.error("Please enter the source title.")
 
-        elif not source_url.startswith(("https://", "http://")):
+        elif not is_valid_source_url(source_url):
             st.error("Please enter a valid source URL.")
 
         elif not passage.strip():
@@ -1931,16 +2288,16 @@ elif st.session_state.active_page == "Evidence Centre":
                 "status": evidence_status
             }
 
-            st.session_state.evidence_records.append(record)
+            record["id"] = save_evidence(record)
 
-            st.success("Evidence record saved!")
+            st.success("Evidence record saved to the research library!")
             st.rerun()
 
     st.markdown("---")
 
     st.subheader("📂 Evidence Library")
 
-    records = st.session_state.evidence_records
+    records = load_evidence()
 
     total = len(records)
 
@@ -2000,24 +2357,25 @@ elif st.session_state.active_page == "Evidence Centre":
                 st.markdown(
                     f"[Open original source]({item['source_url']})"
                 )
+                if st.button("Delete this record", key=f"delete_evidence_{item['id']}"):
+                    delete_evidence(item["id"])
+                    st.rerun()
 
         if st.button(
             "🗑️ Clear Evidence Library",
             type="secondary"
         ):
 
-            st.session_state.evidence_records = []
-
+            clear_evidence()
             st.success("Evidence library cleared.")
             st.rerun()
 
     st.markdown("---")
 
     st.caption(
-        "Evidence records are currently stored in Streamlit session "
-        "state. They may disappear when the app session restarts. "
-        "The assessment is entered by the user and is not independently "
-        "verified by this module."
+        "Evidence is stored in a local SQLite database. Hosted app filesystems may be ephemeral; "
+        "configure a persistent volume or managed database for guaranteed retention. "
+        "Assessments are user-entered and are not independently verified."
     )
 
 elif st.session_state.active_page == "Paper Portfolio":
@@ -2157,12 +2515,12 @@ elif st.session_state.active_page == "Paper Portfolio":
 
         if buy_clicked:
 
-            buy_price = get_paper_price(buy_symbol)
+            buy_price = get_paper_price(buy_symbol) if is_valid_ticker(buy_symbol) else None
 
             if buy_price is None:
                 st.error(
-                    "Could not retrieve a price. "
-                    "Check the stock symbol and try again."
+                    "The ticker is invalid or a market price is unavailable. "
+                    "Check the symbol and try again."
                 )
 
             else:
@@ -2227,6 +2585,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                         "Price": round(buy_price, 2),
                         "Value": round(trade_cost, 2)
                     })
+                    save_portfolio(st.session_state.paper_cash, positions, st.session_state.paper_transactions)
 
                     st.success(
                         f"Paper buy completed: {buy_quantity} "
@@ -2294,6 +2653,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                     if positions[sell_symbol]["quantity"] == 0:
                         del positions[sell_symbol]
 
+                    save_portfolio(st.session_state.paper_cash, positions, st.session_state.paper_transactions)
                     st.success("Paper sell completed!")
 
                     st.rerun()
@@ -2381,6 +2741,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                 st.session_state.paper_cash = INITIAL_CAPITAL
                 st.session_state.paper_positions = {}
                 st.session_state.paper_transactions = []
+                save_portfolio(st.session_state.paper_cash, st.session_state.paper_positions, st.session_state.paper_transactions)
 
                 st.success("Paper portfolio reset successfully.")
 
@@ -2393,7 +2754,7 @@ elif st.session_state.active_page == "Paper Portfolio":
     st.caption(
         "Educational simulation only. No real orders are placed. "
         "Market prices may be delayed. Portfolio data is stored "
-        "in Streamlit session state and may reset when the session ends."
+        "in the local SQLite database. Hosted app filesystems may be temporary; use a persistent volume for long-term retention."
     )
 
 elif st.session_state.active_page == "Risk Manager":
@@ -2424,7 +2785,7 @@ elif st.session_state.active_page == "Risk Manager":
     # Risk limits
     st.subheader("⚙️ Risk Limits")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2 = st.columns(2)
 
     with col1:
         max_stock_exposure = st.number_input(
@@ -2435,14 +2796,6 @@ elif st.session_state.active_page == "Risk Manager":
         )
 
     with col2:
-        max_sector_exposure = st.number_input(
-            "Maximum sector exposure (%)",
-            min_value=10,
-            max_value=100,
-            value=40
-        )
-
-    with col3:
         stress_loss = st.selectbox(
             "Stress test scenario",
             [-5, -10, -15, -20, -30],
@@ -2454,6 +2807,7 @@ elif st.session_state.active_page == "Risk Manager":
 
     # Retrieve holdings and prices
     risk_rows = []
+    risk_return_series = {}
     total_holdings_value = 0.0
 
     for symbol, details in positions.items():
@@ -2483,6 +2837,9 @@ elif st.session_state.active_page == "Risk Manager":
 
             current_price = average_price
             daily_returns = pd.Series(dtype=float)
+
+        if not daily_returns.empty:
+            risk_return_series[symbol] = daily_returns.rename(symbol)
 
         market_value = quantity * current_price
 
@@ -2547,6 +2904,38 @@ elif st.session_state.active_page == "Risk Manager":
             use_container_width=True,
             hide_index=True
         )
+
+        # Weighted historical portfolio risk and cross-holding relationships.
+        if risk_return_series:
+            aligned_returns = pd.concat(risk_return_series.values(), axis=1).dropna()
+            if not aligned_returns.empty:
+                weights = {
+                    row["Symbol"]: row["Market Value"] / total_holdings_value
+                    for _, row in risk_df.iterrows()
+                }
+                weighted_returns = sum(
+                    aligned_returns[symbol] * weights.get(symbol, 0.0)
+                    for symbol in aligned_returns.columns
+                )
+                synthetic_equity = (1 + weighted_returns).cumprod() * 100.0
+                portfolio_stats = calculate_return_metrics(synthetic_equity)
+                if portfolio_stats:
+                    st.markdown("---")
+                    st.subheader("🧮 Portfolio risk statistics")
+                    r1, r2, r3, r4 = st.columns(4)
+                    r1.metric("Annualised volatility", f"{portfolio_stats['annualized_volatility'] * 100:.1f}%")
+                    r2.metric("Historical max drawdown", f"{portfolio_stats['max_drawdown'] * 100:.1f}%")
+                    r3.metric("Daily 95% VaR", f"{portfolio_stats['daily_var_95'] * 100:.2f}%")
+                    r4.metric("Daily 95% expected shortfall", f"{portfolio_stats['daily_expected_shortfall_95'] * 100:.2f}%")
+                    st.caption(
+                        "Portfolio return series uses the current market-value weights applied to overlapping daily returns. "
+                        "It is a static-weight historical approximation, not a reconstructed account performance series."
+                    )
+            if len(risk_return_series) > 1:
+                st.subheader("🔗 Historical return correlation")
+                correlation = pd.concat(risk_return_series.values(), axis=1).dropna().corr()
+                st.dataframe(correlation.style.format("{:.2f}"), use_container_width=True)
+                st.caption("Correlation is calculated from overlapping daily returns. High correlation can reduce diversification.")
 
         # Concentration warnings
         st.subheader("⚠️ Concentration Checks")
@@ -2739,9 +3128,72 @@ elif st.session_state.active_page == "Risk Manager":
 
     st.caption(
         "SignalDesk AI Risk Manager | Educational simulation only. "
-        "Sector limits are displayed as settings but are not enforced "
-        "until sector classification is implemented."
+        "Sector concentration is not calculated because reliable sector classification is not connected."
     )
+
+elif st.session_state.active_page == "Forecast History":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / MODEL AUDIT TRAIL</div>
+        <h1>Forecast History.</h1>
+        <p>Review saved forecasts, compare model outputs and inspect the evidence behind past runs.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    history_df = load_forecasts()
+    if history_df.empty:
+        st.info("No forecasts have been saved yet. Run a forecast in Forecast Centre to start your history.")
+    else:
+        history_df["created_at"] = pd.to_datetime(history_df["created_at"], errors="coerce", utc=True)
+        display_df = history_df.rename(columns={
+            "created_at": "Run time (UTC)",
+            "symbol": "Symbol",
+            "horizon": "Horizon",
+            "direction": "Model direction",
+            "probability_up": "Chance of up move",
+            "accuracy": "Backtest accuracy",
+            "brier_score": "Brier score",
+            "baseline_brier": "Baseline Brier",
+            "test_count": "Test predictions",
+            "latest_close": "Latest close (₹)",
+        })
+        st.metric("Saved forecasts", len(display_df))
+        symbols = ["All"] + sorted(display_df["Symbol"].dropna().unique().tolist())
+        selected_symbol = st.selectbox("Filter by stock", symbols)
+        filtered_df = display_df if selected_symbol == "All" else display_df[display_df["Symbol"] == selected_symbol]
+        table_df = filtered_df[[
+            "Run time (UTC)", "Symbol", "Horizon", "Model direction",
+            "Chance of up move", "Backtest accuracy", "Brier score",
+            "Baseline Brier", "Test predictions", "Latest close (₹)"
+        ]].copy()
+        table_df["Chance of up move"] *= 100
+        table_df["Backtest accuracy"] *= 100
+        st.dataframe(
+            table_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Chance of up move": st.column_config.NumberColumn(format="%.1f%%"),
+                "Backtest accuracy": st.column_config.NumberColumn(format="%.1f%%"),
+                "Latest close (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+            }
+        )
+        chart_df = pd.DataFrame({
+            "Chance of up move (%)": filtered_df["Chance of up move"].to_numpy() * 100
+        }, index=filtered_df["Run time (UTC)"])
+        st.line_chart(chart_df.sort_index(), use_container_width=True)
+        csv_bytes = filtered_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇️ Download forecast history (CSV)",
+            data=csv_bytes,
+            file_name="signaldesk_forecast_history.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+        st.caption("Saved model outputs are historical records, not evidence that a forecast was correct. Outcome tracking and matured forecast scoring are separate future work.")
+
+    st.button("← Back to Dashboard", key="back_to_dashboard_history", on_click=go_to_dashboard)
 
 elif st.session_state.active_page != "Dashboard":
 
@@ -2820,7 +3272,7 @@ with st.form("stock_search_form"):
     if start_research:
         cleaned_symbol = stock_symbol.strip().upper()
 
-        if cleaned_symbol:
+        if is_valid_ticker(cleaned_symbol):
             st.session_state.selected_stock = cleaned_symbol
             navigate_to_page("AI Research")
             st.rerun()
@@ -2917,7 +3369,9 @@ with right_col:
     if st.button("＋ Add to watchlist", use_container_width=True):
         new_watch = new_watch.strip().upper()
 
-        if new_watch and new_watch not in st.session_state.watchlist:
+        if new_watch and not is_valid_ticker(new_watch):
+            st.warning("Enter a valid Yahoo Finance-style ticker, such as WIPRO.NS or AAPL.")
+        elif new_watch and new_watch not in st.session_state.watchlist:
             st.session_state.watchlist.append(new_watch)
             st.rerun()
         elif new_watch:
