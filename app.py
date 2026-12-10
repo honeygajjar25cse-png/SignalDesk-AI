@@ -71,9 +71,9 @@ if "active_page" not in st.session_state:
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
 
-if COMPETITION_MODE:
-    st.session_state.active_page = "Competition Desk"
-    st.session_state.page_navigation = "Competition Desk"
+# Keep Competition Desk as the landing page, but allow the user to open
+# the other existing workspaces. Legacy public-market pages are explicitly
+# labelled as outside the organiser-data competition workflow below.
 
 # Restore the paper portfolio from SQLite once per browser session.
 if "paper_cash" not in st.session_state:
@@ -418,11 +418,19 @@ with st.sidebar:
 
     st.markdown("### WORKSPACE")
 
-    pages = (["Competition Desk"] if COMPETITION_MODE else [
-        "Dashboard", "Dataset Lab", "AI Research", "Agent Debate",
-        "Forecast Centre", "News Verification", "Evidence Centre",
-        "Paper Portfolio", "Risk Manager", "Forecast History"
-    ])
+    pages = [
+        "Competition Desk",
+        "Dataset Lab",
+        "Agent Debate",
+        "News Verification",
+        "Evidence Centre",
+        "Paper Portfolio",
+        "Risk Manager",
+        "Forecast History",
+        "AI Research",
+        "Forecast Centre",
+        "Dashboard",
+    ]
 
     selected_page = st.radio(
         "Navigation",
@@ -451,7 +459,7 @@ with st.sidebar:
     st.divider()
 
     if COMPETITION_MODE:
-        st.info("Competition mode · external market sources disabled")
+        st.info("Competition Desk uses the organiser-data workflow. Other workspaces are available for separate exploration; do not use public-market data from them in a competition submission.")
     else:
         st.markdown("""
         <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
@@ -897,6 +905,15 @@ def run_walk_forward_forecast(close, horizon_days):
         "outcomes": outcomes
     }
 
+
+# Competition-mode guardrail: legacy workspaces are retained for exploration,
+# but their public-market/external-feed outputs are not competition evidence.
+if COMPETITION_MODE and st.session_state.active_page not in {"Competition Desk", "Dataset Lab"}:
+    st.warning(
+        "LEGACY EXPLORATION WORKSPACE — this desk may use public-market data or "
+        "external feeds. Do not use its outputs in the PromptWaves submission. "
+        "Use Competition Desk for organiser-provided anonymised data."
+    )
 
 # -----------------------------------------
 # PAGE ROUTING
