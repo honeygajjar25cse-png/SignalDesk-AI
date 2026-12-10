@@ -28,8 +28,8 @@ jobs:
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Lint competition-critical modules
-        run: ruff check signaldesk_competition.py signaldesk_guardrails.py signaldesk_portfolio.py tests/test_competition_audit.py --select E,F --ignore E501
+        run: ruff check signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py tests/test_competition_audit.py --select E,F --ignore E501
       - name: Static security scan of competition-critical modules
-        run: bandit -q -r signaldesk_competition.py signaldesk_guardrails.py signaldesk_portfolio.py -ll
+        run: bandit -q -r signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py -ll
       - name: Dependency vulnerability audit
         run: pip-audit -r requirements.txt
