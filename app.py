@@ -342,6 +342,73 @@ div[data-testid="stAlert"] {
 """, unsafe_allow_html=True)
 
 # -----------------------------------------
+# ACCESSIBILITY: KEYBOARD, CONTRAST AND MOTION
+# -----------------------------------------
+
+st.markdown("""
+<style>
+/* Keep keyboard focus clearly visible across native Streamlit controls. */
+:where(button, a, input, textarea, select, [role="button"], [role="radio"],
+       [role="tab"], [role="checkbox"], [role="combobox"], [tabindex]):focus-visible {
+    outline: 3px solid #155eef !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 4px rgba(21, 94, 239, .16) !important;
+}
+
+/* Use readable contrast for supporting copy and form guidance. */
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stHelp"],
+.stApp small,
+.stApp .stMarkdown small {
+    color: #52647b !important;
+}
+
+/* Give controls comfortable touch/click targets. */
+.stButton > button,
+.stFormSubmitButton > button,
+.stDownloadButton > button {
+    min-height: 44px !important;
+}
+.stTextInput input,
+.stTextArea textarea,
+.stNumberInput input,
+div[data-baseweb="select"] > div {
+    min-height: 44px !important;
+}
+
+/* Underline links so meaning is not communicated by colour alone. */
+.stApp a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Honour the visitor's operating-system reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+/* Keep the interface usable on narrow screens and at high zoom. */
+@media (max-width: 640px) {
+    .block-container {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+    .stButton > button,
+    .stFormSubmitButton > button {
+        width: 100%;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+# -----------------------------------------
 # MARKET DATA
 # -----------------------------------------
 
@@ -447,11 +514,11 @@ with st.sidebar:
     ]
 
     selected_page = st.radio(
-        "Navigation",
+        "Workspace navigation",
         pages,
         index=pages.index(st.session_state.page_navigation),
         key="page_navigation",
-        label_visibility="collapsed"
+        help="Choose a workspace section. You can navigate this list with your keyboard."
     )
 
     st.session_state.active_page = selected_page
