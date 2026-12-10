@@ -14,7 +14,7 @@ SignalDesk brings market context, explainable technical analysis, chronological 
 | AI Research | Company/market research view with price context, source links and downloadable source-linked PDF report |
 | Agent Debate | Explainable bullish, bearish, neutral and judge-style technical perspectives |
 | Forecast Centre | Logistic direction model with chronological walk-forward validation |
-| News Verification | Screens promotional wording, near-duplicate headlines, publisher-domain concentration and publication-time bursts |
+| News Verification | Screens promotional wording, near-duplicate headlines, stale coverage, publisher-domain concentration and publication-time bursts |
 | Evidence Centre | Stores claims, source URLs, excerpts and human-entered assessments |
 | Paper Portfolio | Virtual buy/sell workflow with no real orders |
 | Risk Manager | Exposure, historical volatility, drawdown, VaR-style and correlation diagnostics |
