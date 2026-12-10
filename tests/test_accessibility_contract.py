@@ -121,7 +121,7 @@ class AccessibilityContractTests(unittest.TestCase):
         )
         for contract in required_contracts:
             self.assertIn(contract, self.source)
-        config = APP_PATH.parents[1] / ".streamlit" / "config.toml"
+        config = APP_PATH.parent / ".streamlit" / "config.toml"
         self.assertTrue(config.exists(), "Streamlit chart theme must be configured.")
         config_text = config.read_text(encoding="utf-8")
         self.assertIn('textColor = "#243247"', config_text)
@@ -143,7 +143,16 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertIn("min-height: 44px", self.source)
         self.assertIn("max-width: 640px", self.source)
 
-    def test_charts_have_text_descriptions(self):
+
+    def test_data_tables_have_plain_language_descriptions(self):
+        self.assertNotIn("st.dataframe(", self.source)
+        self.assertGreaterEqual(self.source.count("st.table("), 5)
+        self.assertGreaterEqual(
+            self.source.count("table:"),
+            5,
+            "Each static table needs a nearby plain-language explanation.",
+        )
+\n    def test_charts_have_text_descriptions(self):
         lines = self.source.splitlines()
         chart_lines = [
             index for index, line in enumerate(lines)
