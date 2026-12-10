@@ -412,10 +412,27 @@ div[data-baseweb="select"] > div {
 # MARKET DATA
 # -----------------------------------------
 
+@st.cache_data(ttl=300, show_spinner=False)
+def get_history_data(symbol, period=None, start=None, end=None, auto_adjust=False):
+    """Cache identical market-history requests to reduce repeated provider calls."""
+    try:
+        ticker = yf.Ticker(symbol)
+        kwargs = {"auto_adjust": auto_adjust}
+        if period:
+            kwargs["period"] = period
+        if start:
+            kwargs["start"] = start
+        if end:
+            kwargs["end"] = end
+        return ticker.history(**kwargs)
+    except Exception:
+        return pd.DataFrame()
+
+
 @st.cache_data(ttl=300)
 def get_market_quote(symbol):
     try:
-        data = yf.Ticker(symbol).history(period="5d")
+        data = get_history_data(symbol, period="5d")
 
         if data.empty or len(data) < 2:
             return None, None, None
@@ -438,7 +455,7 @@ def get_market_quote(symbol):
 @st.cache_data(ttl=300)
 def get_chart_data(symbol):
     try:
-        data = yf.Ticker(symbol).history(period="1mo")
+        data = get_history_data(symbol, period="1mo")
 
         if data.empty:
             return pd.DataFrame()
@@ -1208,7 +1225,7 @@ if st.session_state.active_page == "AI Research":
             "1 Year": "1y"
         }
 
-        chart = yf.Ticker(symbol).history(period=period_map[period])
+        chart = get_history_data(symbol, period=period_map[period])
 
         if not chart.empty:
             st.caption("Chart description: historical daily closing prices for the selected company. Read the latest price and technical indicators above for the current context.")
@@ -1872,7 +1889,7 @@ elif st.session_state.active_page == "Forecast Centre":
 
         with st.spinner("Downloading history and running chronological backtests..."):
             try:
-                history = yf.Ticker(symbol).history(period="5y", auto_adjust=True)
+                history = get_history_data(symbol, period="5y", auto_adjust=True)
                 if history.empty:
                     raise ValueError("No price history was returned for this symbol.")
                 close = history["Close"].dropna()
@@ -2033,10 +2050,11 @@ elif st.session_state.active_page == "Forecast History":
                         forecast_date = pd.Timestamp(item["price_date"]).date()
                         start_date = forecast_date + pd.Timedelta(days=1)
                         end_date = forecast_date + pd.Timedelta(days=max(180, sessions * 3))
-                        future = yf.Ticker(item["symbol"]).history(
+                        future = get_history_data(
+                            item["symbol"],
                             start=start_date.strftime("%Y-%m-%d"),
                             end=end_date.strftime("%Y-%m-%d"),
-                            auto_adjust=True
+                            auto_adjust=True,
                         )
                         if future.empty:
                             item["outcome_status"] = "Price data unavailable"
@@ -2652,7 +2670,7 @@ elif st.session_state.active_page == "Paper Portfolio":
 
         try:
             ticker = yf.Ticker(symbol)
-            history = ticker.history(period="5d")
+            history = get_history_data(symbol, period="5d")
 
             if history.empty:
                 return None
@@ -3131,7 +3149,7 @@ elif st.session_state.active_page == "Risk Manager":
 
         try:
 
-            history = yf.Ticker(symbol).history(period="1y")
+            history = get_history_data(symbol, period="1y")
 
             if history.empty:
                 current_price = average_price
