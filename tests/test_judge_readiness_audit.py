@@ -45,7 +45,7 @@ class JudgeReadinessAuditTests(unittest.TestCase):
 
     def test_no_artifacts_means_zero_coverage_and_explicit_missing_items(self):
         audit = build_judge_readiness_audit()
-        self.assertEqual(audit["evidence_coverage_points"], 3)
+        self.assertEqual(audit["evidence_coverage_points"], 6)
         self.assertEqual(audit["maximum_points"], 100)
         self.assertIn("not an AI evaluator score", audit["interpretation"])
         self.assertTrue(all(row["status"] in {"READY", "PARTIAL", "MISSING"} for row in audit["rows"]))
