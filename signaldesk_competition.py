@@ -21,6 +21,7 @@ ALIASES = {
     "close": {"close", "adjclose", "adjustedclose", "closingprice", "price"},
     "volume": {"volume", "vol", "tradedvolume", "totalvolume"},
     "sector": {"sector", "industry", "industrygroup", "sectorname"},
+    "benchmark": {"benchmark", "benchmarkclose", "indexclose", "marketindex", "indexprice"},
 }
 
 
@@ -49,6 +50,7 @@ def prepare_anonymised_prices(
     close_column: str,
     volume_column: str | None = None,
     sector_column: str | None = None,
+    benchmark_column: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """Validate and normalize the organiser's anonymised price panel."""
     if not isinstance(frame, pd.DataFrame) or frame.empty:
@@ -58,19 +60,22 @@ def prepare_anonymised_prices(
     for column in (date_column, company_column, close_column):
         if column not in frame.columns:
             raise CompetitionDataError(f"Required column not found: {column}")
-    for optional_column in (volume_column, sector_column):
+    for optional_column in (volume_column, sector_column, benchmark_column):
         if optional_column and optional_column not in frame.columns:
             raise CompetitionDataError(f"Optional column not found: {optional_column}")
     if volume_column in {date_column, company_column, close_column} or sector_column in {date_column, company_column, close_column}:
         raise CompetitionDataError("Optional volume/sector columns must differ from required columns.")
-    if volume_column and sector_column and volume_column == sector_column:
-        raise CompetitionDataError("Volume and sector columns must be different.")
+    optional_selected = [column for column in (volume_column, sector_column, benchmark_column) if column]
+    if len(optional_selected) != len(set(optional_selected)):
+        raise CompetitionDataError("Optional volume, sector and benchmark columns must be different.")
 
     selected_columns = [date_column, company_column, close_column]
     if volume_column and volume_column not in selected_columns:
         selected_columns.append(volume_column)
     if sector_column and sector_column not in selected_columns:
         selected_columns.append(sector_column)
+    if benchmark_column and benchmark_column not in selected_columns:
+        selected_columns.append(benchmark_column)
     data = frame[selected_columns].copy()
     original_rows = len(data)
     rename = {
@@ -82,6 +87,8 @@ def prepare_anonymised_prices(
         rename[volume_column] = "volume"
     if sector_column:
         rename[sector_column] = "sector"
+    if benchmark_column:
+        rename[benchmark_column] = "benchmark_close"
     data = data.rename(columns=rename)
     data["date"] = pd.to_datetime(data["date"], errors="coerce", utc=True)
     data["company_code"] = data["company_code"].astype("string").str.strip()
@@ -90,8 +97,18 @@ def prepare_anonymised_prices(
         data["volume"] = pd.to_numeric(data["volume"], errors="coerce")
         data.loc[(data["volume"] < 0) | ~np.isfinite(data["volume"]), "volume"] = np.nan
     invalid_volume = int(data["volume"].isna().sum()) if "volume" in data.columns else 0
+    invalid_benchmark = int(data["benchmark_close"].isna().sum()) if "benchmark_close" in data.columns else 0
     if "volume" in data.columns and data["volume"].notna().mean() < 0.80:
         data = data.drop(columns=["volume"])
+    if "benchmark_close" in data.columns:
+        data["benchmark_close"] = pd.to_numeric(data["benchmark_close"], errors="coerce")
+        data.loc[(data["benchmark_close"] <= 0) | ~np.isfinite(data["benchmark_close"]), "benchmark_close"] = np.nan
+        benchmark_conflicts = data.groupby("date")["benchmark_close"].nunique(dropna=True)
+        if (benchmark_conflicts > 1).any():
+            raise CompetitionDataError("The selected benchmark column has conflicting values within the same date.")
+        data["benchmark_close"] = data.groupby("date")["benchmark_close"].transform("first")
+        if data["benchmark_close"].notna().sum() == 0:
+            raise CompetitionDataError("The selected benchmark column contains no valid positive values.")
     if "sector" in data.columns:
         data["sector"] = data["sector"].astype("string").str.strip().fillna("Unclassified")
         data.loc[data["sector"] == "", "sector"] = "Unclassified"
@@ -139,6 +156,9 @@ def prepare_anonymised_prices(
         "invalid_or_nonpositive_prices": invalid_price,
         "missing_or_invalid_volume_rows": invalid_volume,
         "volume_used": "volume" in valid.columns,
+        "official_benchmark_used": "benchmark_close" in valid.columns,
+        "invalid_benchmark_rows": invalid_benchmark,
+        "benchmark_method": "Organiser-provided benchmark series" if "benchmark_close" in valid.columns else "Equal-weighted anonymised-company market proxy",
         "sector_used": "sector" in valid.columns,
         "sector_count": int(valid["sector"].nunique()) if "sector" in valid.columns else None,
         "sector_conflicting_companies": (
@@ -183,14 +203,21 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
         parts.append(block)
     panel = pd.concat(parts, ignore_index=True)
 
-    # Build a transparent equal-weighted market proxy from anonymised daily returns.
-    daily = prices.sort_values(["company_code", "date"]).copy()
-    daily["daily_return"] = daily.groupby("company_code")["close"].pct_change()
-    market_daily = daily.groupby("date")["daily_return"].mean().fillna(0.0).sort_index()
-    market_index = (1.0 + market_daily).cumprod()
-    market_forward = market_index.shift(-20) / market_index - 1.0
+    # Prefer the organiser index when supplied; otherwise use a disclosed equal-weighted proxy.
+    if "benchmark_close" in prices.columns:
+        benchmark_series = prices.groupby("date")["benchmark_close"].first().dropna().sort_index()
+        market_forward = benchmark_series.shift(-20) / benchmark_series - 1.0
+        benchmark_method = "Organiser-provided benchmark series"
+    else:
+        daily = prices.sort_values(["company_code", "date"]).copy()
+        daily["daily_return"] = daily.groupby("company_code")["close"].pct_change()
+        market_daily = daily.groupby("date")["daily_return"].mean().fillna(0.0).sort_index()
+        market_index = (1.0 + market_daily).cumprod()
+        market_forward = market_index.shift(-20) / market_index - 1.0
+        benchmark_method = "Equal-weighted anonymised-company market proxy"
     market_map = market_forward.to_dict()
     panel["market_forward_return"] = panel["date"].map(market_map)
+    panel.attrs["benchmark_method"] = benchmark_method
     panel["excess_return"] = (
         panel["company_forward_return"] - panel["market_forward_return"]
     )
@@ -326,7 +353,7 @@ def evaluate_and_forecast(
     return {
         "forecast_date": pd.Timestamp(latest_date).date().isoformat(),
         "horizon_sessions": 20,
-        "benchmark": "Equal-weighted anonymised-company market proxy (not an organiser index)",
+        "benchmark": panel.attrs.get("benchmark_method", "Equal-weighted anonymised-company market proxy"),
         "brier_score": brier,
         "baseline_brier": baseline_brier,
         "brier_skill_score": float(1 - brier / baseline_brier) if baseline_brier > 0 else None,
