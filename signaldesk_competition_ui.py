@@ -257,7 +257,13 @@ def render_competition_desk():
         if st.session_state.get("competition_citation_result"):
             citation_result = st.session_state["competition_citation_result"][0]
             st.metric("Citation status", citation_result["citation_status"])
-            st.caption(citation_result.get("note", "Exact source-passage check only."))
+            st.caption(citation_result.get("note", "Quote matching is not semantic verification."))
+            if citation_result.get("citation_checks"):
+                st.dataframe(
+                    pd.DataFrame(citation_result["citation_checks"]),
+                    use_container_width=True,
+                    hide_index=True,
+                )
     else:
         st.info("Citation checking is unavailable until the official source-document export is uploaded. Do not invent citations.")
 
