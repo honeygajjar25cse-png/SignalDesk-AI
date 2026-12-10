@@ -77,7 +77,7 @@ The model receives only compact context supplied by the app. User-provided docum
     python -m unittest discover -s tests -v
     python -m compileall -q .
 
-GitHub Actions additionally runs targeted Ruff linting and Bandit static security checks on competition-critical modules.
+GitHub Actions runs unit and app-startup tests, Python compilation, targeted Ruff linting, full-repository undefined-name checks, Bandit static security scanning and pip-audit dependency vulnerability checks.
 
 ## Competition scorecard mapping
 
