@@ -26,6 +26,7 @@ from signaldesk_evaluation import (
     score_manipulation_fixture, triage_claim_support,
 )
 from signaldesk_judge_audit import build_judge_readiness_audit
+from signaldesk_judge_command_centre import render_judge_command_centre
 from signaldesk_validation import audit_time_series, validate_chronological_split
 from signaldesk_judge_centre import render_judge_command_centre
 from signaldesk_evidence_bundle import build_judge_evidence_bundle
@@ -42,6 +43,8 @@ from tools.synthetic_test_data import (
 
 def render_competition_desk():
 
+
+    render_judge_command_centre()
 
     st.markdown("## SignalDesk AI — Competition Research Desk")
     st.caption("Point-in-time research using only the anonymised dataset supplied by the organisers.")
