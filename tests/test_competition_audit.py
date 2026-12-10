@@ -195,13 +195,13 @@ class SyntheticFixtureTests(unittest.TestCase):
         self.assertTrue(raw.attrs["synthetic_test_data"])
         self.assertIn("SYNTHETIC TEST DATA ONLY", SYNTHETIC_NOTICE)
         self.assertEqual(raw["company_code"].nunique(), 50)
-        self.assertEqual(raw["date"].nunique(), 160)
+        self.assertEqual(raw["date"].nunique(), 260)
 
         clean, profile = prepare_anonymised_prices(
             raw, "date", "company_code", "close", "volume", "sector"
         )
         self.assertEqual(profile["company_count"], 50)
-        self.assertEqual(profile["date_count"], 160)
+        self.assertEqual(profile["date_count"], 260)
         self.assertTrue(profile["volume_used"])
         self.assertTrue(profile["sector_used"])
         self.assertFalse(profile["official_benchmark_used"])
