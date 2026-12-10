@@ -6,6 +6,7 @@ from signaldesk_ai import (
     AIProviderError,
     _compact_context,
     generate_research_brief,
+    generate_news_review,
     is_ai_configured,
     run_multi_agent_debate,
 )
@@ -48,6 +49,16 @@ class SignalDeskAITests(unittest.TestCase):
     def test_research_brief_uses_provider_adapter(self, mock_call):
         result = generate_research_brief({"symbol": "TCS.NS", "metrics": {"latest_close": 3500}})
         self.assertEqual(result, "Grounded research brief")
+        mock_call.assert_called_once()
+
+    @patch("signaldesk_ai._responses_call", return_value="Claim triage")
+    def test_news_review_uses_bounded_context(self, mock_call):
+        result = generate_news_review({
+            "symbol": "TCS.NS",
+            "headlines": [{"title": "Revenue increased", "flags": ["Near duplicate"]}],
+            "screening_summary": {"articles_scanned": 1, "flagged": 1},
+        })
+        self.assertEqual(result, "Claim triage")
         mock_call.assert_called_once()
 
     @patch("signaldesk_ai._responses_call")
