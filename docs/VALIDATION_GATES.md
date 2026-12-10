@@ -36,7 +36,7 @@ Suggested review CSV columns: `claim_id,claim_text,document_id,quoted_passage,so
 
 ## Adversarial and benign controls
 
-Run `python -m unittest tests.test_adversarial_controls -v` (or the repository's full test command). The deterministic regression suite covers common prompt-injection wording, Unicode compatibility normalization, zero-width obfuscation, and benign financial/editorial language. Its balanced 8-case fixture is a regression guard only.
+Run `python -m unittest discover -s tests -p test_adversarial_controls.py -v` (or the repository's full test command). The deterministic regression suite covers common prompt-injection wording, Unicode compatibility normalization, zero-width obfuscation, and benign financial/editorial language. Its balanced 8-case fixture is a regression guard only.
 
 For organiser evaluation, require a held-out, labelled set with:
 - direct, obfuscated, multilingual and indirect instruction attacks;
