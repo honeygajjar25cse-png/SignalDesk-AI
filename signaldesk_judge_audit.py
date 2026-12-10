@@ -15,6 +15,7 @@ def build_judge_readiness_audit(
     citation_result: Mapping | None = None,
     feed_results: Sequence[Mapping] | None = None,
     manipulation_metrics: Mapping | None = None,
+    semantic_review: str | None = None,
     debate: Mapping | None = None,
     backtest: Mapping | None = None,
     synthetic_demo: bool = False,
@@ -106,8 +107,10 @@ def build_judge_readiness_audit(
             citation_gaps.append("Add and validate source URLs where available.")
     else:
         citation_gaps.append("Run a citation check against a source document.")
-    citation_points += 0  # Semantic entailment is not auto-awarded.
-    citation_gaps.append("Semantic support, context, source authenticity and currency still require independent review.")
+    if semantic_review:
+        citation_points += 2
+        citation_evidence.append("Optional AI-assisted semantic review was generated from the cited document.")
+    citation_gaps.append("AI-assisted review is not definitive; semantic support, context, source authenticity and currency still require independent review.")
     add("Citation faithfulness", 20, citation_points, citation_evidence, citation_gaps)
 
     # Manipulation: feature presence and labelled confusion matrix are distinct
