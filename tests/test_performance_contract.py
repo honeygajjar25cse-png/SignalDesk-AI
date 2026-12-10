@@ -1,0 +1,45 @@
+"""Regression checks for the app's bounded performance optimizations."""
+from pathlib import Path
+import unittest
+
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+README_PATH = Path(__file__).resolve().parents[1] / "README.md"
+
+
+class PerformanceContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = APP_PATH.read_text(encoding="utf-8")
+        cls.readme = README_PATH.read_text(encoding="utf-8")
+
+    def test_dashboard_quote_batch_is_cached_and_bounded(self):
+        self.assertIn(
+            "@st.cache_data(ttl=300, show_spinner=False)\ndef get_market_quote_batch",
+            self.app,
+        )
+        self.assertIn("worker_count = min(4, len(unique_symbols))", self.app)
+        self.assertIn("ThreadPoolExecutor(max_workers=worker_count)", self.app)
+
+    def test_dashboard_deduplicates_index_and_watchlist_symbols(self):
+        self.assertIn(
+            "dashboard_symbols = tuple(dict.fromkeys(",
+            self.app,
+        )
+        self.assertIn("dashboard_quotes.get(item[1]", self.app)
+        self.assertIn("dashboard_quotes.get(", self.app)
+
+    def test_walk_forward_forecast_is_cached_for_identical_inputs(self):
+        self.assertIn(
+            "@st.cache_data(ttl=3600, show_spinner=False)\ndef run_walk_forward_forecast",
+            self.app,
+        )
+
+    def test_readme_documents_performance_tradeoffs(self):
+        self.assertIn("maximum of four workers", self.readme)
+        self.assertIn("cached for one hour", self.readme)
+        self.assertIn("up to one hour", self.readme)
+
+
+if __name__ == "__main__":
+    unittest.main()
