@@ -37,13 +37,13 @@ Set SIGNALDESK_COMPETITION_MODE=false only to open the legacy research prototype
 
 ## Data and benchmark limitations
 
-The current competition forecasting engine expects a long-form price table with a date column, an anonymised company-code column and a positive closing-price column.
+The current competition forecasting engine expects a long-form price table with a date column, an anonymised company-code column and a positive closing-price column. Optional volume, sector and organiser benchmark-close columns can also be mapped.
 
 It uses 5/20/60-session momentum, rolling volatility and a moving-average gap, plus rolling volume z-score/ratio features when a sufficiently complete volume column is supplied. Sector metadata is preserved when supplied and is used for paper-portfolio sector limits. Training is chronological: a sample is eligible only after its full 20-session outcome has matured.
 
-**Important benchmark limitation:** until the organiser's exact index series and schema are supplied and mapped, the current engine uses an equal-weighted anonymised-company market proxy. It must not be represented as the official index. Before final judging, confirm whether the official dataset contains a benchmark series and adapt the target to the organiser's exact definition.
+**Important benchmark limitation:** until the organiser's exact index series and schema are supplied and mapped in the upload form, the engine uses an equal-weighted anonymised-company market proxy. It must not be represented as the official index. Before final judging, confirm whether the official dataset contains a benchmark series and adapt the target to the organiser's exact definition.
 
-The current upload flow accepts separate CSV exports for prices (with optional volume and sector columns), source documents, and news/social/macro feed items. Feed records may include an event_type and content field. If the organiser distributes a ZIP, workbook or different schema, convert it to the required CSV structure without altering company codes, shifted dates or values. Do not attempt to reverse anonymisation.
+The current upload flow accepts separate CSV exports for prices (with optional volume, sector and official benchmark-close columns), source documents, and news/social/macro feed items. Feed records may include an event_type and content field. If the organiser distributes a ZIP, workbook or different schema, convert it to the required CSV structure without altering company codes, shifted dates or values. Do not attempt to reverse anonymisation.
 
 ## Manipulation and citation safeguards
 
