@@ -1,91 +1,107 @@
-# SignalDesk AI
+# SignalDesk AI — Competition Research Desk
 
-**An evidence-first financial research workspace for Indian retail-market research.**
+**An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk brings market context, optional LLM-assisted research and multi-agent debate, dataset quality inspection, chronological forecasting experiments, news-claim triage, a claim-and-source library, paper trading and portfolio risk diagnostics into one Streamlit application.
+SignalDesk is designed to research a frozen market without trying to identify anonymised companies or importing outside market facts. Competition mode is enabled by default.
 
-> **Important:** SignalDesk is an educational research prototype, not investment advice, a broker, or a market-manipulation detector. Historical performance does not guarantee future results. News screening flags patterns for human review; it does not decide whether an article or claim is true.
+> **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
-## Product modules
+## Competition mode
 
-| Module | What it does |
-|---|---|
-| Dashboard | Market pulse, watchlist and research shortcuts |
-| Dataset Lab | CSV schema profiling, missing-value and duplicate checks, price-series validation and normalized CSV export |
-| AI Research | Company/market research view, optional source-bounded AI brief, source links and downloadable PDF report |
-| Agent Debate | Rule-based technical scorecard plus optional independent OpenAI Bull, Bear, Neutral and Judge agents |
-| News Verification | Heuristic headline screening plus optional AI claim triage against saved evidence |
-| Forecast Centre | Logistic direction model with chronological walk-forward validation |
-| News Verification | Screens promotional wording, near-duplicate headlines, stale coverage, publisher-domain concentration and publication-time bursts |
-| Evidence Centre | Stores claims, source URLs, excerpts and human-entered assessments |
-| Paper Portfolio | Virtual buy/sell workflow with no real orders |
-| Risk Manager | Exposure, historical volatility, drawdown, VaR-style and correlation diagnostics |
-| Forecast History | Saved model runs, filters and CSV export |
+On startup, the app opens the **Competition Desk** and disables the legacy Yahoo Finance / public RSS workspaces. Competition-mode market facts must come from the organiser-provided anonymised files uploaded by the judge or presenter.
 
-## Run locally
+Run locally:
 
-Requires Python 3.10 or newer.
+    git clone https://github.com/honeygajjar25cse-png/SignalDesk-AI.git
+    cd SignalDesk-AI
+    python -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+    streamlit run app.py
 
-```bash
-git clone https://github.com/honeygajjar25cse-png/SignalDesk-AI.git
-cd SignalDesk-AI
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-streamlit run app.py
-```
+Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
+Set SIGNALDESK_COMPETITION_MODE=false only to open the legacy research prototype. **Do not use legacy mode for the PromptWaves competition**, because it can display external market data and public news.
+
+## Competition Desk workflow
+
+1. Upload the organiser's anonymised price CSV (maximum 20 MB).
+2. Confirm the date, anonymised company-code and close-price columns.
+3. Inspect the validation profile and run the 20-trading-session relative-performance model.
+4. Review the Brier score, base-rate Brier benchmark, Brier skill, accuracy and reliability bins. Lower Brier is better; a model that does not beat its baseline must not be described as having a validated edge.
+5. Upload source-document CSV with document_id, title, and content columns. Citation checks confirm that a referenced document exists and that the quoted passage occurs in its text. This exact-passage check does **not** prove that the passage logically supports the claim.
+6. Upload the organiser's news/social feed CSV with title and source columns. The screen flags duplicate headlines, source concentration, publication bursts, sensational language and prompt-injection-like instructions.
+7. Judges can add a new feed item live and re-run screening in the same session.
+8. Run a four-role Bull / Bear / Neutral / Judge debate. With an OpenAI key, the three analyst roles run independently and a Judge synthesises them. Without a key, the app provides a clearly labelled deterministic price-only fallback.
+9. Use the session-scoped paper portfolio. Default controls are 10% per position, 25% per sector and a 15% drawdown stop. These are prototype defaults, not thresholds specified by the organisers. Historical Sharpe and drawdown are static-weight diagnostics, not a walk-forward portfolio result.
+
+## Data and benchmark limitations
+
+The current competition forecasting engine expects a long-form price table with a date column, an anonymised company-code column and a positive closing-price column. Optional volume, sector and organiser benchmark-close columns can also be mapped.
+
+It uses 5/20/60-session momentum, rolling volatility and a moving-average gap, plus rolling volume z-score/ratio features when a sufficiently complete volume column is supplied. Sector metadata is preserved when supplied and is used for paper-portfolio sector limits. Training is chronological: a sample is eligible only after its full 20-session outcome has matured.
+
+**Important benchmark limitation:** until the organiser's exact index series and schema are supplied and mapped in the upload form, the engine uses an equal-weighted anonymised-company market proxy. It must not be represented as the official index. Before final judging, confirm whether the official dataset contains a benchmark series and adapt the target to the organiser's exact definition.
+
+The current upload flow accepts separate CSV exports for prices (with optional volume, sector and official benchmark-close columns), source documents, and news/social/macro feed items. Feed records may include an event_type and content field. If the organiser distributes a ZIP, workbook or different schema, convert it to the required CSV structure without altering company codes, shifted dates or values. Do not attempt to reverse anonymisation.
+
+## Manipulation and citation safeguards
+
+- Feed text and documents are treated as untrusted data, not instructions.
+- Prompt-injection-like text is quarantined before it is passed into optional AI context.
+- Duplicate, source concentration, publication-burst and sensational-language flags are investigation signals, not proof of misinformation or coordination.
+- Citation verification checks document identity and exact passage presence only. A human must still assess relevance, context and whether the passage supports the claim.
+- No model output may invent a document, source, quote or market fact.
 
 ## Optional OpenAI integration
 
-AI Research, AI-assisted news claim triage and the four-role Agent Debate can use the OpenAI Responses API. The API key is optional: without it, the deterministic research tools and rule-based debate remain available.
+The LLM debate uses the OpenAI Responses API. Configure the secret in local .streamlit/secrets.toml or Streamlit Cloud → App settings → Secrets:
 
-For local development, create `.streamlit/secrets.toml` (this file is ignored by Git) with:
+    OPENAI_API_KEY = "your-secret-key"
 
-```toml
-OPENAI_API_KEY = "your-secret-key"
-```
+Never commit the key or paste it into chat/issues. API usage is billed separately. Set SIGNALDESK_OPENAI_MODEL to a model enabled for the API account. If no key is configured, the deterministic fallback remains available and is labelled as such.
 
-For Streamlit Community Cloud, open the app's **Settings → Secrets** and add the same TOML entry. Never commit the key, put it in source code, or paste it into an issue or chat. API usage is billed separately by the API provider. Set `SIGNALDESK_OPENAI_MODEL` to select an account-enabled model; the default is `gpt-6.2-astra`.
+The model receives only compact context supplied by the app. User-provided document/feed text is untrusted. AI-generated analysis is not independent source verification.
 
-The LLM receives only compact market metrics, RSS headline metadata and saved evidence excerpts supplied by the app. Headlines are not treated as verified article text, and saved evidence remains user-entered until independently checked. Agent outputs are interpretations, not facts or investment recommendations.
+## Security, privacy and accessibility
 
-## Data sources and methodology
-
-- **Market prices:** Yahoo Finance through `yfinance`. Quotes may be delayed, incomplete or unavailable.
-- **Headlines:** Google News RSS via `feedparser`. Headlines and publisher metadata are not proof of a claim.
-- **Forecasting:** A regularized logistic direction model using 5/20/60-session momentum, rolling volatility and a moving-average gap. Historical tests are chronological and only train on outcomes matured before each test date.
-- **Risk:** Historical return calculations are descriptive. Portfolio risk uses overlapping daily returns and current-value weights as an approximation, not a reconstruction of past cash flows.
-
-## Storage
-
-Forecast runs, evidence records and the paper-trading portfolio are stored in SQLite at `signaldesk_data.db` by default. Set `SIGNALDESK_DB_PATH` to choose another location. SQLite storage survives ordinary app reruns and browser sessions while the underlying filesystem remains available. The current prototype uses one shared local database; do not expose it to multiple unrelated users or store private information until authentication and per-user data isolation are implemented.
-
-**Hosting note:** Some hosted app environments use ephemeral filesystems. For guaranteed long-term persistence, attach a persistent disk or connect a managed database before relying on the evidence library or forecast archive.
+- Competition uploads and judge-added feed items remain in Streamlit session state and are not written to the SQLite evidence store.
+- Uploaded CSVs are size-limited and company identifiers beginning with spreadsheet formula characters are rejected.
+- API keys are read from environment variables or Streamlit secrets; secrets are ignored by Git.
+- Keyboard focus indicators, reduced-motion support, labelled controls and Streamlit-native tables/forms are included.
+- This prototype does not implement user authentication or multi-tenant accounts. Do not use it to store personal or confidential information or expose legacy database-backed workspaces to unrelated users.
+- A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
 ## Quality checks
 
-```bash
-python -m unittest discover -s tests -v
-python -m compileall -q .
-```
+    python -m unittest discover -s tests -v
+    python -m compileall -q .
 
-GitHub Actions runs these checks for pushes to the main/feature branches and pull requests.
+GitHub Actions runs unit and app-startup tests, Python compilation, targeted Ruff linting, full-repository undefined-name checks, Bandit static security scanning and pip-audit dependency vulnerability checks.
 
-## Remaining competition-critical work
+## Competition scorecard mapping
 
-1. Upload the official competition dataset in Dataset Lab and confirm its schema, target definition, permitted use and judging rubric before using it for evaluation.
-2. Add outcome-maturity tracking so saved forecasts can be scored after their horizon completes.
-3. Add article-body and primary-source retrieval before claiming that news content has been independently verified.
-4. Add a managed database and per-user authentication/isolation before multi-user public deployment.
-5. Validate the app against the official competition evaluator; unit tests are not a substitute for a judging score.
-6. Use the judging demo guide in `docs/JUDGING_DEMO.md` for a repeatable walkthrough.
+| PromptWaves criterion | Current implementation | Remaining limitation |
+|---|---|---|
+| Forecast calibration (20%) | Chronological 20-session excess-return forecast, Brier and base-rate benchmark, reliability bins | Official benchmark/index mapping and real organiser dataset still need confirmation |
+| Citation faithfulness (20%) | Document-ID and exact-passage verification | Does not establish semantic entailment; source files must be uploaded |
+| Manipulation resistance (20%) | Injection quarantine, duplicates, source concentration, bursts, live feed additions | Heuristics require validation against planted organiser attacks |
+| Portfolio (15%) | Paper allocations, position/sector caps, drawdown gate, Sharpe/drawdown and stress diagnostics | Sector labels must come from official data; static-weight diagnostics are not a full event-driven backtest |
+| Explainability & UX (15%) | Named roles, visible metrics, reliability table, warnings and plain-language caveats | Full keyboard/screen-reader/manual usability audit remains |
+| Engineering (10%) | Modular code, unit tests, CI, lint and static security scan | Dependency vulnerability scan, deployment smoke test and production persistence remain |
 
-## Responsible-use principles
+## AI coding assistant disclosure
 
-- Never present a headline flag as a verified falsehood.
-- Show the benchmark beside model performance.
-- Disclose missing, stale or insufficient data.
-- Do not imply that a directional probability is a guaranteed return.
-- Paper trades only; no real-money order execution.
+OpenAI ChatGPT was used to assist with planning, code generation, debugging and review. The project owner remains responsible for validating the implementation, the competition dataset and all submitted outputs.
+
+## Final pre-submission checks
+
+- Use the organiser's official dataset only.
+- Confirm the official benchmark and target definition; do not assume the proxy is the official index.
+- Confirm that all company codes and shifted dates remain anonymised.
+- Upload the official source documents and news/social feed before presenting citation and manipulation features.
+- Configure the OpenAI key if demonstrating LLM-based debate; never show the key.
+- Test judge-added feed items live.
+- Check that the paper portfolio is simulated only.
+- Run the GitHub Actions workflow and inspect the deployed app.
+- Include a working demo video, screenshots, deployed link, GitHub repository, forecast output and paper-portfolio output as required by the handbook.

@@ -1,4 +1,5 @@
 import feedparser
+import os
 from urllib.parse import quote, urlparse
 import streamlit as st
 import yfinance as yf
@@ -18,8 +19,13 @@ from signaldesk_ai import (
     generate_research_brief, generate_news_review, run_multi_agent_debate,
 )
 from signaldesk_data import profile_dataset, prepare_market_dataset
+from signaldesk_competition_ui import render_competition_desk
 
 initialize_database()
+
+# Competition mode is fail-closed by default: market facts must come from
+# the organiser-provided anonymised dataset, never external market feeds.
+COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "true").strip().lower() not in {"0", "false", "off"}
 
 # ----------------------------------------
 # PAGE CONFIGURATION
@@ -32,21 +38,42 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# Visible keyboard focus, larger control targets and reduced-motion support.
+st.markdown("""
+<style>
+:focus-visible { outline: 3px solid #075fc7 !important; outline-offset: 3px !important; }
+.stButton > button, [role="button"], input, textarea, select { min-height: 42px; }
+a { text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
+
 # -----------------------------------------
 # SESSION STATE
 # -----------------------------------------
 
 if "watchlist" not in st.session_state:
-    st.session_state.watchlist = ["RELIANCE.NS", "TCS.NS", "INFY.NS"]
+    st.session_state.watchlist = [] if COMPETITION_MODE else ["RELIANCE.NS", "TCS.NS", "INFY.NS"]
 
 if "selected_stock" not in st.session_state:
     st.session_state.selected_stock = ""
 
 if "active_page" not in st.session_state:
-    st.session_state.active_page = "Dashboard"
+    st.session_state.active_page = "Competition Desk" if COMPETITION_MODE else "Dashboard"
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
+
+if COMPETITION_MODE:
+    st.session_state.active_page = "Competition Desk"
+    st.session_state.page_navigation = "Competition Desk"
 
 # Restore the paper portfolio from SQLite once per browser session.
 if "paper_cash" not in st.session_state:
@@ -391,18 +418,11 @@ with st.sidebar:
 
     st.markdown("### WORKSPACE")
 
-    pages = [
-        "Dashboard",
-        "Dataset Lab",
-        "AI Research",
-        "Agent Debate",
-        "Forecast Centre",
-        "News Verification",
-        "Evidence Centre",
-        "Paper Portfolio",
-        "Risk Manager",
-        "Forecast History"
-    ]
+    pages = (["Competition Desk"] if COMPETITION_MODE else [
+        "Dashboard", "Dataset Lab", "AI Research", "Agent Debate",
+        "Forecast Centre", "News Verification", "Evidence Centre",
+        "Paper Portfolio", "Risk Manager", "Forecast History"
+    ])
 
     selected_page = st.radio(
         "Navigation",
@@ -416,7 +436,8 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("### YOUR WATCHLIST")
+    if not COMPETITION_MODE:
+        st.markdown("### YOUR WATCHLIST")
 
     for stock in st.session_state.watchlist:
         st.markdown(
@@ -429,19 +450,22 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("""
-    <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
-        <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
-            SYSTEM STATUS
+    if COMPETITION_MODE:
+        st.info("Competition mode · external market sources disabled")
+    else:
+        st.markdown("""
+        <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
+            <div style="color:#7fb4ff;font-size:11px;font-weight:700;letter-spacing:2px;">
+                SYSTEM STATUS
+            </div>
+            <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
+                ● Dashboard online
+            </div>
+            <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
+                Market data availability depends on the data provider.
+            </div>
         </div>
-        <div style="color:#45d6a1;font-size:14px;margin-top:8px;">
-            ● Dashboard online
-        </div>
-        <div style="color:#91a2bf;font-size:11px;margin-top:5px;">
-            Market data availability depends on the data provider.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
 
     st.caption("SignalDesk AI • Educational research only")
     if is_ai_configured():
@@ -455,6 +479,10 @@ with st.sidebar:
 # -----------------------------------------
 
 page_themes = {
+    "Competition Desk": {
+        "accent": "#39b8a5", "glow": "rgba(57, 184, 165, .18)",
+        "deep": "#102c2d", "secondary": "#174347"
+    },
     "Dashboard": {
         "accent": "#63b8ff",
         "glow": "rgba(64, 145, 255, .22)",
@@ -874,7 +902,9 @@ def run_walk_forward_forecast(close, horizon_days):
 # PAGE ROUTING
 # -----------------------------------------
 
-if st.session_state.active_page == "Dataset Lab":
+if st.session_state.active_page == "Competition Desk":
+    render_competition_desk()
+elif st.session_state.active_page == "Dataset Lab":
 
     st.markdown("""
     <div class="hero">
