@@ -1174,8 +1174,9 @@ if st.session_state.active_page == "AI Research":
                 if len(research_data.index) else "Not available"
             ),
         }
+        report_articles, _report_news_summary = screen_news_articles(research_articles)
         research_pdf = generate_research_pdf(
-            symbol, report_metrics, research_articles,
+            symbol, report_metrics, report_articles,
             evidence_for_symbol, latest_forecast,
         )
         st.download_button(
@@ -1795,6 +1796,18 @@ elif st.session_state.active_page == "News Verification":
                 f"Publication burst detected: {'Yes' if screening_summary['publication_burst_detected'] else 'No'}. "
                 "These are observable pattern indicators, not a credibility score or proof of coordination."
             )
+
+            if len(reviewed_articles) >= 4 and screening_summary["top_domain_share"] >= 0.5:
+                st.warning(
+                    f"Source concentration alert: {screening_summary['top_domain']} "
+                    f"accounts for {screening_summary['top_domain_share'] * 100:.0f}% "
+                    "of scanned stories. Seek independent primary and secondary sources."
+                )
+            if screening_summary["publication_burst_detected"]:
+                st.warning(
+                    "Publication burst alert: several stories appeared within 24 hours. "
+                    "This can reflect breaking news or coordinated amplification; investigate before concluding."
+                )
 
             st.markdown("---")
             st.subheader("📊 Screening summary")
