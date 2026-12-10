@@ -102,7 +102,7 @@ The model receives only compact context supplied by the app. User-provided docum
 
 ## Real-browser judge workflow test
 
-The development requirements include Playwright. CI launches Chromium and exercises the Competition Desk synthetic demo, judge evidence display, ZIP download/manifest privacy flags, and demo reset. Run locally with `pip install -r requirements-dev.txt`, `python -m playwright install chromium`, and `python -m unittest discover -s tests -p test_browser_e2e.py -v`. This is functional browser coverage, not a WCAG certification or proof that the public deployment is current.
+The development requirements include Playwright. CI launches Chromium and exercises the Competition Desk synthetic demo, judge evidence display, ZIP download/manifest privacy flags, and demo reset. Run locally with `pip install -r requirements-dev.txt`, `python -m playwright install chromium`, and `python -m unittest discover -s tests -p e2e_judge_workflow.py -v`. This is functional browser coverage, not a WCAG certification or proof that the public deployment is current.
 
 ## Quality checks
 
