@@ -120,6 +120,8 @@ def find_duplicate_claim(
     threshold: float = 0.88,
 ) -> dict[str, Any] | None:
     """Find a near-duplicate claim; return the best match above threshold."""
+    if isinstance(threshold, bool):
+        raise ValueError("threshold must be a finite number between 0 and 1.")
     try:
         minimum_similarity = float(threshold)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -225,7 +227,7 @@ def screen_claim(
         "screening_label": screening_label,
         "flags": flags,
         "duplicate": duplicate,
-        "source_url_format_valid": url_ok if source_url.strip() else False,
+        "source_url_format_valid": url_ok if clean_url else False,
         "source_url_note": url_message,
         "screened_claim": clean_claim,
         "disclaimer": (
@@ -246,6 +248,8 @@ def analyze_headline_clusters(
     Cross-source repetition can result from syndication or a shared release;
     it is a verification prompt, never proof of coordinated manipulation.
     """
+    if isinstance(similarity_threshold, bool):
+        raise ValueError("similarity_threshold must be between 0.5 and 1.0")
     try:
         threshold = float(similarity_threshold)
         source_minimum = int(min_distinct_sources)
