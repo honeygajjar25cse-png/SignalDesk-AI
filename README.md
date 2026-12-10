@@ -138,7 +138,7 @@ On Windows, activate the environment with:
 
 ## Run the tests
 
-Evidence screening, Gemini response handling, SQLite workspace isolation and paper-trade risk rules have standard-library unit tests:
+Evidence screening and public-URL validation, Gemini citation provenance, market-symbol validation, forecast calibration/leakage helpers, SQLite workspace isolation, paper buy/sell risk rules, accessibility contrast contracts and security input handling have automated tests:
 
 ```bash
 python -m unittest discover -s tests -v
