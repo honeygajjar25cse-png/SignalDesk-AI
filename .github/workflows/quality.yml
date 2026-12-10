@@ -32,4 +32,4 @@ jobs:
       - name: Run unit tests
         run: |
           coverage run --branch -m unittest discover -s tests -v
-          coverage report --include="ai_agents.py,forecast_metrics.py,forecast_model.py,market_data.py,input_validation.py,intelligence_engine.py,risk_engine.py,storage.py" --fail-under=70
+          coverage report --include="ai_agents.py,forecast_metrics.py,forecast_model.py,market_data.py,input_validation.py,intelligence_engine.py,risk_engine.py,storage.py" --fail-under=85
