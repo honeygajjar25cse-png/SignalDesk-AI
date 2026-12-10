@@ -89,7 +89,7 @@ def render_competition_desk():
         st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
         st.session_state.pop("competition_feed_fingerprint", None)
         st.session_state.pop("competition_screened_feed_fingerprint", None)
-        st.session_state.pop("competition_debate", None)
+        st.session_state.pop("competition_semantic_review", None)
         st.session_state.pop("competition_manipulation_metrics", None)
         st.session_state.pop("competition_walk_forward_error", None)
         st.session_state["competition_paper_positions"] = {}
