@@ -29,6 +29,8 @@ The Competition Desk includes **Load interactive synthetic judge demo**. It load
 
 The banner explicitly identifies this as synthetic test data. Its metrics are for demonstrating software behavior only and must never be represented as PromptWaves data, official benchmark performance or competition evidence. Use **Clear demo** to reset the demonstration session before loading real organiser files.
 
+The demo preloads a reproducible forecast, walk-forward portfolio run, a matched example citation, and a feed with labelled benign/duplicate/injection examples. These appear immediately after the demo loads so a reviewer can inspect outputs before running the optional AI debate. The **AI Judge readiness — evidence audit** section reports only whether evidence artifacts are present and what remains missing. Its 0–100 evidence-coverage points are **not** a predicted competition score, a quality score, or a leaderboard rank. The audit deliberately reserves credit for unavailable organiser benchmarks, organiser-labelled attacks, semantic source review and live deployment validation.
+
 ## Competition Desk workflow
 
 1. Upload the organiser's anonymised price CSV (maximum 20 MB).
