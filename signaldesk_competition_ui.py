@@ -77,12 +77,15 @@ def render_competition_desk():
                     sector_default = optional_columns.index(suggested["sector"]) if suggested["sector"] in optional_columns else 0
                     volume_choice = st.selectbox("Volume column (optional)", optional_columns, index=volume_default)
                     sector_choice = st.selectbox("Sector column (optional)", optional_columns, index=sector_default)
+                    benchmark_default = optional_columns.index(suggested["benchmark"]) if suggested["benchmark"] in optional_columns else 0
+                    benchmark_choice = st.selectbox("Official benchmark close column (optional)", optional_columns, index=benchmark_default)
                     load_prices = st.form_submit_button("Validate organiser dataset", use_container_width=True)
                 if load_prices:
                     clean_prices, profile = prepare_anonymised_prices(
                         price_frame, date_col, company_col, close_col,
                         None if volume_choice == "(Not included)" else volume_choice,
                         None if sector_choice == "(Not included)" else sector_choice,
+                        None if benchmark_choice == "(Not included)" else benchmark_choice,
                     )
                     st.session_state["competition_prices"] = clean_prices
                     st.session_state["competition_profile"] = profile
@@ -109,6 +112,11 @@ def render_competition_desk():
             f'Volume features: {"enabled" if profile["volume_used"] else "not available"} · '
             f'Sector metadata: {"enabled" if profile["sector_used"] else "not available"}'
         )
+        if not profile["official_benchmark_used"]:
+            st.warning(
+                "No organiser benchmark column was mapped. Forecasts currently use an equal-weighted anonymised-company proxy; "
+                "do not describe this as the official index."
+            )
         if profile["sector_conflicting_companies"]:
             st.warning(
                 f'{profile["sector_conflicting_companies"]} anonymised company codes have conflicting sector labels. '
