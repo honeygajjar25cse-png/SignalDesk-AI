@@ -6,7 +6,7 @@ import pandas as pd
 
 
 ALIASES = {
-    "date": {"date", "datetime", "timestamp", "tradingdate", "date_time", "time"},
+    "date": {"date", "datetime", "timestamp", "tradedate", "tradingdate", "date_time", "time"},
     "symbol": {"symbol", "ticker", "tickersymbol", "security", "instrument"},
     "close": {"close", "adjclose", "adjustedclose", "closingprice", "price", "last"},
 }
