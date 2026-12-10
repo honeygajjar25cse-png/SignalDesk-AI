@@ -80,6 +80,8 @@ The model receives only compact context supplied by the app. User-provided docum
 - Uploaded CSVs are size-limited and company identifiers beginning with spreadsheet formula characters are rejected.
 - API keys are read from environment variables or Streamlit secrets; secrets are ignored by Git.
 - Keyboard focus indicators, reduced-motion support, labelled controls and Streamlit-native tables/forms are included.
+- RSS headline, publisher and publication-date fields are HTML-escaped before rendering; article links are restricted to absolute HTTP(S) URLs without embedded credentials. Invalid links are shown as unavailable rather than rendered.
+- With `SIGNALDESK_COMPETITION_MODE=true` (the default), the sidebar exposes only Competition Desk and stale/direct navigation to legacy public-market workspaces is forced back to Competition Desk. Set the flag to `false` only for a separate, non-competition research deployment.
 - This prototype does not implement user authentication or multi-tenant accounts. Do not use it to store personal or confidential information or expose legacy database-backed workspaces to unrelated users.
 - A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
