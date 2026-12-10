@@ -55,7 +55,7 @@ The app now defaults to `SIGNALDESK_COMPETITION_MODE=true` so a public judging d
 
 The legacy Research Desk SQLite store is partitioned by an opaque, server-generated Streamlit browser-session namespace. The namespace is hashed before it is used in a database filename. Forecast history, evidence records and paper-portfolio state are therefore stored in separate SQLite files for separate active browser sessions. Regression tests verify that one session cannot read another session's test records through the storage API.
 
-This is session isolation, **not authentication**. It does not provide account identity, role-based access control, durable cross-device identity, managed encryption or production-grade retention. A new browser session may not recover its prior database. Before adding persistent accounts or confidential data, integrate a real authentication provider and a managed multi-tenant database with server-enforced authorization.
+This is session isolation, **not authentication**. It does not provide account identity, role-based access control, durable cross-device identity, managed encryption or production-grade retention. A new browser session may not recover its prior database. The pre-existing unscoped `signaldesk_data.db` is not migrated into any session; an operator should back it up and securely retire it after confirming no required records remain. Before adding persistent accounts or confidential data, integrate a real authentication provider and a managed multi-tenant database with server-enforced authorization.
 
 **Repository status:** implemented with regression tests. **Live deployment status:** still requires a browser check to confirm the deployed environment uses the latest commit and keeps competition-only mode enabled.
 
