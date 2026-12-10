@@ -2,7 +2,7 @@
 
 **An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The Competition Desk opens first for judges, while the full Research Desk remains available in the sidebar; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
+SignalDesk includes a dedicated Competition Desk and a separate full Research Desk. Public deployments default to strict Competition-only navigation; the full Research Desk is available only when explicitly enabled for a trusted local environment.
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
@@ -12,7 +12,7 @@ See [`docs/VALIDATION_GATES.md`](docs/VALIDATION_GATES.md) for the official benc
 
 ## Competition mode
 
-Select **Competition Desk** from the full sidebar to work with organiser-provided anonymised files. For a dedicated judging deployment, set `SIGNALDESK_COMPETITION_MODE=true`; this fail-closed mode opens only Competition Desk and disables external-market and public-news workspaces.
+Competition-only mode is enabled by default. It exposes only Competition Desk and disables external-market and public-news workspaces. Set `SIGNALDESK_COMPETITION_MODE=false` only when intentionally running the full Research Desk in a trusted local environment.
 
 Run locally:
 
@@ -25,7 +25,7 @@ Run locally:
 
 Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-The Competition Desk is the first page on a fresh session, and all Research Desk pages remain available unless `SIGNALDESK_COMPETITION_MODE=true` is set in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
+The Competition Desk is the only page exposed on a fresh public session by default. The full Research Desk requires an explicit `SIGNALDESK_COMPETITION_MODE=false` override and should not be enabled on a shared public judging deployment.
 
 ### One-click judge demonstration
 
@@ -90,12 +90,14 @@ The model receives only compact context supplied by the app. User-provided docum
 ## Security, privacy and accessibility
 
 - Competition uploads and judge-added feed items remain in Streamlit session state and are not written to the SQLite evidence store.
+- Legacy Research Desk SQLite records (forecasts, evidence and paper portfolio) are stored in a separate database file for each opaque Streamlit browser session. The namespace is generated server-side and hashed before it is used in the database filename. Concurrent browser sessions therefore do not read or overwrite one another's SQLite records through the app.
+- This is browser-session isolation, not account authentication or durable user identity. A new browser session may not recover the previous session's Research Desk history; use a proper authenticated multi-tenant database before offering account-level persistence.
 - Uploaded CSVs are size-limited and company identifiers beginning with spreadsheet formula characters are rejected.
 - API keys are read from environment variables or Streamlit secrets; secrets are ignored by Git.
 - Keyboard focus indicators, reduced-motion support, labelled controls and Streamlit-native tables/forms are included.
 - RSS headline, publisher and publication-date fields are HTML-escaped before rendering; article links are restricted to absolute HTTP(S) URLs without embedded credentials. Invalid links are shown as unavailable rather than rendered.
-- With `SIGNALDESK_COMPETITION_MODE=true`, the sidebar exposes only Competition Desk and stale/direct navigation to public-market workspaces is forced back to Competition Desk. The default (`false`) opens the full Research Desk while keeping the Competition Desk available as a separate workspace.
-- This prototype does not implement user authentication or multi-tenant accounts. Do not use it to store personal or confidential information or expose legacy database-backed workspaces to unrelated users.
+- With `SIGNALDESK_COMPETITION_MODE=true` (the default), the sidebar exposes only Competition Desk and stale/direct navigation to public-market workspaces is forced back to Competition Desk. The full Research Desk requires the explicit `false` override.
+- This prototype does not implement user authentication or account-level multi-tenant identity. Session-scoped storage prevents cross-session SQLite access through the application, but does not replace authentication, authorization, encrypted managed storage or a production retention policy. Do not store personal or confidential information.
 - A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
 ## Quality checks
