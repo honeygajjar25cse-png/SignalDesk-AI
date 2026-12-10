@@ -1,6 +1,7 @@
 """Regression tests for competition data, evidence and portfolio guardrails."""
 import unittest
 
+import numpy as np
 import pandas as pd
 
 from signaldesk_competition import (
@@ -29,6 +30,7 @@ class CompetitionTests(unittest.TestCase):
         normalized, profile = prepare_anonymised_prices(frame, "Date", "Company Code", "Close")
         self.assertEqual(profile["company_count"], 8)
         self.assertEqual(profile["valid_rows"], len(frame))
+        self.assertEqual(set(normalized.columns), {"date", "company_code", "close"})
 
     def test_formula_like_company_codes_are_rejected(self):
         frame = self.make_prices()
@@ -36,7 +38,6 @@ class CompetitionTests(unittest.TestCase):
         clean, profile = prepare_anonymised_prices(frame, "Date", "Company Code", "Close")
         self.assertEqual(profile["invalid_company_codes"], 1)
         self.assertNotIn("=HYPERLINK(1)", clean["company_code"].tolist())
-        self.assertEqual(set(normalized.columns), {"date", "company_code", "close"})
 
     def test_invalid_or_short_data_fails_closed(self):
         with self.assertRaises(CompetitionDataError):
