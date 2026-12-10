@@ -8,6 +8,7 @@ from signaldesk_engine import (
     initialize_database, save_evidence, load_evidence,
     delete_evidence, clear_evidence, save_forecast, load_forecasts,
     screen_news_articles, calculate_return_metrics,
+    load_portfolio, save_portfolio, is_valid_source_url,
 )
 
 class SignalDeskEngineTests(unittest.TestCase):
@@ -62,8 +63,25 @@ class SignalDeskEngineTests(unittest.TestCase):
     def test_return_metrics_are_finite_and_drawdown_non_positive(self):
         metrics = calculate_return_metrics(pd.Series([100.0, 110.0, 105.0, 120.0, 115.0]))
         self.assertGreater(metrics["observations"], 0)
-        self.assertLessEqual(metrics["max_drawdown"], 0)
+        self.assertAlmostEqual(metrics["max_drawdown"], -0.0454545454, places=6)
         self.assertTrue(pd.notna(metrics["annualized_volatility"]))
+
+    def test_paper_portfolio_persists(self):
+        default = load_portfolio()
+        self.assertEqual(default["cash"], 1_000_000.0)
+        state = {
+            "cash": 875_000.0,
+            "positions": {"TCS.NS": {"quantity": 5, "average_price": 2500.0}},
+            "transactions": [{"Action": "BUY", "Symbol": "TCS.NS", "Quantity": 5}],
+        }
+        save_portfolio(state["cash"], state["positions"], state["transactions"])
+        self.assertEqual(load_portfolio(), state)
+
+    def test_source_url_validation(self):
+        self.assertTrue(is_valid_source_url("https://example.com/report"))
+        self.assertTrue(is_valid_source_url("http://example.com"))
+        self.assertFalse(is_valid_source_url("javascript:alert(1)"))
+        self.assertFalse(is_valid_source_url("https:///missing-host"))
 
     def test_clear_evidence(self):
         save_evidence({"claim": "A", "source_title": "B", "source_url": "https://example.com",
