@@ -234,6 +234,10 @@ def render_competition_desk():
             b.metric("Raw Brier", f'{result.get("raw_brier_score", result["brier_score"]):.4f}')
             c.metric("Baseline Brier", f'{result["baseline_brier"]:.4f}')
             d.metric("Out-of-sample cases", f'{result["test_count"]:,}')
+            q1, q2, q3 = st.columns(3)
+            q1.metric("Log loss", f'{result.get("log_loss", float("nan")):.4f}')
+            q2.metric("ROC AUC", "N/A" if result.get("roc_auc") is None else f'{result["roc_auc"]:.3f}')
+            q3.metric("Expected calibration error", "N/A" if result.get("expected_calibration_error") is None else f'{result["expected_calibration_error"]:.3f}')
             st.caption(
                 f'Probability calibration: {result.get("calibration_method", "Not reported")} · '
                 f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
@@ -250,7 +254,9 @@ def render_competition_desk():
             else:
                 st.warning("The model did not beat the base-rate benchmark. Do not present it as a validated edge.")
             st.write(f'**Forecast date:** {result["forecast_date"]} · **Horizon:** 20 trading sessions')
-            st.write(f"**Target:** probability of outperforming {result['benchmark']}.")
+            st.write(f"**Target:** {result.get('target_definition', 'Outperformance over the selected benchmark over 20 trading sessions.')}")
+            st.caption(result.get("evaluation_protocol", "Chronological out-of-sample evaluation."))
+            st.caption(result.get("sample_dependence_warning", "Test cases may be dependent; do not interpret them as independent observations."))
             st.caption(result["interpretation"])
             st.info(
                 "How to read this: lower Brier is better. Brier skill above zero means "
@@ -490,7 +496,7 @@ def render_competition_desk():
             if result is not None:
                 match = result["predictions"][result["predictions"]["company_code"] == chosen_company]
                 if not match.empty:
-                    probability = float(match.iloc[0]["probability_to_beat_market_proxy"])
+                    probability = float(match.iloc[0]["probability_to_outperform_benchmark"])
             source_counts = pd.Series([
                 str(item.get("source", "unknown")) for item in feed_results
             ]).value_counts() if feed_results else pd.Series(dtype=int)
