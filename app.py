@@ -248,8 +248,8 @@ section[data-testid="stSidebar"] * {
     margin-top: 5px;
 }
 
-.positive { color: #39d6a0; }
-.negative { color: #ff7185; }
+.positive { color: #146c43; }
+.negative { color: #a61b1b; }
 .neutral { color: #a7b5cc; }
 
 .panel {
@@ -833,7 +833,7 @@ section[data-testid="stSidebar"] * {
 }
 .brand-sub,
 .mini-label {
-    color: #718096 !important;
+    color: #52647b !important;
 }
 .hero {
     background:
@@ -864,7 +864,7 @@ section[data-testid="stSidebar"] * {
 .metric-name,
 .panel-subtitle,
 .stock-note {
-    color: #718096 !important;
+    color: #52647b !important;
 }
 .metric-value,
 .panel-title,
@@ -873,7 +873,7 @@ section[data-testid="stSidebar"] * {
 }
 .metric-change.neutral,
 .neutral {
-    color: #718096 !important;
+    color: #52647b !important;
 }
 .stTextInput input,
 .stTextArea textarea,
@@ -994,15 +994,15 @@ st.markdown("""
 }
 div[data-testid="stExpander"] { border: 1px solid #e2e9f2; border-radius: 14px; background: #fff; }
 div[data-testid="stDataFrame"] { border: 1px solid #e2e9f2; border-radius: 14px; overflow: hidden; }
-.signal-kicker { color: #4779b9; font-size: 11px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+.signal-kicker { color: #174ea6; font-size: 11px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
 .signal-pill { display: inline-block; padding: 7px 11px; border: 1px solid #dce7f5; border-radius: 999px; background: rgba(255,255,255,.78); color: #385574; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .signal-stat { background: #fff; border: 1px solid #e3eaf3; border-radius: 16px; padding: 16px 17px; min-height: 100px; box-shadow: 0 8px 22px rgba(36,58,86,.04); }
 .signal-stat strong { display:block; color:#1d2d43; font-size:19px; letter-spacing:-.03em; margin:7px 0 3px; }
-.signal-stat span { color:#718096; font-size:11px; line-height:1.5; }
+.signal-stat span { color:#52647b; font-size:11px; line-height:1.5; }
 .workflow-card { background:#fff; border:1px solid #e2e9f2; border-radius:16px; padding:17px; min-height:150px; box-shadow:0 7px 20px rgba(36,58,86,.04); }
-.workflow-card .step { color:#4779b9; font-size:10px; font-weight:800; letter-spacing:.15em; }
+.workflow-card .step { color:#174ea6; font-size:10px; font-weight:800; letter-spacing:.15em; }
 .workflow-card h4 { color:#1d2d43; font-size:15px; margin:9px 0 6px; }
-.workflow-card p { color:#718096; font-size:12px; line-height:1.6; margin:0; }
+.workflow-card p { color:#52647b; font-size:12px; line-height:1.6; margin:0; }
 .sidebar-brand-mark { width:34px; height:34px; display:inline-flex; align-items:center; justify-content:center; border-radius:11px; background:linear-gradient(135deg,#397ed5,#8b72e8); color:white; font-weight:900; margin-right:9px; }
 .footer { line-height:1.8; }
 @media (max-width: 760px) {
@@ -1054,13 +1054,23 @@ st.markdown("""
 .stApp [data-testid="stExpander"] summary {
     color: var(--a11y-text-secondary) !important;
 }
-.stApp a,
+.stApp a {
+    color: var(--a11y-link) !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
 .stApp .hero-kicker,
 .stApp .signal-kicker,
 .stApp .workflow-card .step {
     color: var(--a11y-link) !important;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration: none !important;
+}
+.stApp .positive { color: var(--a11y-success) !important; }
+.stApp .negative { color: var(--a11y-danger) !important; }
+.stApp .neutral { color: var(--a11y-text-secondary) !important; }
+.stApp .sidebar-brand-mark {
+    background: #eaf2ff !important;
+    color: var(--a11y-link) !important;
 }
 
 /* Sidebar and all white/light information cards use dark readable text. */
@@ -1384,13 +1394,13 @@ if st.session_state.active_page == "AI Research":
         # SIMPLE TECHNICAL SIGNAL
         if latest > sma20 and (sma50 is None or latest > sma50):
             technical_view = "Positive technical trend"
-            technical_color = "#39d6a0"
+            technical_color = "#146c43"
         elif latest < sma20 and (sma50 is None or latest < sma50):
             technical_view = "Negative technical trend"
-            technical_color = "#ff7185"
+            technical_color = "#a61b1b"
         else:
             technical_view = "Mixed technical trend"
-            technical_color = "#f3c66b"
+            technical_color = "#8a4b08"
 
         st.markdown('<h2 class="section-heading">◈ Company market snapshot</h2>',
                     unsafe_allow_html=True)
@@ -1782,15 +1792,15 @@ elif st.session_state.active_page == "Agent Debate":
             # JUDGE AGENT
             if bull_score > bear_score:
                 verdict = "BULLISH"
-                verdict_color = "#39d6a0"
+                verdict_color = "#146c43"
                 verdict_reason = "More of the selected technical indicators support a positive trend."
             elif bear_score > bull_score:
                 verdict = "BEARISH"
-                verdict_color = "#ff7185"
+                verdict_color = "#a61b1b"
                 verdict_reason = "More of the selected technical indicators support a negative trend."
             else:
                 verdict = "NEUTRAL"
-                verdict_color = "#f3c66b"
+                verdict_color = "#8a4b08"
                 verdict_reason = "The selected indicators do not show a clear directional advantage."
 
             # Debate confidence is not a calibrated probability.
@@ -1811,9 +1821,9 @@ elif st.session_state.active_page == "Agent Debate":
             agent_cols = st.columns(4)
 
             agents = [
-                ("🐂", "BULL PERSPECTIVE", "Highlights positive technical signals", "#39d6a0"),
-                ("🐻", "BEAR PERSPECTIVE", "Challenges the positive thesis", "#ff7185"),
-                ("⚖️", "NEUTRAL REVIEW", "Surfaces context and limitations", "#f3c66b"),
+                ("🐂", "BULL PERSPECTIVE", "Highlights positive technical signals", "#146c43"),
+                ("🐻", "BEAR PERSPECTIVE", "Challenges the positive thesis", "#a61b1b"),
+                ("⚖️", "NEUTRAL REVIEW", "Surfaces context and limitations", "#8a4b08"),
                 ("👑", "RULE-BASED JUDGE", "Summarises the competing signals", "#9c8bff")
             ]
 
@@ -1829,7 +1839,7 @@ elif st.session_state.active_page == "Agent Debate":
                         <div class="panel-subtitle" style="margin-top:8px;">
                             {agent[2]}
                         </div>
-                        <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
+                        <div style="color:#146c43;font-size:11px;margin-top:12px;">
                             ● RULE-BASED ANALYSIS
                         </div>
                     </div>
@@ -1849,7 +1859,7 @@ elif st.session_state.active_page == "Agent Debate":
             with tab1:
                 st.markdown("""
                 <div class="panel">
-                    <div class="panel-title" style="color:#39d6a0;">
+                    <div class="panel-title" style="color:#146c43;">
                         The Bull Agent's perspective
                     </div>
                     <div class="panel-subtitle">
@@ -1865,7 +1875,7 @@ elif st.session_state.active_page == "Agent Debate":
             with tab2:
                 st.markdown("""
                 <div class="panel">
-                    <div class="panel-title" style="color:#ff7185;">
+                    <div class="panel-title" style="color:#a61b1b;">
                         The Bear Agent's perspective
                     </div>
                     <div class="panel-subtitle">
@@ -1881,7 +1891,7 @@ elif st.session_state.active_page == "Agent Debate":
             with tab3:
                 st.markdown("""
                 <div class="panel">
-                    <div class="panel-title" style="color:#f3c66b;">
+                    <div class="panel-title" style="color:#8a4b08;">
                         The Neutral Agent's perspective
                     </div>
                     <div class="panel-subtitle">
@@ -2151,11 +2161,11 @@ elif st.session_state.active_page == "Forecast Centre":
             latest = float(close.iloc[-1])
             probability_up = results["probability_up"]
             if probability_up >= 0.55:
-                direction, direction_color = "BULLISH", "#39d6a0"
+                direction, direction_color = "BULLISH", "#146c43"
             elif probability_up <= 0.45:
-                direction, direction_color = "BEARISH", "#ff7185"
+                direction, direction_color = "BEARISH", "#a61b1b"
             else:
-                direction, direction_color = "UNCERTAIN", "#f3c66b"
+                direction, direction_color = "UNCERTAIN", "#8a4b08"
 
             st.markdown('<h2 class="section-heading">🔮 Current forecast</h2>', unsafe_allow_html=True)
             a, b, c, d = st.columns(4)
@@ -2356,7 +2366,8 @@ elif st.session_state.active_page == "Forecast History":
             history_df["realized_return_pct"] = history_df["realized_return_pct"].map(lambda value: f"{value:.2f}%" if pd.notna(value) else "—")
         if "realized_brier" in history_df:
             history_df["realized_brier"] = history_df["realized_brier"].map(lambda value: f"{value:.3f}" if pd.notna(value) else "—")
-        st.dataframe(history_df, use_container_width=True, hide_index=True)
+        st.caption("Forecast history table: each row records a saved prediction and its matured outcome, when available.")
+        st.table(history_df)
         st.caption("A forecast is scored only after its complete trading-session horizon is available. Outcome checks use subsequent adjusted closing prices from Yahoo Finance.")
         if st.button("Clear session forecast log", type="secondary"):
             st.session_state.forecast_history = []
@@ -3232,11 +3243,8 @@ elif st.session_state.active_page == "Paper Portfolio":
 
         holdings_df = pd.DataFrame(portfolio_rows)
 
-        st.dataframe(
-            holdings_df,
-            use_container_width=True,
-            hide_index=True
-        )
+        st.caption("Holdings table: symbols, quantities, average costs and current paper-position values.")
+        st.table(holdings_df)
 
         st.subheader("📈 Portfolio Allocation")
 
@@ -3276,11 +3284,8 @@ elif st.session_state.active_page == "Paper Portfolio":
 
         transaction_df = pd.DataFrame(transactions)
 
-        st.dataframe(
-            transaction_df,
-            use_container_width=True,
-            hide_index=True
-        )
+        st.caption("Transaction table: the recorded simulated buys and sells in this paper portfolio.")
+        st.table(transaction_df)
 
     else:
 
@@ -3489,11 +3494,8 @@ elif st.session_state.active_page == "Risk Manager":
             - risk_df["Quantity"] * risk_df["Average Price"]
         )
 
-        st.dataframe(
-            risk_df.round(2),
-            use_container_width=True,
-            hide_index=True
-        )
+        st.caption("Risk table: position values, costs and estimated exposure used in the portfolio risk review.")
+        st.table(risk_df.round(2))
 
         # Concentration warnings
         st.subheader("⚠️ Concentration Checks")
@@ -3526,7 +3528,8 @@ elif st.session_state.active_page == "Risk Manager":
             sector_summary["Market Value"] / total_value * 100 if total_value else 0
         )
         st.subheader("🏷️ Sector Exposure")
-        st.dataframe(sector_summary.round(2), use_container_width=True)
+        st.caption("Sector exposure table: estimated portfolio value and percentage by manually assigned sector.")
+        st.table(sector_summary.round(2))
         for sector_name, sector_row in sector_summary.iterrows():
             if sector_row["Exposure (%)"] > max_sector_exposure:
                 st.error(
@@ -3755,7 +3758,7 @@ st.markdown(f"""
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 18px;">
     <div>
         <div class="signal-kicker">SIGNALDESK AI / RESEARCH WORKSPACE</div>
-        <div style="font-size:13px;color:#718096;margin-top:5px;">{now} · Evidence before conviction</div>
+        <div style="font-size:13px;color:#52647b;margin-top:5px;">{now} · Evidence before conviction</div>
     </div>
     <span class="signal-pill">✦ EVIDENCE-FIRST INTELLIGENCE</span>
 </div>
