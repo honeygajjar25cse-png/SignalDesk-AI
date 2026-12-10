@@ -71,18 +71,61 @@ class AccessibilityContractTests(unittest.TestCase):
         ]
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
-    def test_secondary_text_and_links_meet_light_workspace_contrast(self):
-        # The final interface override is light; verify page, panel and sidebar surfaces.
-        for background_hex in ("#f4f7fb", "#ffffff", "#f7faff"):
-            background = self._relative_luminance(background_hex)
-            for foreground_hex in ("#52647b", "#174ea6"):
-                foreground = self._relative_luminance(foreground_hex)
-                lighter, darker = max(background, foreground), min(background, foreground)
-                ratio = (lighter + 0.05) / (darker + 0.05)
-                self.assertGreaterEqual(
-                    ratio, 4.5,
-                    f"{foreground_hex} on {background_hex}: {ratio:.2f}:1 is below 4.5:1.",
-                )
+    def _assert_contrast(self, foreground_hex, background_hex, minimum=4.5):
+        foreground = self._relative_luminance(foreground_hex)
+        background = self._relative_luminance(background_hex)
+        lighter, darker = max(background, foreground), min(background, foreground)
+        ratio = (lighter + 0.05) / (darker + 0.05)
+        self.assertGreaterEqual(
+            ratio, minimum,
+            f"{foreground_hex} on {background_hex}: {ratio:.2f}:1 is below {minimum}:1.",
+        )
+
+    def test_text_and_status_palette_meets_aa_on_every_light_surface(self):
+        # Page canvas, white cards/sidebar, muted cards, selected navigation.
+        backgrounds = ("#f4f7fb", "#ffffff", "#f7faff", "#edf3fa")
+        foregrounds = (
+            "#243247", "#334155", "#52647b", "#174ea6",
+            "#146c43", "#8a4b08", "#a61b1b", "#164e80",
+        )
+        for background in backgrounds:
+            for foreground in foregrounds:
+                self._assert_contrast(foreground, background)
+
+    def test_dark_skip_link_and_keyboard_focus_indicator_are_visible(self):
+        self._assert_contrast("#ffffff", "#17263d")
+        for background in ("#ffffff", "#f4f7fb", "#f7faff"):
+            self._assert_contrast("#155eef", background, minimum=3.0)
+
+    def test_every_page_accent_keeps_button_text_legible(self):
+        accents = (
+            "#63b8ff", "#42e0c1", "#ffad66", "#b69aff", "#4f9ee8",
+            "#ffc66d", "#7ce0a0", "#62d6e8", "#ff8297", "#c0a6ff",
+        )
+        for accent in accents:
+            self._assert_contrast("#17263d", accent)
+
+    def test_accessibility_styles_cover_alerts_charts_tables_and_states(self):
+        required_contracts = (
+            "--a11y-text-primary: #243247",
+            "--a11y-text-secondary: #52647b",
+            "--a11y-link: #174ea6",
+            "--a11y-success: #146c43",
+            "--a11y-warning: #8a4b08",
+            "--a11y-danger: #a61b1b",
+            "div[data-testid=\\"stAlert\\"]",
+            '[data-testid="stVegaLiteChart"]',
+            '[data-testid="stDataFrame"]',
+            '[aria-disabled="true"]',
+            '[aria-selected="true"]',
+        )
+        for contract in required_contracts:
+            self.assertIn(contract, self.source)
+        config = APP_PATH.parents[1] / ".streamlit" / "config.toml"
+        self.assertTrue(config.exists(), "Streamlit chart theme must be configured.")
+        config_text = config.read_text(encoding="utf-8")
+        self.assertIn('textColor = "#243247"', config_text)
+        self.assertIn('backgroundColor = "#f4f7fb"', config_text)
 
     def test_keyboard_and_choice_controls_have_large_targets(self):
         self.assertIn(".stTabs [data-baseweb=\"tab\"]", self.source)
