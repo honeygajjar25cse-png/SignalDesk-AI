@@ -785,6 +785,7 @@ def render_competition_desk():
         citation_result=citation_rows[0] if citation_rows else None,
         feed_results=feed_results,
         manipulation_metrics=st.session_state.get("competition_manipulation_metrics"),
+        semantic_review=st.session_state.get("competition_semantic_review"),
         debate=st.session_state.get("competition_debate"),
         backtest=st.session_state.get("competition_walk_forward"),
         synthetic_demo=bool(st.session_state.get("competition_demo_mode")),
