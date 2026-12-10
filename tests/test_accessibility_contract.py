@@ -1,0 +1,76 @@
+"""Static accessibility guardrails for Streamlit widget labels."""
+import ast
+from pathlib import Path
+import unittest
+
+
+APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
+WIDGETS_REQUIRING_LABELS = {
+    "button", "checkbox", "date_input", "download_button", "file_uploader",
+    "form_submit_button", "multiselect", "number_input", "radio", "selectbox",
+    "slider", "text_area", "text_input", "time_input", "toggle",
+}
+
+
+class AccessibilityContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = APP_PATH.read_text(encoding="utf-8")
+        cls.tree = ast.parse(cls.source)
+
+    def _widget_calls(self):
+        for node in ast.walk(self.tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if (
+                isinstance(func, ast.Attribute)
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "st"
+                and func.attr in WIDGETS_REQUIRING_LABELS
+            ):
+                yield node, func.attr
+
+    def test_interactive_widgets_have_a_visible_label(self):
+        missing = []
+        for node, name in self._widget_calls():
+            label = node.args[0] if node.args else None
+            label_kw = next((kw.value for kw in node.keywords if kw.arg == "label"), None)
+            if label is None and label_kw is None:
+                missing.append(f"{name} at line {node.lineno}")
+            elif isinstance(label, ast.Constant) and label.value == "":
+                missing.append(f"{name} has an empty label at line {node.lineno}")
+        self.assertEqual(missing, [], "Every interactive control needs an accessible label.")
+
+    def test_no_widget_hides_its_label_from_assistive_technology(self):
+        violations = []
+        for node, name in self._widget_calls():
+            for keyword in node.keywords:
+                if keyword.arg == "label_visibility":
+                    if isinstance(keyword.value, ast.Constant) and keyword.value.value == "collapsed":
+                        violations.append(f"{name} at line {node.lineno}")
+        self.assertEqual(violations, [], "Do not collapse accessible widget labels.")
+
+    def test_keyboard_focus_and_reduced_motion_styles_exist(self):
+        self.assertIn(":focus-visible", self.source)
+        self.assertIn("prefers-reduced-motion: reduce", self.source)
+        self.assertIn("outline: 3px solid", self.source)
+
+    def test_charts_have_text_descriptions(self):
+        lines = self.source.splitlines()
+        chart_lines = [
+            index for index, line in enumerate(lines)
+            if "st.line_chart(" in line or "st.bar_chart(" in line
+        ]
+        self.assertGreaterEqual(len(chart_lines), 5)
+        for index in chart_lines:
+            nearby = "\n".join(lines[max(0, index - 3):index])
+            self.assertIn(
+                "st.caption(",
+                nearby,
+                f"Add a text description before chart at line {index + 1}.",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
