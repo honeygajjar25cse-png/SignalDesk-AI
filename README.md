@@ -55,10 +55,10 @@ The dashboard includes a **PromptWaves requirement coverage** expander that maps
 
 - Research: price history, technical indicators, headlines and user-submitted evidence.
 - Debates: Bull, Bear, Skeptic and Judge perspectives; one configured model is used for the optional LLM role calls.
-- Forecasts: directional probabilities, chronological walk-forward evaluation and matured-outcome scoring; calibration remains unproven.
-- Citations: source titles, URLs, passages and record IDs are retained; source authenticity is not independently established.
-- Manipulation resistance: language, duplicate, headline-pattern and prompt-injection screening; flags are not verdicts.
-- Risk: virtual-only paper trading, concentration checks and illustrative stress scenarios; sector classification is manual.
+- Forecasts: directional probabilities, chronological walk-forward evaluation, baseline comparison, reliability-bin ECE diagnostics and matured-outcome scoring; calibration remains unproven.
+- Citations: source titles, URLs, passages and record IDs are retained; AI citations are restricted to supplied context records, but source authenticity is not independently established.
+- Manipulation resistance: language, duplicate, headline-pattern, unsafe-URL-shape and prompt-injection screening; flags are not verdicts.
+- Risk: virtual-only paper trading, buy concentration checks, validated sell quantities and illustrative stress scenarios; sector classification is manual.
 - Explainability: plain-language context, chart descriptions, forecast metrics and visible limitations; no voice or regional-language mode yet.
 - Guardrails: educational-use disclosures and no real-money order execution.
 
