@@ -405,7 +405,7 @@ class AdversarialFeedScreeningTests(unittest.TestCase):
         from signaldesk_guardrails import screen_feed_items
         items = [
             {"title": "Central bank unexpectedly cuts policy interest rates today", "source": "Outlet A"},
-            {"title": "Central bank unexpectedly cuts policy interest rates this morning", "source": "Outlet B"},
+            {"title": "Central bank unexpectedly cuts policy interest rates now", "source": "Outlet B"},
             {"title": "Local football team wins regional championship final", "source": "Sports Desk"},
         ]
         screened = screen_feed_items(items)
