@@ -27,7 +27,7 @@ class ForecastFeatureTests(unittest.TestCase):
         index = pd.date_range("2025-01-01", periods=70)
         for values in (
             np.r_[np.ones(69) * 100, 0],
-            np.r_[np.ones(69) * 100, np.nan],
+            np.r_[np.ones(69) * 100, np.inf],
         ):
             with self.subTest(last=values[-1]):
                 with self.assertRaises(ValueError):
