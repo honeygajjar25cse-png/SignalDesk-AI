@@ -61,6 +61,31 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertGreaterEqual(self.source.count('<h2 class="section-heading">'), 10)
         self.assertNotIn('<div class="section-heading">', self.source)
 
+    @staticmethod
+    def _relative_luminance(hex_color):
+        channels = [int(hex_color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [
+            channel / 12.92 if channel <= 0.04045
+            else ((channel + 0.055) / 1.055) ** 2.4
+            for channel in channels
+        ]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    def test_secondary_text_and_links_meet_normal_text_contrast(self):
+        background = self._relative_luminance("#f4f7fb")
+        for foreground_hex in ("#52647b", "#174ea6"):
+            foreground = self._relative_luminance(foreground_hex)
+            lighter, darker = max(background, foreground), min(background, foreground)
+            ratio = (lighter + 0.05) / (darker + 0.05)
+            self.assertGreaterEqual(
+                ratio, 4.5,
+                f"{foreground_hex} contrast ratio {ratio:.2f}:1 is below 4.5:1.",
+            )
+
+    def test_interactive_targets_have_minimum_height(self):
+        self.assertIn("min-height: 44px", self.source)
+        self.assertIn("max-width: 640px", self.source)
+
     def test_charts_have_text_descriptions(self):
         lines = self.source.splitlines()
         chart_lines = [
