@@ -143,3 +143,14 @@ OpenAI ChatGPT was used to assist with planning, code generation, debugging and 
 - Check that the paper portfolio is simulated only.
 - Run the GitHub Actions workflow and inspect the deployed app.
 - Include a working demo video, screenshots, deployed link, GitHub repository, forecast output and paper-portfolio output as required by the handbook.
+
+## Validation Intelligence Engine
+
+SignalDesk includes a reusable validation engine in `signaldesk_validation.py`:
+
+- Structural time-series audit for missing/non-finite values, duplicate observation keys, invalid dates and chronology.
+- Strict chronological train/test split gate to flag overlapping or future training dates.
+- Population Stability Index (PSI) screening for numeric feature distribution shift.
+- Matched-observation MAE/RMSE scorecard against a baseline, including skill scores.
+
+See [`docs/VALIDATION_INTELLIGENCE.md`](docs/VALIDATION_INTELLIGENCE.md) and `tests/test_validation_intelligence.py`. These are transparent diagnostics, not organiser-certified results; PSI thresholds are heuristics and out-of-sample forecast evaluation still requires official data and sealed outcomes.
