@@ -103,10 +103,10 @@ if "page_navigation" not in st.session_state:
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+/* System font stack avoids a blocking third-party font request. */
 
 html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 .stApp {
@@ -137,7 +137,7 @@ section[data-testid="stSidebar"] * {
 }
 
 .brand {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 25px;
     font-weight: 800;
     letter-spacing: -1px;
@@ -1211,6 +1211,7 @@ if st.session_state.active_page == "AI Research":
         chart = yf.Ticker(symbol).history(period=period_map[period])
 
         if not chart.empty:
+            st.caption("Chart description: historical daily closing prices for the selected company. Read the latest price and technical indicators above for the current context.")
             st.line_chart(chart[["Close"]], use_container_width=True)
         else:
             st.warning("Chart data is temporarily unavailable.")
@@ -1944,6 +1945,7 @@ elif st.session_state.active_page == "Forecast Centre":
             )
 
             st.markdown('<div class="section-heading">📈 Recent price history</div>', unsafe_allow_html=True)
+            st.caption("Chart description: the company's recent adjusted closing prices over the historical window used for the forecast.")
             st.line_chart(close.tail(180), use_container_width=True)
 
             st.markdown('<div class="section-heading">🧠 How to interpret this result</div>', unsafe_allow_html=True)
@@ -2974,6 +2976,7 @@ elif st.session_state.active_page == "Paper Portfolio":
             ]
         })
 
+        st.caption("Portfolio allocation chart. The table above lists the cash and holding values represented by each bar.")
         st.bar_chart(
             allocation_df.set_index("Asset")
         )
@@ -3318,10 +3321,12 @@ elif st.session_state.active_page == "Risk Manager":
                     f"{maximum_drawdown:.2f}%"
                 )
 
+                st.caption("Equity growth chart: estimated growth of one rupee using current portfolio weights over the shared historical window.")
                 st.line_chart(
                     equity_index.rename("Growth of ₹1 (proxy)"),
                     use_container_width=True
                 )
+                st.caption("Drawdown chart: percentage decline from the previous running peak. Negative values represent drawdowns.")
                 st.line_chart(
                     drawdown.rename("Drawdown (%)"),
                     use_container_width=True
@@ -3569,6 +3574,7 @@ with left_col:
     """, unsafe_allow_html=True)
     chart_data = get_chart_data("^NSEI")
     if not chart_data.empty:
+        st.caption("Chart description: one month of NIFTY 50 daily closing prices. The market cards above provide the latest available quote and daily change.")
         st.line_chart(chart_data, y="Close", use_container_width=True)
     else:
         st.warning("The market chart is temporarily unavailable. Other research tools remain accessible.")
