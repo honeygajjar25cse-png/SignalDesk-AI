@@ -1118,15 +1118,21 @@ if st.session_state.active_page == "Competition Desk":
         if st.button("Run Bull / Bear / Neutral / Judge debate", use_container_width=True):
             safe_documents = []
             for document in documents:
+                document_company = str(document.get("company_code", "")).strip()
+                if document_company and document_company != chosen_company:
+                    continue
                 body = str(document.get("content", ""))
                 if not detect_prompt_injection(body)["flagged"]:
                     safe_documents.append({
+                        "document_id": str(document.get("document_id", "")),
                         "claim": str(document.get("title", "Dataset document")),
                         "source_title": str(document.get("title", "Dataset document")),
-                        "source_url": str(document.get("source", "")),
+                        "source_url": str(document.get("source_url", document.get("source", ""))),
                         "passage": body[:1200],
                         "status": "Not independently authenticated",
                     })
+                if len(safe_documents) >= 8:
+                    break
             safe_headlines = [{
                 "title": item.get("title", ""),
                 "source": item.get("source", ""),
