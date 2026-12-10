@@ -11,6 +11,7 @@ import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import urlparse
@@ -200,7 +201,7 @@ def is_valid_source_url(value: str) -> bool:
 
 
 def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
-    """Flag observable headline/source patterns; never label an article true/false."""
+    """Flag observable news-pattern risks for human review, never classify truth."""
     suspicious_phrases = (
         "guaranteed profit", "100% return", "insider secret", "buy immediately",
         "multibagger guaranteed", "risk free", "stock will explode",
@@ -210,6 +211,7 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
     reviewed = []
     normalized_seen = []
     domains = set()
+    dated_articles = []
 
     for article in articles:
         headline = str(article.get("title", "Untitled article")).strip()
@@ -240,22 +242,61 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
         if not is_valid_source_url(link):
             flags.append("Original article URL is missing or invalid")
 
+        published_raw = str(article.get("published", "") or "").strip()
+        published_iso = None
+        try:
+            published_dt = parsedate_to_datetime(published_raw)
+            if published_dt.tzinfo is None:
+                published_dt = published_dt.replace(tzinfo=timezone.utc)
+            published_dt = published_dt.astimezone(timezone.utc)
+            published_iso = published_dt.isoformat()
+            dated_articles.append(published_dt)
+        except (TypeError, ValueError, OverflowError):
+            if published_raw:
+                flags.append("Publication timestamp could not be parsed")
+
         reviewed.append({
             "headline": headline,
             "source": publisher,
             "domain": domain or "Unknown",
             "link": link,
+            "published": published_iso or published_raw or "Date unavailable",
             "flags": flags,
         })
 
+    # A cluster of many stories in a short period can be a coordination or
+    # breaking-news signal; it is never proof of manipulation by itself.
+    burst_count = 0
+    if dated_articles:
+        dated_articles.sort()
+        left = 0
+        for right, timestamp in enumerate(dated_articles):
+            while (timestamp - dated_articles[left]).total_seconds() > 24 * 60 * 60:
+                left += 1
+            burst_count = max(burst_count, right - left + 1)
+    burst_detected = burst_count >= 4
+    if burst_detected:
+        for item in reviewed:
+            if item["published"] != "Date unavailable":
+                item["flags"].append(
+                    "Publication burst: multiple stories appeared within a 24-hour window; investigate context"
+                )
+
+    top_domain_count = max(
+        (sum(1 for item in reviewed if item["domain"] == domain) for domain in domains),
+        default=0,
+    )
+    source_concentration = (top_domain_count / len(reviewed)) if reviewed else 0.0
     summary = {
         "articles_scanned": len(reviewed),
         "flagged": sum(bool(item["flags"]) for item in reviewed),
         "unique_domains": len(domains),
         "source_diversity": (len(domains) / len(reviewed)) if reviewed else 0.0,
+        "top_domain_share": source_concentration,
+        "max_24h_publication_cluster": burst_count,
+        "publication_burst_detected": burst_detected,
     }
     return reviewed, summary
-
 
 def calculate_return_metrics(close: pd.Series) -> dict:
     """Calculate transparent historical risk statistics from adjusted closes."""
