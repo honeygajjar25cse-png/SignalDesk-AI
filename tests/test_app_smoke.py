@@ -13,6 +13,7 @@ class CompetitionAppSmokeTests(unittest.TestCase):
         try:
             app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30).run()
             self.assertEqual(len(app.exception), 0, str(app.exception))
+            self.assertEqual(app.session_state["active_page"], "Competition Desk")
             options = app.radio[0].options
             for page in ("Dashboard", "AI Research", "Agent Debate", "Paper Portfolio", "Risk Manager", "Competition Desk"):
                 self.assertIn(page, options)
