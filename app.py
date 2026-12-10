@@ -910,7 +910,7 @@ if st.session_state.active_page == "Competition Desk":
             st.error("File exceeds the 20 MB safety limit. Use the official smaller export.")
         else:
             try:
-                price_frame = pd.read_csv(price_file, low_memory=False, nrows=500000)
+                price_frame = pd.read_csv(price_file, low_memory=False)
                 if price_frame.empty or price_frame.shape[1] < 3:
                     raise CompetitionDataError("The CSV must contain at least three columns and one data row.")
                 suggested = infer_price_columns(price_frame.columns)
@@ -995,7 +995,7 @@ if st.session_state.active_page == "Competition Desk":
             st.error("Document file exceeds the 20 MB safety limit.")
         else:
             try:
-                docs_frame = pd.read_csv(document_file, low_memory=False, nrows=50000)
+                docs_frame = pd.read_csv(document_file, low_memory=False)
                 required_docs = {"document_id", "title", "content"}
                 if not required_docs.issubset(docs_frame.columns):
                     st.error("Document CSV must contain document_id, title and content columns. Map/rename columns in a copy first.")
@@ -1035,7 +1035,7 @@ if st.session_state.active_page == "Competition Desk":
             st.error("Feed file exceeds the 20 MB safety limit.")
         else:
             try:
-                feed_frame = pd.read_csv(feed_file, low_memory=False, nrows=50000).fillna("")
+                feed_frame = pd.read_csv(feed_file, low_memory=False).fillna("")
                 if not {"title", "source"}.issubset(feed_frame.columns):
                     st.error("Feed CSV must contain title and source columns.")
                 else:
@@ -1141,14 +1141,27 @@ if st.session_state.active_page == "Competition Desk":
     paper_positions = st.session_state["competition_paper_positions"]
     paper_holdings_value = sum(float(item["value"]) for item in paper_positions.values())
     portfolio_value = paper_cash + paper_holdings_value
+    current_drawdown = 0.0
+    if prices is not None and paper_positions:
+        risk_pivot = prices.pivot_table(index="date", columns="company_code", values="close", aggfunc="last").sort_index()
+        risk_codes = [code for code in paper_positions if code in risk_pivot.columns]
+        if risk_codes:
+            risk_weights = {
+                code: float(paper_positions[code]["value"]) / max(1.0, portfolio_value)
+                for code in risk_codes
+            }
+            risk_returns = risk_pivot[risk_codes].pct_change().fillna(0.0)
+            risk_portfolio_returns = risk_returns.mul(pd.Series(risk_weights), axis=1).sum(axis=1)
+            risk_metrics = portfolio_performance(risk_portfolio_returns)
+            current_drawdown = float(risk_metrics.get("current_drawdown") or 0.0)
     st.metric("Virtual portfolio value", f"₹{portfolio_value:,.2f}")
+    st.caption(f"Current drawdown estimate from uploaded anonymised history: {current_drawdown:.2%}")
     if prices is not None:
         paper_codes = sorted(prices["company_code"].astype(str).unique().tolist())
         with st.form("competition_paper_trade_form"):
             trade_company = st.selectbox("Anonymised company", paper_codes)
             trade_sector = st.text_input("Sector label from organiser data", value="Unclassified")
             proposed_value = st.number_input("Allocation to add (virtual)", min_value=1.0, value=25000.0, step=5000.0)
-            current_drawdown = st.slider("Current portfolio drawdown (%)", min_value=-50.0, max_value=0.0, value=0.0, step=0.5)
             record_paper_trade = st.form_submit_button("Validate limits and record paper allocation")
         if record_paper_trade:
             existing_position = float(paper_positions.get(trade_company, {}).get("value", 0.0))
@@ -1159,7 +1172,7 @@ if st.session_state.active_page == "Competition Desk":
             decision = assess_trade(
                 portfolio_value=portfolio_value, proposed_value=proposed_value,
                 existing_position_value=existing_position, existing_sector_value=existing_sector,
-                drawdown=current_drawdown / 100.0,
+                drawdown=current_drawdown,
             )
             if proposed_value > paper_cash:
                 st.error("Trade blocked: insufficient virtual cash.")
@@ -1195,7 +1208,10 @@ if st.session_state.active_page == "Competition Desk":
                 r1, r2 = st.columns(2)
                 r1.metric("Annualised Sharpe", "N/A" if performance.get("annualized_sharpe") is None else f'{performance["annualized_sharpe"]:.2f}')
                 r2.metric("Historical max drawdown", "N/A" if performance.get("max_drawdown") is None else f'{performance["max_drawdown"]:.2%}')
-                st.caption("Static current-weight reconstruction over the uploaded history; not a live or walk-forward portfolio result.")
+                shock_pct = st.slider("Stress scenario market shock (%)", min_value=-50.0, max_value=10.0, value=-10.0, step=1.0)
+                stress = stress_test(weights, {code: shock_pct / 100.0 for code in weights})
+                st.metric("Estimated stress-scenario portfolio return", f'{stress["estimated_return"]:.2%}')
+                st.caption("Static current-weight reconstruction over uploaded history; not a live or walk-forward result. Stress scenarios are deterministic, not probabilities.")
         if st.button("Reset paper portfolio", type="secondary"):
             st.session_state["competition_paper_cash"] = 1000000.0
             st.session_state["competition_paper_positions"] = {}
