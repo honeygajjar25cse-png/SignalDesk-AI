@@ -6,7 +6,7 @@ import streamlit as st
 import yfinance as yf
 import pandas as pd
 import numpy as np
-from datetime import datetime
+from datetime import datetime, timezone
 
 from signaldesk_engine import (
     initialize_database, save_forecast, load_forecasts,
@@ -1090,7 +1090,7 @@ if st.session_state.active_page == "Competition Desk":
         if live_title.strip():
             st.session_state["competition_feed_items"].append({
                 "title": live_title.strip(), "source": live_source.strip(),
-                "content": live_content.strip(), "timestamp": datetime.utcnow().isoformat() + "Z",
+                "content": live_content.strip(), "timestamp": datetime.now(timezone.utc).isoformat(),
             })
             st.success("Live item added to this session's feed.")
         else:
@@ -1208,9 +1208,10 @@ if st.session_state.active_page == "Competition Desk":
             record_paper_trade = st.form_submit_button("Validate limits and record paper allocation")
         if record_paper_trade:
             existing_position = float(paper_positions.get(trade_company, {}).get("value", 0.0))
+            normalized_sector = trade_sector.strip() or "Unclassified"
             existing_sector = sum(
                 float(item["value"]) for item in paper_positions.values()
-                if str(item.get("sector", "")).strip().lower() == trade_sector.strip().lower()
+                if str(item.get("sector", "")).strip().lower() == normalized_sector.lower()
             )
             decision = assess_trade(
                 portfolio_value=portfolio_value, proposed_value=proposed_value,
@@ -1222,10 +1223,10 @@ if st.session_state.active_page == "Competition Desk":
             elif not decision["approved"]:
                 st.error("Trade blocked: " + " ".join(decision["reasons"]))
             else:
-                old = paper_positions.get(trade_company, {"value": 0.0, "sector": trade_sector})
+                old = paper_positions.get(trade_company, {"value": 0.0, "sector": normalized_sector})
                 paper_positions[trade_company] = {
                     "value": float(old["value"]) + float(proposed_value),
-                    "sector": trade_sector.strip() or "Unclassified",
+                    "sector": str(old.get("sector", normalized_sector)) or normalized_sector,
                 }
                 st.session_state["competition_paper_cash"] = paper_cash - float(proposed_value)
                 st.session_state["competition_paper_positions"] = paper_positions
