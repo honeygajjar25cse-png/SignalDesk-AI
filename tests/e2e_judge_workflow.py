@@ -80,7 +80,7 @@ class JudgeWorkflowBrowserTests(unittest.TestCase):
                 page.get_by_role(
                     "button", name="Load interactive synthetic judge demo"
                 ).click()
-                page.get_by_text("Judge-visible evidence coverage").wait_for(timeout=30000)
+                page.get_by_text("Judge-visible evidence coverage", exact=True).wait_for(timeout=30000)
                 page.get_by_text("Synthetic test data", exact=False).first.wait_for(timeout=30000)
 
                 # Exercise the live Market Shock path a judge will use during scoring.
