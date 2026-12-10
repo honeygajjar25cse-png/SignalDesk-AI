@@ -35,7 +35,7 @@ class RiskEngineTests(unittest.TestCase):
 
     def test_rejects_oversell_zero_and_non_finite_sell_inputs(self):
         from risk_engine import evaluate_sell_order
-        for values in ((3, 4, 100), (3, 0, 100), (3, 1, float("nan")), (3, 1, 0)):
+        for values in ((3, 4, 100), (3, 0, 100), (3, 1.5, 100), (3, 1, float("nan")), (3, 1, 0), (True, 1, 100)):
             with self.subTest(values=values):
                 with self.assertRaises(ValueError):
                     evaluate_sell_order(*values)
