@@ -72,8 +72,6 @@ def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[
 def screen_feed_items(items: Iterable[dict]) -> list[dict]:
     """Detect duplicate, source-concentration, burst and injection signals."""
     from collections import Counter
-    from datetime import datetime, timezone
-
     records = [dict(item) for item in items]
     titles = [" ".join(str(item.get("title", "")).lower().split()) for item in records]
     sources = [
