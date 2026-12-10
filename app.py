@@ -1144,8 +1144,8 @@ elif st.session_state.active_page == "Agent Debate":
     <div class="hero">
         <div class="hero-kicker">SIGNALDESK AI / INTELLIGENCE ARENA</div>
         <h1>Four perspectives.<br>One final verdict.</h1>
-        <p>Let independent research perspectives challenge one another.
-        Explore opportunities, question risks and reach an evidence-based conclusion.</p>
+        <p>Compare transparent bullish, bearish and neutral technical perspectives.
+        Each role explains the indicators behind its view; this is not an LLM-generated investment verdict.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1319,7 +1319,7 @@ elif st.session_state.active_page == "Agent Debate":
                 agreement = 50
 
             st.markdown(
-                '<div class="section-heading">🤖 Meet your research agents</div>',
+                '<div class="section-heading">🤖 Meet your research roles</div>',
                 unsafe_allow_html=True
             )
 
@@ -1345,7 +1345,7 @@ elif st.session_state.active_page == "Agent Debate":
                             {agent[2]}
                         </div>
                         <div style="color:#39d6a0;font-size:11px;margin-top:12px;">
-                            ● ANALYSIS COMPLETE
+                            ● RULE-BASED REVIEW
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
@@ -2413,6 +2413,7 @@ elif st.session_state.active_page == "Risk Manager":
 
     # Retrieve holdings and prices
     risk_rows = []
+    risk_return_series = {}
     total_holdings_value = 0.0
 
     for symbol, details in positions.items():
@@ -2442,6 +2443,9 @@ elif st.session_state.active_page == "Risk Manager":
 
             current_price = average_price
             daily_returns = pd.Series(dtype=float)
+
+        if not daily_returns.empty:
+            risk_return_series[symbol] = daily_returns.rename(symbol)
 
         market_value = quantity * current_price
 
@@ -2506,6 +2510,38 @@ elif st.session_state.active_page == "Risk Manager":
             use_container_width=True,
             hide_index=True
         )
+
+        # Weighted historical portfolio risk and cross-holding relationships.
+        if risk_return_series:
+            aligned_returns = pd.concat(risk_return_series.values(), axis=1).dropna()
+            if not aligned_returns.empty:
+                weights = {
+                    row["Symbol"]: row["Market Value"] / total_holdings_value
+                    for _, row in risk_df.iterrows()
+                }
+                weighted_returns = sum(
+                    aligned_returns[symbol] * weights.get(symbol, 0.0)
+                    for symbol in aligned_returns.columns
+                )
+                synthetic_equity = (1 + weighted_returns).cumprod() * 100.0
+                portfolio_stats = calculate_return_metrics(synthetic_equity)
+                if portfolio_stats:
+                    st.markdown("---")
+                    st.subheader("🧮 Portfolio risk statistics")
+                    r1, r2, r3, r4 = st.columns(4)
+                    r1.metric("Annualised volatility", f"{portfolio_stats['annualized_volatility'] * 100:.1f}%")
+                    r2.metric("Historical max drawdown", f"{portfolio_stats['max_drawdown'] * 100:.1f}%")
+                    r3.metric("Daily 95% VaR", f"{portfolio_stats['daily_var_95'] * 100:.2f}%")
+                    r4.metric("Daily 95% expected shortfall", f"{portfolio_stats['daily_expected_shortfall_95'] * 100:.2f}%")
+                    st.caption(
+                        "Portfolio return series uses the current market-value weights applied to overlapping daily returns. "
+                        "It is a static-weight historical approximation, not a reconstructed account performance series."
+                    )
+            if len(risk_return_series) > 1:
+                st.subheader("🔗 Historical return correlation")
+                correlation = pd.concat(risk_return_series.values(), axis=1).dropna().corr()
+                st.dataframe(correlation.style.format("{:.2f}"), use_container_width=True)
+                st.caption("Correlation is calculated from overlapping daily returns. High correlation can reduce diversification.")
 
         # Concentration warnings
         st.subheader("⚠️ Concentration Checks")
