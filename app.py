@@ -294,7 +294,7 @@ section[data-testid="stSidebar"] * {
 }
 
 .stButton > button {
-    background: linear-gradient(100deg, #347cf6, #7655e8);
+    background: linear-gradient(100deg, #1f5ec4, #5c3ac5);
     color: white !important;
     border: none;
     border-radius: 11px;
@@ -591,7 +591,7 @@ def go_to_dashboard():
 with st.sidebar:
     st.markdown("""
     <div style="padding: 10px 0 25px 0;">
-        <div class="brand"><span class="sidebar-brand-mark" style="color:#fff !important;">S</span>SIGNAL<span>DESK</span></div>
+        <div class="brand"><span class="sidebar-brand-mark">S</span>SIGNAL<span>DESK</span></div>
         <div class="brand-sub">INTELLIGENCE TERMINAL</div>
     </div>
     """, unsafe_allow_html=True)
@@ -1026,8 +1026,7 @@ div[data-testid="stDataFrame"] { border: 1px solid #e2e9f2; border-radius: 14px;
 
 
 # -----------------------------------------
-# ACCESSIBILITY: CONSISTENT SURFACE, STATUS AND CHART CONTRAST
-# -----------------------------------------
+# ACCESSIBILITY: CONSISTENT DARK AND LIGHT SURFACE CONTRAST
 
 st.markdown("""
 <style>
@@ -1039,17 +1038,23 @@ st.markdown("""
     --a11y-warning: #8a4b08;
     --a11y-danger: #a61b1b;
     --a11y-info: #164e80;
-    --a11y-focus: #155eef;
+    --a11y-dark-primary: #edf2ff;
+    --a11y-dark-secondary: #b4c2dc;
+    --a11y-dark-link: #9ec5ff;
+    --a11y-dark-success: #75d6a4;
+    --a11y-dark-warning: #ffd07a;
+    --a11y-dark-danger: #ff9ba7;
+    --a11y-focus: #3b82f6;
     --a11y-surface: #ffffff;
     --a11y-surface-muted: #f4f7fb;
 }
 
-/* The rendered application uses a light canvas, white cards and a white sidebar.
-   Scope text colors to those surfaces rather than applying dark-theme text globally. */
+/* The page and sidebar are dark; keep their default copy light and readable. */
 .stApp,
 .stApp [data-testid="stMain"],
-.stApp .block-container {
-    color: var(--a11y-text-primary);
+.stApp .block-container,
+section[data-testid="stSidebar"] {
+    color: var(--a11y-dark-primary);
 }
 .stApp [data-testid="stCaptionContainer"],
 .stApp [data-testid="stHelp"],
@@ -1058,55 +1063,69 @@ st.markdown("""
 .stApp .metric-name,
 .stApp .panel-subtitle,
 .stApp .stock-note,
-.stApp .signal-stat span,
-.stApp .workflow-card p,
 .stApp .footer,
 .stApp .stTabs [data-baseweb="tab"],
-.stApp [data-testid="stExpander"] summary {
-    color: var(--a11y-text-secondary) !important;
+.stApp [data-testid="stExpander"] summary,
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+section[data-testid="stSidebar"] [data-testid="stHelp"] {
+    color: var(--a11y-dark-secondary) !important;
+}
+section[data-testid="stSidebar"] * {
+    color: #dce6fa;
+}
+section[data-testid="stSidebar"] a {
+    color: var(--a11y-dark-link) !important;
 }
 .stApp a {
-    color: var(--a11y-link) !important;
+    color: var(--a11y-dark-link) !important;
     text-decoration: underline;
     text-underline-offset: 3px;
 }
-.stApp .hero-kicker,
+.stApp .hero-kicker {
+    color: #83b7ff !important;
+}
 .stApp .signal-kicker,
 .stApp .workflow-card .step {
     color: var(--a11y-link) !important;
     text-decoration: none !important;
 }
-.stApp .positive { color: var(--a11y-success) !important; }
-.stApp .negative { color: var(--a11y-danger) !important; }
-.stApp .neutral { color: var(--a11y-text-secondary) !important; }
-.stApp .sidebar-brand-mark {
-    background: #eaf2ff !important;
-    color: var(--a11y-link) !important;
-}
 
-/* Sidebar and all white/light information cards use dark readable text. */
-section[data-testid="stSidebar"],
-section[data-testid="stSidebar"] *,
+/* Dark cards use light copy; the white workflow/stat cards use dark copy. */
+.stApp .hero,
 .stApp .panel,
 .stApp .metric-card,
-.stApp .stock-chip,
+.stApp .stock-chip {
+    color: var(--a11y-dark-primary);
+}
+.stApp .metric-value,
+.stApp .panel-title,
+.stApp .stock-symbol {
+    color: var(--a11y-dark-primary);
+}
+.stApp .positive { color: var(--a11y-dark-success) !important; }
+.stApp .negative { color: var(--a11y-dark-danger) !important; }
+.stApp .neutral { color: var(--a11y-dark-secondary) !important; }
+
 .stApp .signal-stat,
 .stApp .workflow-card,
 .stApp [data-testid="stDataFrame"],
-.stApp [data-testid="stTable"],
-.stApp [data-testid="stExpander"] {
+.stApp [data-testid="stTable"] {
     color: var(--a11y-text-primary);
 }
-section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
-section[data-testid="stSidebar"] small {
+.stApp .signal-stat span,
+.stApp .workflow-card p {
     color: var(--a11y-text-secondary) !important;
 }
+.stApp .signal-stat strong,
+.stApp .workflow-card h4 {
+    color: var(--a11y-text-primary) !important;
+}
+.stApp .workflow-card a,
+.stApp .signal-stat a {
+    color: var(--a11y-link) !important;
+}
 
-/* Inputs, selections, tabs and disabled controls retain readable text. */
-.stApp input,
-.stApp textarea,
-.stApp [role="combobox"],
-.stApp [data-baseweb="select"] *,
+/* Form labels and input values remain legible against the dark input surfaces. */
 .stApp .stRadio label,
 .stApp .stCheckbox label,
 .stApp .stMultiSelect label,
@@ -1114,24 +1133,28 @@ section[data-testid="stSidebar"] small {
 .stApp .stTextInput label,
 .stApp .stNumberInput label,
 .stApp .stTextArea label,
-.stApp .stSlider label {
-    color: var(--a11y-text-primary) !important;
+.stApp .stSlider label,
+.stApp .stDateInput label,
+.stApp .stTimeInput label {
+    color: var(--a11y-dark-primary) !important;
+}
+.stApp input,
+.stApp textarea,
+.stApp [role="combobox"],
+.stApp [data-baseweb="select"] * {
+    color: var(--a11y-dark-primary) !important;
 }
 .stApp input::placeholder,
 .stApp textarea::placeholder {
-    color: var(--a11y-text-secondary) !important;
+    color: var(--a11y-dark-secondary) !important;
     opacity: 1;
 }
-.stApp [aria-disabled="true"],
-.stApp button:disabled {
-    opacity: 1 !important;
-}
 .stApp .stTabs [aria-selected="true"] {
-    color: var(--a11y-link) !important;
-    border-bottom-color: var(--a11y-link) !important;
+    color: var(--a11y-dark-link) !important;
+    border-bottom-color: var(--a11y-dark-link) !important;
 }
 
-/* Status messages have one consistent readable foreground on a white surface. */
+/* Status alerts are deliberately white surfaces with dark semantic text. */
 .stApp div[data-testid="stAlert"] {
     background: var(--a11y-surface) !important;
     color: var(--a11y-text-primary) !important;
@@ -1146,8 +1169,7 @@ section[data-testid="stSidebar"] small {
     color: var(--a11y-link) !important;
 }
 
-/* The app's built-in charts use Streamlit's light chart theme (see config.toml).
-   Keep chart containers light and provide readable SVG labels where exposed. */
+/* Charts and tabular outputs use light surfaces and dark labels. */
 .stApp [data-testid="stVegaLiteChart"],
 .stApp [data-testid="stArrowVegaLiteChart"],
 .stApp [data-testid="stLineChart"],
@@ -1162,12 +1184,18 @@ section[data-testid="stSidebar"] small {
     fill: var(--a11y-text-secondary) !important;
 }
 
-/* High-contrast keyboard focus must remain visible on both white and muted surfaces. */
+/* The focus ring has at least 3:1 contrast on both dark and light surfaces. */
 :where(button, a, input, textarea, select, [role="button"], [role="radio"],
        [role="tab"], [role="checkbox"], [role="combobox"], [tabindex]):focus-visible {
     outline: 3px solid var(--a11y-focus) !important;
     outline-offset: 3px !important;
-    box-shadow: 0 0 0 4px rgba(21, 94, 239, .18) !important;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, .20) !important;
+}
+
+/* Do not fade disabled controls so far that their labels disappear. */
+.stApp [aria-disabled="true"],
+.stApp button:disabled {
+    opacity: .72 !important;
 }
 </style>
 """, unsafe_allow_html=True)
