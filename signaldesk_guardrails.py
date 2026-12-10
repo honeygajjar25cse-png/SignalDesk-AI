@@ -71,6 +71,44 @@ def _valid_source_url(value: str) -> bool:
         return False
 
 
+def assess_claim_support(claim: str, passage: str) -> dict:
+    """Conservative citation triage; never claims machine-verified entailment."""
+    import re
+
+    stop = {"the", "and", "for", "with", "from", "that", "this", "was", "were",
+            "are", "has", "have", "had", "its", "into", "over", "under", "after",
+            "before", "about", "according", "reported", "says", "said"}
+    def tokens(value):
+        return {token for token in re.findall(r"[a-z]{3,}", _normalise_passage(value).lower())
+                if token not in stop}
+
+    claim_text = str(claim or "")
+    passage_text = str(passage or "")
+    claim_tokens = tokens(claim_text)
+    passage_tokens = tokens(passage_text)
+    overlap = len(claim_tokens & passage_tokens) / max(1, len(claim_tokens))
+    claim_numbers = set(re.findall(r"(?<![a-z])[-+]?\d+(?:[.,]\d+)?%?", claim_text.lower()))
+    passage_numbers = set(re.findall(r"(?<![a-z])[-+]?\d+(?:[.,]\d+)?%?", passage_text.lower()))
+    missing_numbers = sorted(claim_numbers - passage_numbers)
+    negations = {"not", "no", "never", "declined", "decreased", "fell", "loss"}
+    claim_negative = bool(set(re.findall(r"[a-z]+", claim_text.lower())) & negations)
+    passage_negative = bool(set(re.findall(r"[a-z]+", passage_text.lower())) & negations)
+    if missing_numbers:
+        status = "NUMERIC_DETAIL_NOT_IN_QUOTE"
+    elif len(claim_tokens) < 3 or overlap < 0.20:
+        status = "LOW_TEXTUAL_OVERLAP"
+    elif claim_negative != passage_negative:
+        status = "POLARITY_REVIEW"
+    else:
+        status = "REVIEW_SUPPORT"
+    return {
+        "support_triage": status,
+        "claim_token_overlap": round(float(overlap), 3),
+        "claim_numbers_missing_from_quote": missing_numbers,
+        "note": "Heuristic triage only. Human review is required to determine whether the passage entails the claim.",
+    }
+
+
 def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[dict]:
     """Match cited quotes to unique source records; this does not verify entailment."""
     doc_map = {}
@@ -128,6 +166,10 @@ def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[
                 check["quote_status"] = (
                     "QUOTE_MATCHED" if quote and quote in body else "QUOTE_NOT_FOUND"
                 )
+                if check["quote_status"] == "QUOTE_MATCHED":
+                    check.update(assess_claim_support(
+                        str(claim.get("claim", "")), passage
+                    ))
             checks.append(check)
 
         matched = sum(item["quote_status"] == "QUOTE_MATCHED" for item in checks)
