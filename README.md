@@ -36,7 +36,7 @@ flowchart TD
 | Forecast Centre | NumPy logistic model with chronological walk-forward testing | Experimental historical model; probability may be poorly calibrated |
 | Forecast History | Logs forecast runs and checks whether a forecast horizon has matured, then scores its realized direction with Brier score and hit rate | Session-scoped; outcome checks depend on later Yahoo Finance prices and are not proof of predictive skill |
 | Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and instruction-like content | Screening is not fact-checking and does not fetch source pages |
-| News Verification | Screens Google News RSS headlines for selected warning signals | Does not authenticate publishers or verify article contents |
+| News Verification | Screens Google News RSS headlines for alarming language, near-duplicate headlines across distinct domains and source concentration | Pattern signals can reflect syndication; the app does not authenticate publishers, verify article contents or prove coordination |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments in a workspace-scoped SQLite store | Records are not independently authenticated; hosted local storage may reset when the app container is rebuilt |
 | Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
 | Risk Manager | Stock and sector exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector labels are manually selected and not independently verified |
@@ -53,7 +53,7 @@ Market-history requests are cached for five minutes to reduce repeated downloads
 
 1. Open **AI Research** and enter a ticker such as `RELIANCE.NS`.
 2. Open **Intelligence Trace** and submit a clearly sourced claim with its exact passage.
-3. Inspect the screening flags; explain that a flag is a review prompt, not a truth verdict.
+3. Scan the news feed and show how near-duplicate headlines across different domains and source concentration are flagged. Explain that syndication can cause repetition, so a pattern is a review prompt—not proof of manipulation or falsehood.
 4. Open **Evidence Centre** and review the passage. Keep it marked **Not reviewed** until a human assesses it.
 5. Open **Agent Debate** and show how the same evidence context is displayed beside the rule-based Bull, Bear, Neutral and Judge perspectives.
 6. Open **Forecast Centre** to show the chronological walk-forward evaluation and benchmark comparison.
@@ -82,6 +82,7 @@ The app uses a small SQLite database to save evidence, claim records, forecast h
 
 - Screening flags are review prompts, not verdicts of truth or falsehood.
 - A missing flag does not mean a claim is true.
+- Similar headlines across domains may be syndication or shared-release coverage; they are not automatically independent corroboration or proof of coordinated manipulation.
 - Source URL checks validate URL format only; the app does not fetch or authenticate a destination.
 - Text copied from a source is treated as untrusted data. Instruction-like text inside a document must never override application instructions.
 - Human-entered evidence assessments are clearly distinguished from independently verified facts.
