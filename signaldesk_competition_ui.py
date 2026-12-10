@@ -26,6 +26,8 @@ from signaldesk_evaluation import (
     score_manipulation_fixture, triage_claim_support,
 )
 from signaldesk_judge_audit import build_judge_readiness_audit
+from signaldesk_validation import audit_time_series, validate_chronological_split
+from signaldesk_judge_centre import render_judge_command_centre
 from signaldesk_evidence_bundle import build_judge_evidence_bundle
 from signaldesk_portfolio import (
     assess_trade, portfolio_performance, stress_test,
@@ -43,6 +45,19 @@ def render_competition_desk():
 
     st.markdown("## SignalDesk AI — Competition Research Desk")
     st.caption("Point-in-time research using only the anonymised dataset supplied by the organisers.")
+
+    render_judge_command_centre(
+        profile=st.session_state.get("competition_profile"),
+        forecast=st.session_state.get("competition_forecast"),
+        documents=st.session_state.get("competition_documents", []),
+        citation_result=st.session_state.get("competition_citation_result"),
+        feed_results=st.session_state.get("competition_screened_feed", []),
+        manipulation_metrics=st.session_state.get("competition_manipulation_metrics"),
+        semantic_review=st.session_state.get("competition_semantic_review"),
+        debate=st.session_state.get("competition_debate"),
+        backtest=st.session_state.get("competition_walk_forward"),
+        synthetic_demo=bool(st.session_state.get("competition_demo_mode")),
+    )
 
     demo_col, clear_col = st.columns([2, 1])
     if demo_col.button("Load interactive synthetic judge demo", key="load_synthetic_judge_demo", use_container_width=True):
@@ -204,6 +219,33 @@ def render_competition_desk():
     prices = st.session_state.get("competition_prices")
     if prices is not None:
         profile = st.session_state["competition_profile"]
+        st.subheader("Independent data and chronology checks")
+        try:
+            quality_audit = audit_time_series(
+                prices, date_column="date", value_column="close",
+                entity_column="company_code",
+            )
+            unique_dates = pd.Series(pd.to_datetime(prices["date"], errors="coerce").dropna().sort_values().unique())
+            split_at = max(1, int(len(unique_dates) * 0.8))
+            if split_at < len(unique_dates):
+                chronology_audit = validate_chronological_split(
+                    unique_dates.iloc[:split_at], unique_dates.iloc[split_at:]
+                )
+            else:
+                chronology_audit = {"status": "REVIEW_REQUIRED", "reason": "Not enough unique dates for a chronological holdout."}
+            v1, v2, v3 = st.columns(3)
+            v1.metric("Structural quality", quality_audit["status"])
+            v2.metric("Chronological holdout", chronology_audit["status"])
+            v3.metric("Duplicate observation rows", quality_audit["duplicate_key_rows"])
+            if quality_audit["issues"]:
+                for issue in quality_audit["issues"]:
+                    st.warning(issue)
+            else:
+                st.success("No structural date/value/duplicate issues detected by the independent audit.")
+            st.caption(quality_audit["warning"])
+            st.caption(chronology_audit["reason"])
+        except (KeyError, TypeError, ValueError) as error:
+            st.warning(f"Independent validation could not complete: {error}")
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Anonymised companies", profile["company_count"])
         m2.metric("Market dates", profile["date_count"])
