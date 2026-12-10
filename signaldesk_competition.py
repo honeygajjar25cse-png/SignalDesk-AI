@@ -53,9 +53,16 @@ def prepare_anonymised_prices(
     """Validate and normalize the organiser's anonymised price panel."""
     if not isinstance(frame, pd.DataFrame) or frame.empty:
         raise CompetitionDataError("The uploaded price dataset is empty.")
+    if len({date_column, company_column, close_column}) != 3:
+        raise CompetitionDataError("Date, company-code and close columns must be different.")
     for column in (date_column, company_column, close_column):
         if column not in frame.columns:
             raise CompetitionDataError(f"Required column not found: {column}")
+    for optional_column in (volume_column, sector_column):
+        if optional_column and optional_column not in frame.columns:
+            raise CompetitionDataError(f"Optional column not found: {optional_column}")
+    if volume_column in {date_column, company_column, close_column} or sector_column in {date_column, company_column, close_column}:
+        raise CompetitionDataError("Optional volume/sector columns must differ from required columns.")
 
     selected_columns = [date_column, company_column, close_column]
     if volume_column and volume_column not in selected_columns:
@@ -80,6 +87,8 @@ def prepare_anonymised_prices(
     if "volume" in data.columns:
         data["volume"] = pd.to_numeric(data["volume"], errors="coerce")
         data.loc[(data["volume"] < 0) | ~np.isfinite(data["volume"]), "volume"] = np.nan
+    if "volume" in data.columns and data["volume"].notna().mean() < 0.80:
+        data = data.drop(columns=["volume"])
     if "sector" in data.columns:
         data["sector"] = data["sector"].astype("string").str.strip().fillna("Unclassified")
         data.loc[data["sector"] == "", "sector"] = "Unclassified"
