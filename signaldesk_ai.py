@@ -144,6 +144,25 @@ def generate_research_brief(context: dict[str, Any]) -> str:
     return _responses_call(instructions, safe_context, max_output_tokens=900)
 
 
+def generate_news_review(context: dict[str, Any]) -> str:
+    """Review headline metadata against only the supplied human-entered evidence."""
+    safe_context = _compact_context(context)
+    instructions = (
+        "You are SignalDesk AI's news-claim triage analyst. The input contains RSS "
+        "headline metadata, heuristic screening flags, and possibly user-entered "
+        "evidence passages. Do not claim to have opened or read linked article bodies. "
+        "Do not treat a headline, publisher name, source count, or burst indicator as "
+        "proof that a claim is true or false. Extract only testable claims that are "
+        "explicitly present in the headlines. For each claim, state whether the supplied "
+        "evidence supports it, contradicts it, partially supports it, or is insufficient. "
+        "Cite only the supplied source title and URL, and say when no supporting passage "
+        "was provided. Separate observed screening signals from interpretation. End with "
+        "a primary-source verification checklist. Never assert coordinated manipulation "
+        "or misinformation based on heuristics alone. Use concise headings and bullets."
+    )
+    return _responses_call(instructions, safe_context, max_output_tokens=850)
+
+
 def run_multi_agent_debate(context: dict[str, Any]) -> dict[str, str]:
     """Run independent Bull, Bear and Neutral analyses, then a separate Judge."""
     safe_context = _compact_context(context)
