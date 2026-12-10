@@ -22,6 +22,25 @@ class CompetitionAppSmokeTests(unittest.TestCase):
             else:
                 os.environ["SIGNALDESK_COMPETITION_MODE"] = previous
 
+    def test_competition_desk_loads_labelled_synthetic_judge_demo(self):
+        previous = os.environ.get("SIGNALDESK_COMPETITION_MODE")
+        os.environ["SIGNALDESK_COMPETITION_MODE"] = "true"
+        try:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=45).run()
+            self.assertEqual(len(app.exception), 0, str(app.exception))
+            button = next(item for item in app.button if item.label == "Load interactive synthetic judge demo")
+            button.click().run()
+            self.assertEqual(len(app.exception), 0, str(app.exception))
+            self.assertTrue(app.session_state["competition_demo_mode"])
+            self.assertEqual(app.session_state["competition_profile"]["company_count"], 50)
+            self.assertEqual(len(app.session_state["competition_documents"]), 3)
+            self.assertEqual(len(app.session_state["competition_feed_items"]), 3)
+        finally:
+            if previous is None:
+                os.environ.pop("SIGNALDESK_COMPETITION_MODE", None)
+            else:
+                os.environ["SIGNALDESK_COMPETITION_MODE"] = previous
+
     def test_competition_desk_starts_without_external_market_calls(self):
         previous = os.environ.get("SIGNALDESK_COMPETITION_MODE")
         os.environ["SIGNALDESK_COMPETITION_MODE"] = "true"
