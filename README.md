@@ -28,7 +28,7 @@ Set SIGNALDESK_COMPETITION_MODE=false only to open the legacy research prototype
 1. Upload the organiser's anonymised price CSV (maximum 20 MB).
 2. Confirm the date, anonymised company-code and close-price columns.
 3. Inspect the validation profile and run the 20-trading-session relative-performance model.
-4. Review the Brier score, base-rate Brier benchmark, Brier skill, accuracy and reliability bins. Lower Brier is better; a model that does not beat its baseline must not be described as having a validated edge.
+4. Review the raw and calibrated Brier scores, base-rate Brier benchmark, Brier skill, expected calibration error, accuracy and reliability bins. Lower Brier is better; a model that does not beat its baseline must not be described as having a validated edge.
 5. Upload source-document CSV with document_id, title, and content columns. Citation checks confirm that a referenced document exists and that the quoted passage occurs in its text. This exact-passage check does **not** prove that the passage logically supports the claim.
 6. Upload the organiser's news/social feed CSV with title and source columns. The screen flags duplicate headlines, source concentration, publication bursts, sensational language and prompt-injection-like instructions.
 7. Judges can add a new feed item live and re-run screening in the same session.
