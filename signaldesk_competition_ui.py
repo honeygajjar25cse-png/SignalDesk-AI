@@ -453,6 +453,12 @@ def render_competition_desk():
             x2.metric("Strategy Sharpe", "N/A" if sm["annualized_sharpe"] is None else f'{sm["annualized_sharpe"]:.2f}')
             x3.metric("Strategy max drawdown", "N/A" if sm["max_drawdown"] is None else f'{sm["max_drawdown"]:.2%}')
             x4.metric("Equal-weight benchmark", "N/A" if bm["total_return"] is None else f'{bm["total_return"]:.2%}')
+            comparison = pd.DataFrame([
+                {"Metric": "Annualised Sharpe", "Strategy": sm["annualized_sharpe"], "Benchmark": bm["annualized_sharpe"]},
+                {"Metric": "Maximum drawdown", "Strategy": sm["max_drawdown"], "Benchmark": bm["max_drawdown"]},
+                {"Metric": "Observations", "Strategy": sm["observations"], "Benchmark": bm["observations"]},
+            ])
+            st.dataframe(comparison, use_container_width=True, hide_index=True)
             st.caption(f'{backtest["method"]} Rebalances: {backtest["rebalance_count"]} · Average turnover: {backtest["average_turnover"]:.2%}.')
             series = pd.DataFrame({
                 "date": backtest["strategy_returns"].index.astype(str),
