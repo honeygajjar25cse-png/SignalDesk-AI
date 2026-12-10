@@ -10,7 +10,7 @@ from signaldesk_engine import (
     initialize_database, save_forecast, load_forecasts,
     save_evidence, load_evidence, delete_evidence, clear_evidence,
     screen_news_articles, calculate_return_metrics,
-    load_portfolio, save_portfolio, is_valid_source_url,
+    load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
 )
 
 initialize_database()
@@ -890,7 +890,7 @@ if st.session_state.active_page == "AI Research":
             )
 
     if run_research:
-        if research_symbol.strip():
+        if is_valid_ticker(research_symbol):
             st.session_state.selected_stock = research_symbol.strip().upper()
             st.rerun()
         else:
@@ -1180,7 +1180,7 @@ elif st.session_state.active_page == "Agent Debate":
             )
 
     if run_debate:
-        if debate_symbol.strip():
+        if is_valid_ticker(debate_symbol):
             st.session_state.selected_stock = debate_symbol.strip().upper()
             st.session_state.debate_ready = True
             st.rerun()
@@ -1504,7 +1504,7 @@ elif st.session_state.active_page == "Forecast Centre":
         )
 
     if generate_forecast:
-        if forecast_symbol.strip():
+        if is_valid_ticker(forecast_symbol):
             st.session_state.selected_stock = forecast_symbol.strip().upper()
             st.session_state.forecast_horizon = horizon
             st.session_state.forecast_ready = True
@@ -2128,12 +2128,12 @@ elif st.session_state.active_page == "Paper Portfolio":
 
         if buy_clicked:
 
-            buy_price = get_paper_price(buy_symbol)
+            buy_price = get_paper_price(buy_symbol) if is_valid_ticker(buy_symbol) else None
 
             if buy_price is None:
                 st.error(
-                    "Could not retrieve a price. "
-                    "Check the stock symbol and try again."
+                    "The ticker is invalid or a market price is unavailable. "
+                    "Check the symbol and try again."
                 )
 
             else:
@@ -2885,7 +2885,7 @@ with st.form("stock_search_form"):
     if start_research:
         cleaned_symbol = stock_symbol.strip().upper()
 
-        if cleaned_symbol:
+        if is_valid_ticker(cleaned_symbol):
             st.session_state.selected_stock = cleaned_symbol
             navigate_to_page("AI Research")
             st.rerun()
@@ -2982,7 +2982,9 @@ with right_col:
     if st.button("＋ Add to watchlist", use_container_width=True):
         new_watch = new_watch.strip().upper()
 
-        if new_watch and new_watch not in st.session_state.watchlist:
+        if new_watch and not is_valid_ticker(new_watch):
+            st.warning("Enter a valid Yahoo Finance-style ticker, such as WIPRO.NS or AAPL.")
+        elif new_watch and new_watch not in st.session_state.watchlist:
             st.session_state.watchlist.append(new_watch)
             st.rerun()
         elif new_watch:
