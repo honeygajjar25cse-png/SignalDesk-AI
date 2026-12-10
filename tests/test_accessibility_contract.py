@@ -115,6 +115,12 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertIn(".stApp .panel", self.source)
         self.assertIn(".stApp div[data-testid=\\\"stAlert\\\"]", self.source)
 
+    def test_button_gradient_and_sidebar_brand_have_readable_text(self):
+        self._assert_contrast("#ffffff", "#1f5ec4")
+        self._assert_contrast("#ffffff", "#5c3ac5")
+        self._assert_contrast("#ffffff", "#174ea6")
+        self.assertIn("background:#174ea6", self.source)
+
     def test_every_page_accent_keeps_button_text_legible(self):
         accents = (
             "#63b8ff", "#42e0c1", "#ffad66", "#b69aff", "#4f9ee8",
