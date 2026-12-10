@@ -19,7 +19,10 @@ from signaldesk_guardrails import (
     detect_prompt_injection, verify_citations, screen_feed_items,
     audit_agent_citations,
 )
-from signaldesk_portfolio import (\n    assess_trade, portfolio_performance, stress_test,\n    walk_forward_momentum_backtest,\n)
+from signaldesk_portfolio import (
+    assess_trade, portfolio_performance, stress_test,
+    walk_forward_momentum_backtest,
+)
 
 
 def render_competition_desk():
