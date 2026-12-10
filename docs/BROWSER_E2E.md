@@ -7,11 +7,12 @@ market-data providers or an OpenAI API key.
 It verifies that:
 - the judge-facing Competition Desk renders;
 - the labelled synthetic demo can be loaded;
+- a judge-added Market Shock item can be submitted and appears in the re-screened feed;
 - judge evidence becomes visible;
 - the evidence ZIP downloads with the expected filename;
 - the ZIP manifest marks the run as synthetic and excludes raw source documents
   and credentials/API keys;
-- clearing the demo returns the interface to its initial state.
+- clearing the demo returns the interface to its initial state and removes the judge-added test item.
 
 Run locally:
 
