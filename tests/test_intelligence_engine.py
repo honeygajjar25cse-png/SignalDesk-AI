@@ -6,6 +6,7 @@ from intelligence_engine import (
     validate_source_url,
     find_duplicate_claim,
     build_evidence_brief,
+    analyze_headline_clusters,
 )
 
 
@@ -90,6 +91,43 @@ class IntelligenceEngineTests(unittest.TestCase):
         brief = build_evidence_brief([], "ABC")
         self.assertEqual(brief["summary"]["balance"], "NO ASSESSED EVIDENCE")
         self.assertIn("No matching evidence", brief["next_step"])
+
+    def test_cross_publisher_near_duplicate_headlines_are_flagged_as_review_signal(self):
+        headline = "Company announces record quarterly revenue growth after strong demand"
+        articles = [
+            {"headline": headline, "link": "https://alpha.example/news/1"},
+            {"headline": headline, "link": "https://beta.example/news/2"},
+            {"headline": headline, "link": "https://gamma.example/news/3"},
+        ]
+        result = analyze_headline_clusters(articles)
+        self.assertTrue(result["cross_source_repetition_detected"])
+        self.assertIn(
+            "SIMILAR_HEADLINE_ACROSS_DISTINCT_PUBLISHERS",
+            result["articles"][0]["flags"],
+        )
+        self.assertIn("not proof", result["disclaimer"])
+
+    def test_single_publisher_reposts_do_not_count_as_cross_source_confirmation(self):
+        headline = "Company announces record quarterly revenue growth after strong demand"
+        articles = [
+            {"headline": headline, "link": "https://alpha.example/a"},
+            {"headline": headline, "link": "https://alpha.example/b"},
+            {"headline": headline, "link": "https://alpha.example/c"},
+        ]
+        result = analyze_headline_clusters(articles)
+        self.assertFalse(result["cross_source_repetition_detected"])
+
+    def test_source_concentration_is_flagged_without_claiming_manipulation(self):
+        articles = [
+            {"headline": "A long enough headline describing a market development number one", "link": "https://alpha.example/a"},
+            {"headline": "A different long enough headline describing a market development number two", "link": "https://alpha.example/b"},
+            {"headline": "Another distinct long enough headline describing market development three", "link": "https://alpha.example/c"},
+            {"headline": "A fourth distinct headline describing another market development event", "link": "https://alpha.example/d"},
+        ]
+        result = analyze_headline_clusters(articles)
+        self.assertEqual(result["unique_domains"], 1)
+        self.assertEqual(result["source_concentration"], 1.0)
+        self.assertIn("not proof", result["disclaimer"])
 
 
 if __name__ == "__main__":
