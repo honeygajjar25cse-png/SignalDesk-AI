@@ -13,8 +13,8 @@ import pandas as pd
 
 
 _NUMBER_PATTERN = re.compile(
-    r"(?<![A-Za-z])[-+]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?"
-    r"\\s?(?:%|percent|bps|basis points|USD|INR|EUR|million|billion| crore)?",
+    r"(?<![A-Za-z])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    r"\s?(?:%|percent|bps|basis points|USD|INR|EUR|million|billion| crore)?",
     re.IGNORECASE,
 )
 
