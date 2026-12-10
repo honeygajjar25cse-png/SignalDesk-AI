@@ -628,7 +628,7 @@ with st.sidebar:
     for stock in st.session_state.watchlist:
         st.markdown(
             f"<div class='stock-chip'>"
-            f"<div class='stock-symbol'>◈ {stock}</div>"
+            f"<div class='stock-symbol'>◈ {escape(stock)}</div>"
             f"<div class='stock-note'>Click research to analyse</div>"
             f"</div>",
             unsafe_allow_html=True
