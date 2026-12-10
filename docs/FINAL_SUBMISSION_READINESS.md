@@ -5,11 +5,14 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 ## Repository and automated checks
 
 - Repository: https://github.com/honeygajjar25cse-png/SignalDesk-AI
-- Intended main commit after workspace restoration: `77a9afe168d537be2f408559a6b2ecd56e93305e`
+- Latest main commit verified in this readiness update: `17d89fd90081dad79a4de90e68b57eff7d4eb79d` (includes the judge evidence ZIP from PR #22).
 - Pull request #20: https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/20
+- Pull request #22 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/22 — downloadable judge evidence ZIP and regression tests.
+- Pull request #23 (browser regression): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/23 — pending CI/merge.
 - Full Research Desk is the default. Dashboard, AI Research, Agent Debate, Forecast Centre, Forecast History, Dataset Lab, News Verification, Evidence Centre, Paper Portfolio, Risk Manager and Competition Desk remain available.
 - Optional judge presentation: set `SIGNALDESK_COMPETITION_MODE=true`. Do not change this unless you intentionally want Competition Desk-only navigation.
-- Latest main-branch GitHub Actions run recorded for the workspace-restoration commit: https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48515404304 (completed successfully).
+- Main-branch GitHub Actions for the evidence-bundle implementation: https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48517320960 (completed successfully).
+- PR #23 adds a Chromium end-to-end workflow test; it must pass before its changes are merged.
 
 ## Before sending to judges
 
@@ -31,7 +34,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 - Official benchmark/index mapping and final evaluation: requires organiser dataset, benchmark definition and scoring rules.
 - Real manipulation performance: requires a held-out organiser-labelled corpus, not only synthetic regression fixtures.
 - Independent semantic citation validation: requires reviewers and the original source corpus.
-- Live deployment verification: requires opening and testing the deployed app in a real browser and confirming its deployed commit.
+- Live deployment verification: requires opening and testing the deployed app in a real browser and confirming its deployed commit. The public Streamlit URL was not reachable from the current verification environment.
 - Accessibility verification: requires manual browser and assistive-technology testing.
 - Production account security: per-browser-session SQLite isolation is not authentication or account-level authorization.
 
@@ -39,7 +42,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 
 - The repository has a complete research workspace and a dedicated Competition Desk.
 - The code includes probabilistic forecasting diagnostics, exact-passage citation checks, manipulation screening, multi-role debate, a session-scoped paper portfolio and risk controls.
-- Automated repository quality/security checks passed for the recorded main commit.
+- Automated repository quality/security checks passed for the evidence-bundle implementation; the browser regression addition is pending its own CI result.
 - Synthetic demonstrations are labelled and must not be presented as organiser results.
 - Forecasting, manipulation detection and portfolio performance remain subject to validation on official challenge data.
 
