@@ -212,18 +212,18 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
 
     # Prefer the organiser index when supplied; otherwise use a disclosed equal-weighted proxy.
     if "benchmark_close" in prices.columns:
-        benchmark_series = prices.groupby("date")["benchmark_close"].first().dropna().sort_index()
-        market_forward = benchmark_series.shift(-20) / benchmark_series - 1.0
+        benchmark_price_series = prices.groupby("date")["benchmark_close"].first().dropna().sort_index()
         benchmark_method = "Organiser-provided benchmark series"
     else:
         daily = prices.sort_values(["company_code", "date"]).copy()
         daily["daily_return"] = daily.groupby("company_code")["close"].pct_change()
         market_daily = daily.groupby("date")["daily_return"].mean().fillna(0.0).sort_index()
-        market_index = (1.0 + market_daily).cumprod()
-        market_forward = market_index.shift(-20) / market_index - 1.0
+        benchmark_price_series = (1.0 + market_daily).cumprod()
         benchmark_method = "Equal-weighted anonymised-company market proxy"
-    market_map = market_forward.to_dict()
-    panel["market_forward_return"] = panel["date"].map(market_map)
+    benchmark_price_map = benchmark_price_series.to_dict()
+    benchmark_start = panel["date"].map(benchmark_price_map)
+    benchmark_end = panel["outcome_date"].map(benchmark_price_map)
+    panel["market_forward_return"] = benchmark_end / benchmark_start - 1.0
     panel.attrs["benchmark_method"] = benchmark_method
     panel["excess_return"] = (
         panel["company_forward_return"] - panel["market_forward_return"]
