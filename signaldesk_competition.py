@@ -63,6 +63,8 @@ def prepare_anonymised_prices(
             raise CompetitionDataError(f"Optional column not found: {optional_column}")
     if volume_column in {date_column, company_column, close_column} or sector_column in {date_column, company_column, close_column}:
         raise CompetitionDataError("Optional volume/sector columns must differ from required columns.")
+    if volume_column and sector_column and volume_column == sector_column:
+        raise CompetitionDataError("Volume and sector columns must be different.")
 
     selected_columns = [date_column, company_column, close_column]
     if volume_column and volume_column not in selected_columns:
@@ -170,8 +172,10 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
             volume = pd.to_numeric(group["volume"], errors="coerce")
             volume_mean = volume.rolling(20).mean()
             volume_std = volume.rolling(20).std().replace(0, np.nan)
-            block["volume_zscore_20"] = ((volume - volume_mean) / volume_std).values
-            block["volume_ratio_20"] = (volume / volume_mean - 1).values
+            volume_zscore = ((volume - volume_mean) / volume_std).replace([np.inf, -np.inf], np.nan).fillna(0.0)
+            volume_ratio = (volume / volume_mean - 1).replace([np.inf, -np.inf], np.nan).fillna(0.0)
+            block["volume_zscore_20"] = volume_zscore.values
+            block["volume_ratio_20"] = volume_ratio.values
         parts.append(block)
     panel = pd.concat(parts, ignore_index=True)
 
