@@ -151,7 +151,7 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
 
 
 CITATION_PATTERN = re.compile(
-    r'\\[DOC_ID:([^\\]]+)\\]\\s*["“](.+?)["”]',
+    r'\[DOC_ID:([^\]]+)\]\s*["“](.+?)["”]',
     re.DOTALL,
 )
 
