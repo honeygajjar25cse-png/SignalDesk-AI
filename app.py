@@ -1338,7 +1338,8 @@ if st.session_state.active_page == "AI Research":
                 safe_headline = escape(headline)
                 safe_source = escape(source)
                 safe_published = escape(published)
-                safe_article_link = escape(article_link, quote=True)
+                article_url_ok, _ = validate_source_url(article_link)
+                safe_article_link = escape(article_link if article_url_ok else "#", quote=True)
 
                 st.markdown(f"""
                 <div class="panel">
