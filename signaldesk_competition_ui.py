@@ -331,6 +331,7 @@ def render_competition_desk():
         st.session_state.pop("competition_documents", None)
         st.session_state.pop("competition_citation_result", None)
         st.session_state.pop("competition_citation_claim_text", None)
+        st.session_state.pop("competition_semantic_review", None)
         st.session_state.pop("competition_documents_fingerprint", None)
     if document_file is not None:
         document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
