@@ -28,12 +28,59 @@ from signaldesk_portfolio import (
     walk_forward_momentum_backtest,
 )
 
+from tools.synthetic_test_data import (
+    SYNTHETIC_NOTICE, make_synthetic_prices,
+    make_synthetic_documents, make_synthetic_feed,
+)
+
 
 def render_competition_desk():
 
 
     st.markdown("## SignalDesk AI — Competition Research Desk")
     st.caption("Point-in-time research using only the anonymised dataset supplied by the organisers.")
+
+    demo_col, clear_col = st.columns([2, 1])
+    if demo_col.button("Load interactive synthetic judge demo", key="load_synthetic_judge_demo", use_container_width=True):
+        raw_demo = make_synthetic_prices()
+        clean_demo, demo_profile = prepare_anonymised_prices(
+            raw_demo, "date", "company_code", "close", "volume", "sector"
+        )
+        demo_bytes = raw_demo.to_csv(index=False).encode("utf-8")
+        st.session_state["competition_prices"] = clean_demo
+        st.session_state["competition_profile"] = demo_profile
+        st.session_state["competition_price_fingerprint"] = hashlib.sha256(demo_bytes).hexdigest()
+        st.session_state["competition_demo_mode"] = True
+        st.session_state["competition_documents"] = make_synthetic_documents().fillna("").to_dict("records")
+        st.session_state["competition_documents_fingerprint"] = "synthetic-demo-documents-v1"
+        demo_feed = make_synthetic_feed().rename(columns={"published_at": "timestamp"})
+        st.session_state["competition_feed_items"] = demo_feed.fillna("").to_dict("records")
+        st.session_state.pop("competition_feed_fingerprint", None)
+        st.session_state.pop("competition_screened_feed_fingerprint", None)
+        st.session_state.pop("competition_citation_result", None)
+        st.session_state.pop("competition_citation_claim_text", None)
+        st.session_state.pop("competition_forecast", None)
+        st.session_state.pop("competition_debate", None)
+        st.session_state.pop("competition_walk_forward", None)
+        st.session_state["competition_paper_positions"] = {}
+        st.session_state["competition_paper_cash"] = 1000000.0
+        st.rerun()
+    if clear_col.button("Clear demo", key="clear_synthetic_judge_demo", use_container_width=True):
+        for demo_key in (
+            "competition_demo_mode", "competition_prices", "competition_profile",
+            "competition_price_fingerprint", "competition_documents",
+            "competition_documents_fingerprint", "competition_feed_items",
+            "competition_feed_fingerprint", "competition_screened_feed",
+            "competition_screened_feed_fingerprint", "competition_forecast",
+            "competition_debate", "competition_walk_forward",
+        ):
+            st.session_state.pop(demo_key, None)
+        st.rerun()
+    if st.session_state.get("competition_demo_mode"):
+        st.warning(
+            SYNTHETIC_NOTICE + " Use this mode to demonstrate the workflow only. "
+            "Never submit these generated results as PromptWaves evaluation evidence."
+        )
     st.warning(
         "Competition mode is active. External market-data and public-news pages are disabled. "
         "Do not upload files that contain real company identities or shifted-date mappings."
@@ -48,13 +95,14 @@ def render_competition_desk():
         type=["csv"], key="competition_price_upload",
         help="Use only the file supplied by PromptWaves. Maximum accepted size: 20 MB."
     )
-    if price_file is None:
+    if price_file is None and not st.session_state.get("competition_demo_mode"):
         st.session_state.pop("competition_prices", None)
         st.session_state.pop("competition_profile", None)
         st.session_state.pop("competition_forecast", None)
         st.session_state.pop("competition_forecast_error", None)
         st.session_state.pop("competition_price_fingerprint", None)
     if price_file is not None:
+        st.session_state["competition_demo_mode"] = False
         fingerprint = hashlib.sha256(price_file.getvalue()).hexdigest()
         if st.session_state.get("competition_price_fingerprint") != fingerprint:
             st.session_state.pop("competition_prices", None)
@@ -212,7 +260,7 @@ def render_competition_desk():
     st.subheader("Evidence and citation integrity")
     st.caption("Upload the organiser's source-document export with document_id, title, content and optional company_code/source fields.")
     document_file = st.file_uploader("Source documents CSV (optional)", type=["csv"], key="competition_documents")
-    if document_file is None:
+    if document_file is None and not st.session_state.get("competition_demo_mode"):
         st.session_state.pop("competition_documents", None)
         st.session_state.pop("competition_citation_result", None)
         st.session_state.pop("competition_citation_claim_text", None)
