@@ -108,6 +108,8 @@ def render_competition_desk():
             "competition_walk_forward_error",
         ):
             st.session_state.pop(demo_key, None)
+        st.session_state["competition_paper_positions"] = {}
+        st.session_state["competition_paper_cash"] = 1000000.0
         st.rerun()
     if st.session_state.get("competition_demo_mode"):
         st.warning(
