@@ -936,6 +936,9 @@ if st.session_state.active_page == "Competition Desk":
             st.session_state.pop("competition_prices", None)
             st.session_state.pop("competition_profile", None)
             st.session_state.pop("competition_forecast", None)
+            st.session_state.pop("competition_debate", None)
+            st.session_state["competition_paper_positions"] = {}
+            st.session_state["competition_paper_cash"] = 1000000.0
             st.session_state["competition_price_fingerprint"] = fingerprint
         if price_file.size > 20 * 1024 * 1024:
             st.error("File exceeds the 20 MB safety limit. Use the official smaller export.")
@@ -1070,7 +1073,10 @@ if st.session_state.active_page == "Competition Desk":
                 if not {"title", "source"}.issubset(feed_frame.columns):
                     st.error("Feed CSV must contain title and source columns.")
                 else:
-                    st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
+                    feed_fingerprint = hashlib.sha256(feed_file.getvalue()).hexdigest()
+                    if st.session_state.get("competition_feed_fingerprint") != feed_fingerprint:
+                        st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
+                        st.session_state["competition_feed_fingerprint"] = feed_fingerprint
             except Exception:
                 st.error("Could not read the feed CSV.")
     if "competition_feed_items" not in st.session_state:
