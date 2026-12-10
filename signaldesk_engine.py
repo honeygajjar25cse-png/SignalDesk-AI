@@ -65,6 +65,15 @@ def initialize_database() -> None:
         """)
         connection.execute("CREATE INDEX IF NOT EXISTS idx_forecasts_created ON forecasts(created_at DESC)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_evidence_created ON evidence(created_at DESC)")
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS portfolio_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                cash REAL NOT NULL,
+                positions_json TEXT NOT NULL,
+                transactions_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
 
 
 def save_forecast(symbol: str, horizon: str, direction: str,
