@@ -2355,11 +2355,19 @@ elif st.session_state.active_page == "News Verification":
                 item["headline"]: item
                 for item in cluster_analysis["articles"]
             }
+            suspicious_terms = [
+                "guaranteed profit", "100% return", "insider secret",
+                "buy immediately", "multibagger guaranteed", "risk free",
+                "stock will explode", "confirmed fraud", "company is bankrupt",
+                "breaking scandal",
+            ]
             reviewed_articles = []
+            seen_headlines = set()
 
             for article in articles:
 
                 headline = article.get("title", "Untitled article")
+                headline_lower = headline.lower()
 
                 source_info = article.get("source", {})
                 source_name = source_info.get(
@@ -2370,6 +2378,15 @@ elif st.session_state.active_page == "News Verification":
                 domain = urlparse(article_link).netloc
 
                 flags = []
+                for term in suspicious_terms:
+                    if term in headline_lower:
+                        flags.append(f"Contains suspicious phrase: '{term}'")
+
+                normalized_headline = " ".join(headline_lower.split())
+                if normalized_headline in seen_headlines:
+                    flags.append("Duplicate headline within this scan")
+                seen_headlines.add(normalized_headline)
+
                 for flag_code in cluster_by_headline.get(headline, {}).get("flags", []):
                     if flag_code == "SIMILAR_HEADLINE_ACROSS_DISTINCT_PUBLISHERS":
                         flags.append(
