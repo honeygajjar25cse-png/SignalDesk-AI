@@ -89,6 +89,7 @@ def prepare_anonymised_prices(
     if "volume" in data.columns:
         data["volume"] = pd.to_numeric(data["volume"], errors="coerce")
         data.loc[(data["volume"] < 0) | ~np.isfinite(data["volume"]), "volume"] = np.nan
+    invalid_volume = int(data["volume"].isna().sum()) if "volume" in data.columns else 0
     if "volume" in data.columns and data["volume"].notna().mean() < 0.80:
         data = data.drop(columns=["volume"])
     if "sector" in data.columns:
@@ -99,7 +100,6 @@ def prepare_anonymised_prices(
     unsafe_company = data["company_code"].str.lstrip().str.startswith(("=", "+", "-", "@"), na=False)
     invalid_company = int((data["company_code"].isna() | (data["company_code"] == "") | unsafe_company | (data["company_code"].str.len() > 32)).sum())
     invalid_price = int((data["close"].isna() | ~np.isfinite(data["close"]) | (data["close"] <= 0)).sum())
-    invalid_volume = int(data["volume"].isna().sum()) if "volume" in data.columns else 0
 
     valid = data[
         data["date"].notna()
