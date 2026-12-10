@@ -95,7 +95,11 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(0.0 <= result["raw_brier_score"] <= 1.0)
         self.assertTrue(0.0 <= result["brier_score"] <= 1.0)
         self.assertIn("calibration_method", result)
+        self.assertIn("expected_calibration_error", result)
         self.assertGreaterEqual(result["calibration_sample_count"], 0)
+        if result["expected_calibration_error"] is not None:
+            self.assertGreaterEqual(result["expected_calibration_error"], 0.0)
+            self.assertLessEqual(result["expected_calibration_error"], 1.0)
         self.assertIn(result["calibration_method"], {
             "Matured out-of-fold Platt scaling",
             "Raw logistic probabilities (insufficient matured calibration history)",
@@ -176,6 +180,21 @@ class GuardrailTests(unittest.TestCase):
             )[0]["citation_status"],
             "FAILED",
         )
+
+    def test_claim_support_triage_flags_missing_numbers_and_low_overlap(self):
+        from signaldesk_guardrails import assess_claim_support
+
+        numeric = assess_claim_support(
+            "Revenue increased by 42 percent in the quarter.",
+            "Revenue increased during the quarter.",
+        )
+        unrelated = assess_claim_support(
+            "The company announced a 42 percent revenue increase.",
+            "The board approved a new office lease in another city.",
+        )
+        self.assertEqual(numeric["support_triage"], "NUMERIC_DETAIL_NOT_IN_QUOTE")
+        self.assertEqual(unrelated["support_triage"], "LOW_TEXTUAL_OVERLAP")
+        self.assertIn("Human review", numeric["note"])
 
     def test_duplicate_document_ids_are_ambiguous_not_silently_overwritten(self):
         docs = [

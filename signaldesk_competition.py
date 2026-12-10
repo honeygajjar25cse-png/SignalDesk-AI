@@ -412,6 +412,10 @@ def evaluate_and_forecast(
     predictions = latest[[
         "company_code", "probability_to_beat_market_proxy", "forecast_direction"
     ]].sort_values("probability_to_beat_market_proxy", ascending=False)
+    expected_calibration_error = float(sum(
+        (item["count"] / len(p)) * abs(item["mean_probability"] - item["observed_frequency"])
+        for item in calibration
+    )) if calibration else None
     return {
         "forecast_date": pd.Timestamp(latest_date).date().isoformat(),
         "horizon_sessions": 20,
@@ -426,6 +430,7 @@ def evaluate_and_forecast(
         "test_count": int(len(y)),
         "base_rate": float(y.mean()),
         "calibration_bins": calibration,
+        "expected_calibration_error": expected_calibration_error,
         "predictions": predictions.reset_index(drop=True),
         "interpretation": (
             "Probabilities are experimental and uncalibrated unless the reliability "

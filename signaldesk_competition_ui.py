@@ -154,6 +154,9 @@ def render_competition_desk():
                 f'Probability calibration: {result.get("calibration_method", "Not reported")} · '
                 f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
             )
+            ece = result.get("expected_calibration_error")
+            st.metric("Expected calibration error", "N/A" if ece is None else f"{ece:.4f}",
+                      help="Weighted gap between average predicted probability and observed frequency across populated reliability bins.")
             if result.get("raw_brier_score") is not None:
                 skill_value = result["brier_skill_score"]
                 skill_text = "N/A" if skill_value is None else f"{skill_value:.2%}"
@@ -261,6 +264,10 @@ def render_competition_desk():
             citation_result = st.session_state["competition_citation_result"][0]
             st.metric("Citation status", citation_result["citation_status"])
             st.caption(citation_result.get("note", "Quote matching is not semantic verification."))
+            st.warning(
+                "Claim-support triage checks textual overlap and numeric details only. "
+                "It is not a determination that a source entails the claim."
+            )
             if citation_result.get("citation_checks"):
                 st.dataframe(
                     pd.DataFrame(citation_result["citation_checks"]),
@@ -446,6 +453,12 @@ def render_competition_desk():
             x2.metric("Strategy Sharpe", "N/A" if sm["annualized_sharpe"] is None else f'{sm["annualized_sharpe"]:.2f}')
             x3.metric("Strategy max drawdown", "N/A" if sm["max_drawdown"] is None else f'{sm["max_drawdown"]:.2%}')
             x4.metric("Equal-weight benchmark", "N/A" if bm["total_return"] is None else f'{bm["total_return"]:.2%}')
+            comparison = pd.DataFrame([
+                {"Metric": "Annualised Sharpe", "Strategy": sm["annualized_sharpe"], "Benchmark": bm["annualized_sharpe"]},
+                {"Metric": "Maximum drawdown", "Strategy": sm["max_drawdown"], "Benchmark": bm["max_drawdown"]},
+                {"Metric": "Observations", "Strategy": sm["observations"], "Benchmark": bm["observations"]},
+            ])
+            st.dataframe(comparison, use_container_width=True, hide_index=True)
             st.caption(f'{backtest["method"]} Rebalances: {backtest["rebalance_count"]} · Average turnover: {backtest["average_turnover"]:.2%}.')
             series = pd.DataFrame({
                 "date": backtest["strategy_returns"].index.astype(str),
