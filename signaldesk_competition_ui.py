@@ -492,6 +492,11 @@ def render_competition_desk():
             demo_cases, feed_results
         )
     if feed_results:
+        latest_feed_title = str(feed_results[-1].get("title", "")).strip()[:300]
+        if latest_feed_title:
+            # Plain-text status keeps the newest judge-added item discoverable even
+            # when Streamlit virtualizes table rows outside the visible viewport.
+            st.text(f"Latest screened feed item: {latest_feed_title}")
         citation_result_list = st.session_state.get("competition_citation_result", [])
         citation_status = citation_result_list[0].get("citation_status", "UNVERIFIED") if citation_result_list else "UNVERIFIED"
         citation_claim_text = st.session_state.get("competition_citation_claim_text", "")
