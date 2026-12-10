@@ -38,7 +38,7 @@ flowchart TD
 | Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and broader instruction-like content | Screening is not fact-checking and does not fetch source pages |
 | News Verification | Screens Google News RSS headlines for alarming language, near-duplicate headlines across distinct domains and source concentration | Pattern signals can reflect syndication; the app does not authenticate publishers, verify article contents or prove coordination |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments in a workspace-scoped SQLite store | Records are not independently authenticated; hosted local storage may reset when the app container is rebuilt |
-| Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
+| Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time; sell quantities are validated before balances change | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
 | Risk Manager | Stock and sector exposure, volatility, a static-current-weight Sharpe/drawdown proxy and stress scenarios | Not a transaction-level account history; sector labels are manually selected and not independently verified |
 
 ## Accessibility and usability
