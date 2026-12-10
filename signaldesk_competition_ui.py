@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 
 import pandas as pd
+import altair as alt
 import streamlit as st
 
 from signaldesk_ai import (
@@ -664,7 +665,31 @@ def render_competition_desk():
                 "strategy_daily_return": backtest["strategy_returns"].values,
                 "benchmark_daily_return": backtest["benchmark_returns"].values,
             })
-            st.line_chart(series.set_index("date")[["strategy_daily_return", "benchmark_daily_return"]])
+            chart_data = series.melt(
+                id_vars=["date"],
+                value_vars=["strategy_daily_return", "benchmark_daily_return"],
+                var_name="series",
+                value_name="daily_return",
+            )
+            accessible_chart = (
+                alt.Chart(chart_data)
+                .mark_line()
+                .encode(
+                    x=alt.X("date:N", title="Trading date"),
+                    y=alt.Y("daily_return:Q", title="Daily return"),
+                    color=alt.Color("series:N", title="Portfolio series"),
+                    tooltip=["date:N", "series:N", alt.Tooltip("daily_return:Q", format=".4f")],
+                )
+                .properties(
+                    title="Walk-forward daily portfolio returns",
+                    description=(
+                        "Line chart comparing the strategy and equal-weight benchmark "
+                        "daily returns across the historical walk-forward simulation."
+                    ),
+                    height=320,
+                )
+            )
+            st.altair_chart(accessible_chart, use_container_width=True)
             st.download_button(
                 "Download walk-forward backtest returns",
                 data=series.to_csv(index=False).encode("utf-8"),
