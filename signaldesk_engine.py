@@ -251,6 +251,11 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
             published_dt = published_dt.astimezone(timezone.utc)
             published_iso = published_dt.isoformat()
             dated_articles.append(published_dt)
+            age_days = max(0.0, (datetime.now(timezone.utc) - published_dt).total_seconds() / 86400)
+            if age_days > 7:
+                flags.append("Older than 7 days; check whether this is recycled or stale coverage")
+            if (published_dt - datetime.now(timezone.utc)).total_seconds() > 6 * 60 * 60:
+                flags.append("Publication timestamp is unexpectedly in the future; verify feed metadata")
         except (TypeError, ValueError, OverflowError):
             if published_raw:
                 flags.append("Publication timestamp could not be parsed")
@@ -282,16 +287,25 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
                     "Publication burst: multiple stories appeared within a 24-hour window; investigate context"
                 )
 
-    top_domain_count = max(
-        (sum(1 for item in reviewed if item["domain"] == domain) for domain in domains),
-        default=0,
-    )
+    domain_counts = {
+        domain: sum(1 for item in reviewed if item["domain"] == domain)
+        for domain in domains
+    }
+    top_domain = max(domain_counts, key=domain_counts.get) if domain_counts else None
+    top_domain_count = domain_counts.get(top_domain, 0) if top_domain else 0
     source_concentration = (top_domain_count / len(reviewed)) if reviewed else 0.0
+    if len(reviewed) >= 4 and source_concentration >= 0.5:
+        for item in reviewed:
+            if item["domain"] == top_domain:
+                item["flags"].append(
+                    "High source concentration: many scanned stories point to the same publisher domain"
+                )
     summary = {
         "articles_scanned": len(reviewed),
         "flagged": sum(bool(item["flags"]) for item in reviewed),
         "unique_domains": len(domains),
         "source_diversity": (len(domains) / len(reviewed)) if reviewed else 0.0,
+        "top_domain": top_domain or "Unknown",
         "top_domain_share": source_concentration,
         "max_24h_publication_cluster": burst_count,
         "publication_burst_detected": burst_detected,
