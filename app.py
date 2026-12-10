@@ -906,6 +906,15 @@ def run_walk_forward_forecast(close, horizon_days):
     }
 
 
+# Competition-mode guardrail: legacy workspaces are retained for exploration,
+# but their public-market/external-feed outputs are not competition evidence.
+if COMPETITION_MODE and st.session_state.active_page not in {"Competition Desk", "Dataset Lab"}:
+    st.warning(
+        "LEGACY EXPLORATION WORKSPACE — this desk may use public-market data or "
+        "external feeds. Do not use its outputs in the PromptWaves submission. "
+        "Use Competition Desk for organiser-provided anonymised data."
+    )
+
 # -----------------------------------------
 # PAGE ROUTING
 # -----------------------------------------
