@@ -62,6 +62,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
             "publisher": str(item.get("source", ""))[:100],
             "published": str(item.get("published", ""))[:80],
             "url": str(item.get("link", ""))[:500],
+            "screening_flags": [str(flag)[:220] for flag in item.get("flags", [])[:8]],
             "note": "Headline metadata only; article body was not retrieved or verified.",
         })
 
@@ -91,6 +92,14 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
         "symbol": str(context.get("symbol", "Unknown"))[:32],
         "metrics": compact_metrics,
         "headlines": headlines,
+        "screening_summary": {
+            key: context.get("screening_summary", {}).get(key)
+            for key in ("articles_scanned", "flagged", "unique_domains",
+                        "source_diversity", "top_domain", "top_domain_share",
+                        "max_24h_publication_cluster", "publication_burst_detected")
+            if isinstance(context.get("screening_summary"), dict)
+            and context.get("screening_summary", {}).get(key) is not None
+        },
         "evidence": evidence,
         "forecast": compact_forecast,
     }
