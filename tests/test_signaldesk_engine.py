@@ -11,16 +11,19 @@ from signaldesk_engine import (
     delete_evidence, clear_evidence, save_forecast, load_forecasts,
     screen_news_articles, calculate_return_metrics,
     load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
+    set_database_namespace, database_path,
 )
 
 class SignalDeskEngineTests(unittest.TestCase):
     def setUp(self):
+        set_database_namespace(None)
         self.temp_dir = tempfile.TemporaryDirectory()
         self.previous_path = os.environ.get("SIGNALDESK_DB_PATH")
         os.environ["SIGNALDESK_DB_PATH"] = os.path.join(self.temp_dir.name, "test.db")
         initialize_database()
 
     def tearDown(self):
+        set_database_namespace(None)
         if self.previous_path is None:
             os.environ.pop("SIGNALDESK_DB_PATH", None)
         else:
@@ -103,6 +106,35 @@ class SignalDeskEngineTests(unittest.TestCase):
         }
         save_portfolio(state["cash"], state["positions"], state["transactions"])
         self.assertEqual(load_portfolio(), state)
+
+
+    def test_database_records_are_isolated_between_browser_sessions(self):
+        record = {
+            "claim": "Private session A claim", "source_title": "Source A",
+            "source_url": "https://example.com/a", "passage": "Evidence A",
+            "evidence_type": "Filing", "status": "Matched",
+        }
+        set_database_namespace("opaque-session-a")
+        initialize_database()
+        path_a = database_path()
+        save_evidence(record)
+        save_portfolio(900_000.0, {"AAA": {"quantity": 1}}, [])
+
+        set_database_namespace("opaque-session-b")
+        initialize_database()
+        path_b = database_path()
+        self.assertNotEqual(path_a, path_b)
+        self.assertEqual(load_evidence(), [])
+        self.assertEqual(load_portfolio()["cash"], 1_000_000.0)
+
+        set_database_namespace("opaque-session-a")
+        self.assertEqual(len(load_evidence()), 1)
+        self.assertEqual(load_evidence()[0]["claim"], "Private session A claim")
+        self.assertEqual(load_portfolio()["cash"], 900_000.0)
+
+    def test_database_namespace_rejects_empty_values(self):
+        with self.assertRaises(ValueError):
+            set_database_namespace("   ")
 
     def test_ticker_validation(self):
         for symbol in ("RELIANCE.NS", "TCS.NS", "^NSEI", "BRK-B", "ES=F"):

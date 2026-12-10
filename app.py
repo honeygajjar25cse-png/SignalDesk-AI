@@ -6,12 +6,14 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from datetime import datetime
+import uuid
 
 from signaldesk_engine import (
     initialize_database, save_forecast, load_forecasts,
     save_evidence, load_evidence, delete_evidence, clear_evidence,
     screen_news_articles, calculate_return_metrics,
     load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
+    set_database_namespace,
 )
 from signaldesk_reports import generate_research_pdf
 from signaldesk_ai import (
@@ -22,11 +24,9 @@ from signaldesk_data import profile_dataset, prepare_market_dataset
 from signaldesk_competition_ui import render_competition_desk
 from signaldesk_guardrails import escape_untrusted_html, safe_http_url
 
-initialize_database()
-
-# The full Research Desk is the default experience. Enable strict competition
-# isolation explicitly for a dedicated PromptWaves judging deployment.
-COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "false").strip().lower() not in {"0", "false", "off"}
+# Competition-only mode is the safe default for a public judging deployment.
+# Set SIGNALDESK_COMPETITION_MODE=false only for a trusted local full-workspace run.
+COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "true").strip().lower() not in {"0", "false", "off"}
 
 # ----------------------------------------
 # PAGE CONFIGURATION
@@ -38,6 +38,14 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Give each Streamlit browser session an opaque storage namespace. The SQLite
+# engine hashes it into a separate database filename, isolating forecasts,
+# evidence and paper portfolios across concurrent public sessions.
+if "_signaldesk_storage_namespace" not in st.session_state:
+    st.session_state["_signaldesk_storage_namespace"] = uuid.uuid4().hex
+set_database_namespace(st.session_state["_signaldesk_storage_namespace"])
+initialize_database()
 
 # Visible keyboard focus, larger control targets and reduced-motion support.
 st.markdown("""

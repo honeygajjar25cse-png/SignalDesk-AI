@@ -6,6 +6,8 @@ database before relying on long-term retention.
 """
 from __future__ import annotations
 
+import contextvars
+import hashlib
 import json
 import os
 import sqlite3
@@ -20,9 +22,34 @@ import numpy as np
 import pandas as pd
 
 
+_DATABASE_NAMESPACE = contextvars.ContextVar("signaldesk_database_namespace", default=None)
+
+
+def set_database_namespace(namespace: str | None) -> None:
+    """Scope persistence to one opaque Streamlit browser session.
+
+    This is session isolation, not account authentication. A fresh browser
+    session receives a fresh namespace and therefore cannot read another
+    session's SQLite records through the application.
+    """
+    if namespace is None:
+        _DATABASE_NAMESPACE.set(None)
+        return
+    value = str(namespace).strip()
+    if not value or len(value) > 256:
+        raise ValueError("Database namespace must be a non-empty value of at most 256 characters")
+    _DATABASE_NAMESPACE.set(value)
+
+
 def database_path() -> Path:
-    configured = os.environ.get("SIGNALDESK_DB_PATH", "signaldesk_data.db")
-    return Path(configured)
+    configured = Path(os.environ.get("SIGNALDESK_DB_PATH", "signaldesk_data.db"))
+    namespace = _DATABASE_NAMESPACE.get()
+    if not namespace:
+        return configured
+    # Hash the opaque session token so it is never exposed in a filename.
+    digest = hashlib.sha256(namespace.encode("utf-8")).hexdigest()[:24]
+    suffix = configured.suffix or ".db"
+    return configured.with_name(f"{configured.stem}.{digest}{suffix}")
 
 
 def _connect():

@@ -23,6 +23,18 @@ class CompetitionAppSmokeTests(unittest.TestCase):
             else:
                 os.environ["SIGNALDESK_COMPETITION_MODE"] = previous
 
+
+    def test_competition_only_mode_is_the_default(self):
+        previous = os.environ.pop("SIGNALDESK_COMPETITION_MODE", None)
+        try:
+            app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30).run()
+            self.assertEqual(len(app.exception), 0, str(app.exception))
+            self.assertEqual(app.session_state["active_page"], "Competition Desk")
+            self.assertEqual(app.radio[0].options, ["Competition Desk"])
+        finally:
+            if previous is not None:
+                os.environ["SIGNALDESK_COMPETITION_MODE"] = previous
+
     def test_competition_desk_loads_labelled_synthetic_judge_demo(self):
         previous = os.environ.get("SIGNALDESK_COMPETITION_MODE")
         os.environ["SIGNALDESK_COMPETITION_MODE"] = "true"
