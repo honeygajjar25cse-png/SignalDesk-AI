@@ -100,6 +100,10 @@ The model receives only compact context supplied by the app. User-provided docum
 - This prototype does not implement user authentication or account-level multi-tenant identity. Session-scoped storage prevents cross-session SQLite access through the application, but does not replace authentication, authorization, encrypted managed storage or a production retention policy. Do not store personal or confidential information.
 - A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
+## Real-browser judge workflow test
+
+The development requirements include Playwright. CI launches Chromium and exercises the Competition Desk synthetic demo, judge evidence display, ZIP download/manifest privacy flags, and demo reset. Run locally with `pip install -r requirements-dev.txt`, `python -m playwright install chromium`, and `python -m unittest discover -s tests -p test_browser_e2e.py -v`. This is functional browser coverage, not a WCAG certification or proof that the public deployment is current.
+
 ## Quality checks
 
     python -m unittest discover -s tests -v
