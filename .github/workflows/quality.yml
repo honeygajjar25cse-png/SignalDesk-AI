@@ -19,15 +19,23 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Install dependencies and audit tools
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt ruff bandit pip-audit
+          npm install --prefix "$RUNNER_TEMP/signaldesk-axe" --no-save axe-core@4.10.3
           python -m playwright install --with-deps chromium
       - name: Run unit and regression tests
         run: python -m unittest discover -s tests -v
       - name: Run real-browser judge workflow regression
         run: python -m unittest discover -s tests -p e2e_judge_workflow.py -v
+      - name: Run WCAG 2.1 A/AA axe-core browser audit
+        env:
+          AXE_CORE_PATH: ${{ runner.temp }}/signaldesk-axe/node_modules/axe-core/axe.min.js
+        run: python -m unittest discover -s tests -p test_accessibility_audit.py -v
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Import competition modules and Streamlit view
