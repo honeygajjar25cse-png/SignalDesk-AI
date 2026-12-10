@@ -13,12 +13,12 @@ SYNTHETIC_NOTICE = (
 
 def make_synthetic_prices(
     company_count: int = 50,
-    periods: int = 160,
+    periods: int = 260,
     seed: int = 20261210,
 ) -> pd.DataFrame:
     """Return a deterministic long-form panel with no real-company identifiers."""
-    if company_count < 2 or periods < 80:
-        raise ValueError("Synthetic test data requires at least 2 companies and 80 dates.")
+    if company_count < 2 or periods < 160:
+        raise ValueError("Synthetic test data requires at least 2 companies and 160 dates.")
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2024-01-01", periods=periods)
     sectors = ("Technology", "Industrials", "Consumer", "Healthcare", "Financials")
