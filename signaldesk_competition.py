@@ -178,7 +178,6 @@ def prepare_anonymised_prices(
         "date_count": dates,
         "first_date": valid["date"].min().date().isoformat(),
         "last_date": valid["date"].max().date().isoformat(),
-        "benchmark_method": "Equal-weighted anonymised-company market proxy",
     }
     return valid, profile
 
