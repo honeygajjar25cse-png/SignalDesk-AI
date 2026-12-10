@@ -39,6 +39,7 @@ class SecurityContractTests(unittest.TestCase):
 
     def test_research_symbol_is_escaped_before_custom_html_rendering(self):
         self.assertIn("{escape(symbol)}", self.source)
+        self.assertIn("{escape(stock)}", self.source)
 
     def test_user_submitted_source_links_use_validated_link_buttons(self):
         self.assertIn('st.link_button("Open submitted source"', self.source)
