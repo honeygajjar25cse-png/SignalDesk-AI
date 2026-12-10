@@ -257,6 +257,8 @@ def render_competition_desk():
                     feed_fingerprint = hashlib.sha256(feed_file.getvalue()).hexdigest()
                     if st.session_state.get("competition_feed_fingerprint") != feed_fingerprint:
                         st.session_state.pop("competition_feed_items", None)
+                        st.session_state.pop("competition_citation_result", None)
+                        st.session_state.pop("competition_citation_claim_text", None)
                         st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
                         st.session_state["competition_feed_fingerprint"] = feed_fingerprint
             except Exception:
@@ -271,6 +273,8 @@ def render_competition_desk():
         add_live_item = st.form_submit_button("Add item and re-run screening")
     if add_live_item:
         if live_title.strip():
+            st.session_state.pop("competition_citation_result", None)
+            st.session_state.pop("competition_citation_claim_text", None)
             st.session_state["competition_feed_items"].append({
                 "title": live_title.strip(), "source": live_source.strip(),
                 "content": live_content.strip(), "event_type": live_event_type,
