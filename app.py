@@ -6,6 +6,14 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 
+from signaldesk_engine import (
+    initialize_database, save_forecast, load_forecasts,
+    save_evidence, load_evidence, delete_evidence, clear_evidence,
+    screen_news_articles, calculate_return_metrics,
+)
+
+initialize_database()
+
 # ----------------------------------------
 # PAGE CONFIGURATION
 # -----------------------------------------
@@ -1535,6 +1543,12 @@ elif st.session_state.active_page == "Forecast Centre":
             else:
                 direction, direction_color = "UNCERTAIN", "#f3c66b"
 
+            forecast_save_key = f"{symbol}|{horizon}|{close.index[-1]}|{latest:.6f}"
+            if st.session_state.get("last_saved_forecast_key") != forecast_save_key:
+                save_forecast(symbol, horizon, direction, probability_up, latest, results)
+                st.session_state.last_saved_forecast_key = forecast_save_key
+                st.toast("Forecast saved to Forecast History.", icon="💾")
+
             st.markdown('<div class="section-heading">🔮 Current forecast</div>', unsafe_allow_html=True)
             a, b, c, d = st.columns(4)
             with a:
@@ -1573,6 +1587,11 @@ elif st.session_state.active_page == "Forecast Centre":
             m3.metric("Baseline Brier", f'{results["baseline_brier"]:.3f}')
             brier_delta = results["brier_score"] - results["baseline_brier"]
             m4.metric("Brier vs baseline", f'{brier_delta:+.3f}', delta=f'{"Better" if brier_delta < 0 else "Worse"} than baseline', delta_color="inverse")
+            skill = (
+                1 - results["brier_score"] / results["baseline_brier"]
+                if results["baseline_brier"] > 0 else np.nan
+            )
+            st.metric("Brier skill vs baseline", f"{skill * 100:.1f}%" if np.isfinite(skill) else "N/A")
 
             st.caption(
                 f"Historical positive-outcome rate in the test sample: "
@@ -1683,81 +1702,21 @@ elif st.session_state.active_page == "News Verification":
             )
 
         else:
-            suspicious_terms = [
-                "guaranteed profit",
-                "100% return",
-                "insider secret",
-                "buy immediately",
-                "multibagger guaranteed",
-                "risk free",
-                "stock will explode",
-                "confirmed fraud",
-                "company is bankrupt",
-                "breaking scandal"
-            ]
-
-            reviewed_articles = []
-            seen_headlines = set()
-
+            source_articles = []
             for article in articles:
-
-                headline = article.get("title", "Untitled article")
-                headline_lower = headline.lower()
-
                 source_info = article.get("source", {})
-                source_name = source_info.get(
-                    "title", "Source not identified"
-                )
-
-                article_link = article.get("link", "")
-                domain = urlparse(article_link).netloc
-
-                flags = []
-
-                # Check for suspicious promotional or alarming language
-                for term in suspicious_terms:
-                    if term in headline_lower:
-                        flags.append(
-                            f"Contains suspicious phrase: '{term}'"
-                        )
-
-                # Check for repeated headlines
-                normalized_headline = " ".join(
-                    headline_lower.split()
-                )
-
-                if normalized_headline in seen_headlines:
-                    flags.append("Duplicate headline")
-
-                seen_headlines.add(normalized_headline)
-
-                # Check source information
-                if not domain:
-                    flags.append("Source link is missing")
-
-                if source_name == "Source not identified":
-                    flags.append("Publisher is not identified")
-
-                reviewed_articles.append({
-                    "headline": headline,
-                    "source": source_name,
-                    "domain": domain,
-                    "link": article_link,
-                    "flags": flags
+                source_articles.append({
+                    "title": article.get("title", "Untitled article"),
+                    "source": source_info.get("title", "Publisher not identified"),
+                    "link": article.get("link", ""),
                 })
 
-            total_articles = len(reviewed_articles)
-
+            reviewed_articles, screening_summary = screen_news_articles(source_articles)
+            total_articles = screening_summary["articles_scanned"]
             flagged_articles = [
-                article for article in reviewed_articles
-                if article["flags"]
+                article for article in reviewed_articles if article["flags"]
             ]
-
-            unique_sources = len(set(
-                article["domain"]
-                for article in reviewed_articles
-                if article["domain"]
-            ))
+            unique_sources = screening_summary["unique_domains"]
 
             col1, col2, col3 = st.columns(3)
 
@@ -1851,8 +1810,7 @@ elif st.session_state.active_page == "Evidence Centre":
         "Review the original document and relevant passage."
     )
 
-    if "evidence_records" not in st.session_state:
-        st.session_state.evidence_records = []
+    # Records are loaded from SQLite below, rather than kept only in session state.
 
     st.subheader("➕ Add a new evidence record")
 
@@ -1931,16 +1889,16 @@ elif st.session_state.active_page == "Evidence Centre":
                 "status": evidence_status
             }
 
-            st.session_state.evidence_records.append(record)
+            record["id"] = save_evidence(record)
 
-            st.success("Evidence record saved!")
+            st.success("Evidence record saved to the research library!")
             st.rerun()
 
     st.markdown("---")
 
     st.subheader("📂 Evidence Library")
 
-    records = st.session_state.evidence_records
+    records = load_evidence()
 
     total = len(records)
 
@@ -2000,24 +1958,25 @@ elif st.session_state.active_page == "Evidence Centre":
                 st.markdown(
                     f"[Open original source]({item['source_url']})"
                 )
+                if st.button("Delete this record", key=f"delete_evidence_{item['id']}"):
+                    delete_evidence(item["id"])
+                    st.rerun()
 
         if st.button(
             "🗑️ Clear Evidence Library",
             type="secondary"
         ):
 
-            st.session_state.evidence_records = []
-
+            clear_evidence()
             st.success("Evidence library cleared.")
             st.rerun()
 
     st.markdown("---")
 
     st.caption(
-        "Evidence records are currently stored in Streamlit session "
-        "state. They may disappear when the app session restarts. "
-        "The assessment is entered by the user and is not independently "
-        "verified by this module."
+        "Evidence is stored in a local SQLite database. Hosted app filesystems may be ephemeral; "
+        "configure a persistent volume or managed database for guaranteed retention. "
+        "Assessments are user-entered and are not independently verified."
     )
 
 elif st.session_state.active_page == "Paper Portfolio":
@@ -2742,6 +2701,70 @@ elif st.session_state.active_page == "Risk Manager":
         "Sector limits are displayed as settings but are not enforced "
         "until sector classification is implemented."
     )
+
+elif st.session_state.active_page == "Forecast History":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / MODEL AUDIT TRAIL</div>
+        <h1>Forecast History.</h1>
+        <p>Review saved forecasts, compare model outputs and inspect the evidence behind past runs.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    history_df = load_forecasts()
+    if history_df.empty:
+        st.info("No forecasts have been saved yet. Run a forecast in Forecast Centre to start your history.")
+    else:
+        history_df["created_at"] = pd.to_datetime(history_df["created_at"], errors="coerce", utc=True)
+        display_df = history_df.rename(columns={
+            "created_at": "Run time (UTC)",
+            "symbol": "Symbol",
+            "horizon": "Horizon",
+            "direction": "Model direction",
+            "probability_up": "Chance of up move",
+            "accuracy": "Backtest accuracy",
+            "brier_score": "Brier score",
+            "baseline_brier": "Baseline Brier",
+            "test_count": "Test predictions",
+            "latest_close": "Latest close (₹)",
+        })
+        st.metric("Saved forecasts", len(display_df))
+        symbols = ["All"] + sorted(display_df["Symbol"].dropna().unique().tolist())
+        selected_symbol = st.selectbox("Filter by stock", symbols)
+        filtered_df = display_df if selected_symbol == "All" else display_df[display_df["Symbol"] == selected_symbol]
+        table_df = filtered_df[[
+            "Run time (UTC)", "Symbol", "Horizon", "Model direction",
+            "Chance of up move", "Backtest accuracy", "Brier score",
+            "Baseline Brier", "Test predictions", "Latest close (₹)"
+        ]].copy()
+        table_df["Chance of up move"] *= 100
+        table_df["Backtest accuracy"] *= 100
+        st.dataframe(
+            table_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Chance of up move": st.column_config.NumberColumn(format="%.1f%%"),
+                "Backtest accuracy": st.column_config.NumberColumn(format="%.1f%%"),
+                "Latest close (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+            }
+        )
+        chart_df = pd.DataFrame({
+            "Chance of up move (%)": filtered_df["Chance of up move"].to_numpy() * 100
+        }, index=filtered_df["Run time (UTC)"])
+        st.line_chart(chart_df.sort_index(), use_container_width=True)
+        csv_bytes = filtered_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇️ Download forecast history (CSV)",
+            data=csv_bytes,
+            file_name="signaldesk_forecast_history.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+        st.caption("Saved model outputs are historical records, not evidence that a forecast was correct. Outcome tracking and matured forecast scoring are separate future work.")
+
+    st.button("← Back to Dashboard", key="back_to_dashboard_history", on_click=go_to_dashboard)
 
 elif st.session_state.active_page != "Dashboard":
 
