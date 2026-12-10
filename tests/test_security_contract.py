@@ -15,9 +15,11 @@ class SecurityContractTests(unittest.TestCase):
         cls.tree = ast.parse(cls.source)
 
     def test_market_provider_is_guarded_by_ticker_normalization(self):
+        market_source = (ROOT / "market_data.py").read_text(encoding="utf-8")
+        market_tree = ast.parse(market_source)
         target = next(
-            node for node in ast.walk(self.tree)
-            if isinstance(node, ast.FunctionDef) and node.name == "get_history_data"
+            node for node in ast.walk(market_tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "fetch_history_data"
         )
         calls = [
             node for node in ast.walk(target)
