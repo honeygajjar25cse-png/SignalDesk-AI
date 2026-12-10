@@ -6,6 +6,10 @@ SignalDesk combines a full research workspace with a dedicated, isolated Competi
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
+## Validation and submission evidence
+
+See [`docs/VALIDATION_GATES.md`](docs/VALIDATION_GATES.md) for the official benchmark evidence requirements, independent human semantic-review protocol, expanded adversarial/benign controls, live deployment verification checklist and accessibility review checklist. These gates distinguish repository tests from external validation that requires organiser data or a real browser session.
+
 ## Competition mode
 
 Select **Competition Desk** from the full sidebar to work with organiser-provided anonymised files. For a dedicated judging deployment, set `SIGNALDESK_COMPETITION_MODE=true`; this fail-closed mode opens only Competition Desk and disables external-market and public-news workspaces.
