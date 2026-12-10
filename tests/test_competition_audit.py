@@ -51,6 +51,10 @@ class CompetitionTests(unittest.TestCase):
         self.assertTrue(0.0 <= result["expected_calibration_error"] <= 1.0)
         self.assertTrue(0.0 <= result["roc_auc"] <= 1.0)
         self.assertIn("sample_dependence_warning", result)
+        interval = result["brier_cluster_bootstrap_interval"]
+        self.assertIsNotNone(interval)
+        self.assertLessEqual(interval["lower"], interval["upper"])
+        self.assertGreaterEqual(interval["forecast_origin_clusters"], 10)
         self.assertFalse(result["official_benchmark_used"])
         self.assertIn("not an official index", result["interpretation"])
 
