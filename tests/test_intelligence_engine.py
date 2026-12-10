@@ -24,6 +24,8 @@ class IntelligenceEngineTests(unittest.TestCase):
         for url in (
             "http://127.0.0.1/admin",
             "http://10.0.0.8/private",
+            "http://0177.0.0.1/admin",
+            "http://0x7f000001/",
             "http://localhost:8501",
             "http://service.internal/report",
             "http://[::1]/",
