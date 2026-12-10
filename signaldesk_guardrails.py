@@ -173,7 +173,7 @@ def _near_duplicate_matches(titles: list[str]) -> dict[int, tuple[int, float]]:
                 shared = len(tokens & other)
                 union = len(tokens | other)
                 similarity = shared / union if union else 0.0
-                if shared >= 4 and similarity >= 0.78 and (
+                if shared >= 4 and similarity >= 0.75 and (
                     best is None or similarity > best[1]
                 ):
                     best = (candidate, similarity)
