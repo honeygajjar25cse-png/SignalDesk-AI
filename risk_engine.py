@@ -88,6 +88,6 @@ def evaluate_sell_order(
         raise ValueError("Cannot sell more shares than the paper portfolio holds.")
     return {
         "approved": True,
-        "quantity": quantity,
+        "quantity": int(quantity),
         "sale_value": quantity * price,
     }
