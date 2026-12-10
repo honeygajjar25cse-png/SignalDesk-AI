@@ -12,6 +12,7 @@ from signaldesk_engine import (
     screen_news_articles, calculate_return_metrics,
     load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
 )
+from signaldesk_reports import generate_research_pdf
 
 initialize_database()
 
@@ -1069,12 +1070,17 @@ if st.session_state.active_page == "AI Research":
             except Exception:
                 news_entries = []
 
+        research_articles = []
         if news_entries:
             for article in news_entries:
                 headline = article.get("title", "Untitled article")
                 article_link = article.get("link", "")
                 published = article.get("published", "Date unavailable")
                 source = article.get("source", {}).get("title", "News source")
+                research_articles.append({
+                    "title": headline, "link": article_link,
+                    "published": published, "source": source,
+                })
 
                 st.markdown(f"""
                 <div class="panel">
@@ -1134,6 +1140,56 @@ if st.session_state.active_page == "AI Research":
             </a>
         </div>
         """, unsafe_allow_html=True)
+
+        # DOWNLOADABLE, AUDITABLE RESEARCH REPORT
+        st.markdown('<div class="section-heading">📄 Download research report</div>',
+                    unsafe_allow_html=True)
+        evidence_for_symbol = [
+            item for item in load_evidence()
+            if symbol.upper() in (
+                str(item.get("claim", "")) + " " +
+                str(item.get("passage", "")) + " " +
+                str(item.get("source_title", ""))
+            ).upper()
+        ]
+        saved_forecasts = load_forecasts(limit=200)
+        matching_forecasts = (
+            saved_forecasts[saved_forecasts["symbol"] == symbol]
+            if not saved_forecasts.empty else saved_forecasts
+        )
+        latest_forecast = (
+            matching_forecasts.iloc[0].to_dict()
+            if not matching_forecasts.empty else {}
+        )
+        report_metrics = {
+            "latest_close": latest,
+            "daily_change_pct": change_percent,
+            "sma20": sma20,
+            "sma50": sma50,
+            "momentum_21d_pct": momentum,
+            "annualized_volatility_pct": volatility,
+            "technical_view": technical_view,
+            "market_data_date": (
+                str(research_data.index[-1].date())
+                if len(research_data.index) else "Not available"
+            ),
+        }
+        research_pdf = generate_research_pdf(
+            symbol, report_metrics, research_articles,
+            evidence_for_symbol, latest_forecast,
+        )
+        st.download_button(
+            "⬇️ Download source-linked research report (PDF)",
+            data=research_pdf,
+            file_name=f"SignalDesk_{symbol.replace('.', '_')}_Research_Report.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
+        st.caption(
+            "The report links to source headlines and labels them as unverified metadata. "
+            "Only saved evidence passages appear as human-entered evidence; no article is "
+            "represented as verified unless independently reviewed."
+        )
 
         st.caption(
             "Data may be delayed or incomplete. Technical indicators use historical "
@@ -1717,6 +1773,7 @@ elif st.session_state.active_page == "News Verification":
                     "title": article.get("title", "Untitled article"),
                     "source": source_info.get("title", "Publisher not identified"),
                     "link": article.get("link", ""),
+                    "published": article.get("published", ""),
                 })
 
             reviewed_articles, screening_summary = screen_news_articles(source_articles)
@@ -1726,14 +1783,17 @@ elif st.session_state.active_page == "News Verification":
             ]
             unique_sources = screening_summary["unique_domains"]
 
-            col1, col2, col3 = st.columns(3)
+            col1, col2, col3, col4, col5 = st.columns(5)
 
             col1.metric("Articles scanned", total_articles)
             col2.metric("Flagged for review", len(flagged_articles))
             col3.metric("Unique domains", unique_sources)
+            col4.metric("Top-domain share", f"{screening_summary['top_domain_share'] * 100:.0f}%")
+            col5.metric("Largest 24h cluster", screening_summary["max_24h_publication_cluster"])
             st.caption(
-                f"Publisher-domain diversity: {screening_summary['source_diversity'] * 100:.1f}% "
-                "(unique publisher domains divided by articles scanned). This is a coverage measure, not a credibility score."
+                f"Publisher-domain diversity: {screening_summary['source_diversity'] * 100:.1f}%. "
+                f"Publication burst detected: {'Yes' if screening_summary['publication_burst_detected'] else 'No'}. "
+                "These are observable pattern indicators, not a credibility score or proof of coordination."
             )
 
             st.markdown("---")
@@ -1771,7 +1831,8 @@ elif st.session_state.active_page == "News Verification":
 
                     st.caption(
                         f"Publisher: {article['source']} | "
-                        f"Domain: {article['domain'] or 'Unknown'}"
+                        f"Domain: {article['domain'] or 'Unknown'} | "
+                        f"Published: {article['published']}"
                     )
 
                     if article["flags"]:
@@ -1804,9 +1865,11 @@ elif st.session_state.active_page == "News Verification":
             st.write("5. Reject unsupported claims until reliable evidence is found.")
 
             st.caption(
-                "Current version: headline-based screening using "
-                "Google News RSS. It does not verify article contents, "
-                "publisher credibility or coordinated manipulation."
+                "Screening combines promotional wording, near-duplicate headlines, "
+                "publisher-domain concentration and publication-time bursts. "
+                "It does not verify article contents, identify beneficial ownership, "
+                "or prove coordinated manipulation. A breaking-news event can also "
+                "produce a legitimate publication burst."
             )
 
 elif st.session_state.active_page == "Evidence Centre":
