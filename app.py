@@ -1591,8 +1591,8 @@ if st.session_state.active_page == "AI Research":
                 with st.expander(evidence_item.get("source_title", "Evidence source")):
                     st.write(evidence_item.get("claim", ""))
                     st.write(evidence_item.get("passage", ""))
-                    if evidence_item.get("source_url"):
-                        st.markdown(f"[Open source]({evidence_item['source_url']})")
+                    if evidence_item.get("source_url") and validate_source_url(evidence_item["source_url"])[0]:
+                        st.link_button("Open submitted source", evidence_item["source_url"])
 
         # RESEARCH SUMMARY
         st.markdown('<h2 class="section-heading">✦ Research desk summary</h2>',
@@ -2929,9 +2929,8 @@ elif st.session_state.active_page == "Evidence Centre":
 
                 st.write(item["passage"])
 
-                st.markdown(
-                    f"[Open original source]({item['source_url']})"
-                )
+                if validate_source_url(item["source_url"])[0]:
+                    st.link_button("Open original source", item["source_url"])
 
         if st.button(
             "🗑️ Clear Evidence Library",
@@ -3239,36 +3238,35 @@ elif st.session_state.active_page == "Paper Portfolio":
             if sell_clicked:
 
                 sell_price = get_paper_price(sell_symbol)
-
                 if sell_price is None:
-
                     st.error("Could not retrieve the latest price.")
-
                 else:
-
-                    sale_value = sell_price * sell_quantity
-
-                    positions[sell_symbol]["quantity"] -= sell_quantity
-
-                    st.session_state.paper_cash += sale_value
-
-                    st.session_state.paper_transactions.append({
-                        "Action": "SELL",
-                        "Symbol": sell_symbol,
-                        "Quantity": sell_quantity,
-                        "Price": round(sell_price, 2),
-                        "Value": round(sale_value, 2)
-                    })
-
-                    if positions[sell_symbol]["quantity"] == 0:
-                        del positions[sell_symbol]
-
-                    persist_workspace_state("paper_cash")
-                    persist_workspace_state("paper_positions")
-                    persist_workspace_state("paper_transactions")
-                    st.success("Paper sell completed!")
-
-                    st.rerun()
+                    try:
+                        sell_check = evaluate_sell_order(
+                            positions[sell_symbol]["quantity"],
+                            sell_quantity,
+                            sell_price,
+                        )
+                    except ValueError as error:
+                        st.error(str(error))
+                    else:
+                        sale_value = sell_check["sale_value"]
+                        positions[sell_symbol]["quantity"] -= sell_quantity
+                        st.session_state.paper_cash += sale_value
+                        st.session_state.paper_transactions.append({
+                            "Action": "SELL",
+                            "Symbol": sell_symbol,
+                            "Quantity": sell_quantity,
+                            "Price": round(sell_price, 2),
+                            "Value": round(sale_value, 2)
+                        })
+                        if positions[sell_symbol]["quantity"] == 0:
+                            del positions[sell_symbol]
+                        persist_workspace_state("paper_cash")
+                        persist_workspace_state("paper_positions")
+                        persist_workspace_state("paper_transactions")
+                        st.success("Paper sell completed!")
+                        st.rerun()
 
     st.markdown("---")
 
@@ -3876,13 +3874,14 @@ with st.form("stock_search_form"):
         st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
         start_research = st.form_submit_button("Start research →", use_container_width=True)
     if start_research:
-        cleaned_symbol = stock_symbol.strip().upper()
-        if cleaned_symbol:
+        try:
+            cleaned_symbol = normalize_ticker_symbol(stock_symbol)
+        except ValueError as error:
+            st.error(str(error))
+        else:
             st.session_state.selected_stock = cleaned_symbol
             navigate_to_page("AI Research")
             st.rerun()
-        else:
-            st.warning("Enter a company symbol to continue.")
 
 st.caption("For NSE listings, use the .NS suffix (for example, RELIANCE.NS). Quotes are provided by Yahoo Finance and may be delayed or unavailable.")
 
@@ -3942,13 +3941,18 @@ with right_col:
     """, unsafe_allow_html=True)
     new_watch = st.text_input("Add a stock symbol", placeholder="Example: WIPRO.NS", key="new_watch_input")
     if st.button("＋ Add to watchlist", use_container_width=True, key="add_watchlist_dashboard"):
-        new_watch = new_watch.strip().upper()
-        if new_watch and new_watch not in st.session_state.watchlist:
-            st.session_state.watchlist.append(new_watch)
-            persist_workspace_state("watchlist")
-            st.rerun()
-        elif new_watch:
-            st.warning("This stock is already in your watchlist.")
+        if new_watch:
+            try:
+                new_watch = normalize_ticker_symbol(new_watch)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                if new_watch not in st.session_state.watchlist:
+                    st.session_state.watchlist.append(new_watch)
+                    persist_workspace_state("watchlist")
+                    st.rerun()
+                else:
+                    st.warning("This stock is already in your watchlist.")
     if st.session_state.watchlist:
         for i, stock in enumerate(st.session_state.watchlist):
             price, change, percent = dashboard_quotes.get(
