@@ -8,6 +8,7 @@ stored in application state or written to disk.
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import math
 import os
 from typing import Any
@@ -82,7 +83,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(item, dict):
             continue
         raw_title = str(item.get("title", ""))
-        injection = detect_prompt_injection(raw_title + "\\n" + str(item.get("content", "")))
+        injection = detect_prompt_injection("\\n".join((raw_title, str(item.get("source", "")), str(item.get("link", "")), str(item.get("content", "")))))
         headlines.append({
             "title": (
                 "[QUARANTINED: instruction-like feed text removed]"
@@ -102,7 +103,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
             continue
         raw_passage = str(item.get("passage", ""))
         raw_claim = str(item.get("claim", ""))
-        injection = detect_prompt_injection(raw_claim + "\\n" + raw_passage)
+        injection = detect_prompt_injection("\\n".join((raw_claim, str(item.get("source_title", "")), str(item.get("source_url", "")), raw_passage)))
         evidence.append({
             "document_id": str(item.get("document_id", ""))[:120],
             "claim": (
@@ -240,10 +241,14 @@ def run_multi_agent_debate(context: dict[str, Any]) -> dict[str, str]:
             "needed to resolve them. Avoid choosing a side without support."
         ),
     }
-    arguments = {
-        role: _responses_call(prompt, safe_context, max_output_tokens=550)
-        for role, prompt in roles.items()
-    }
+    # The three independent analysts run concurrently; the Judge runs only
+    # after all three role outputs are available.
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = {
+            role: executor.submit(_responses_call, prompt, safe_context, 550)
+            for role, prompt in roles.items()
+        }
+        arguments = {role: future.result() for role, future in futures.items()}
     judge_context = {
         "research_context": safe_context,
         "independent_arguments": arguments,
