@@ -79,6 +79,14 @@ def render_competition_desk():
         st.session_state["competition_citation_claim_text"] = demo_claim
         demo_feed = make_synthetic_feed().rename(columns={"published_at": "timestamp"})
         st.session_state["competition_feed_items"] = demo_feed.fillna("").to_dict("records")
+        demo_screened_feed = screen_feed_items(st.session_state["competition_feed_items"])
+        demo_safe_headlines = [
+            item for item in demo_screened_feed if not item.get("quarantined", False)
+        ]
+        st.session_state["competition_debate"] = rule_based_debate(
+            clean_demo, "SIM-001", demo_safe_headlines
+        )
+        st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
         st.session_state.pop("competition_feed_fingerprint", None)
         st.session_state.pop("competition_screened_feed_fingerprint", None)
         st.session_state.pop("competition_debate", None)
