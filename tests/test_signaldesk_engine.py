@@ -4,6 +4,8 @@ import unittest
 
 import pandas as pd
 
+from signaldesk_reports import generate_research_pdf
+
 from signaldesk_engine import (
     initialize_database, save_evidence, load_evidence,
     delete_evidence, clear_evidence, save_forecast, load_forecasts,
@@ -59,6 +61,31 @@ class SignalDeskEngineTests(unittest.TestCase):
         self.assertEqual(summary["unique_domains"], 2)
         self.assertTrue(reviewed[0]["flags"])
         self.assertTrue(any("Near-duplicate" in flag for flag in reviewed[1]["flags"]))
+
+    def test_news_screen_detects_publication_burst_and_source_concentration(self):
+        articles = [
+            {"title": f"Company update {i}", "source": "Publisher A",
+             "link": f"https://publisher-a.example/story-{i}",
+             "published": f"Thu, 10 Dec 2026 {10+i:02d}:00:00 +0000"}
+            for i in range(4)
+        ]
+        reviewed, summary = screen_news_articles(articles)
+        self.assertTrue(summary["publication_burst_detected"])
+        self.assertEqual(summary["max_24h_publication_cluster"], 4)
+        self.assertEqual(summary["top_domain_share"], 1.0)
+        self.assertTrue(any("Publication burst" in flag for flag in reviewed[0]["flags"]))
+
+    def test_research_pdf_is_generated(self):
+        pdf = generate_research_pdf(
+            "TCS.NS",
+            {"latest_close": 3500.0, "technical_view": "Positive technical trend"},
+            [{"title": "Company results", "source": "Publisher",
+              "published": "10 Dec 2026", "link": "https://example.com/results"}],
+            [],
+            {},
+        )
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertGreater(len(pdf), 1000)
 
     def test_return_metrics_are_finite_and_drawdown_non_positive(self):
         metrics = calculate_return_metrics(pd.Series([100.0, 110.0, 105.0, 120.0, 115.0]))
