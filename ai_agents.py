@@ -172,13 +172,18 @@ def run_multi_agent_debate(
     judge_raw = _call_gemini(api_key, model, judge_prompt)
     judge = _clean_agent_output(judge_raw, allowed_ids)
     probability = judge_raw.get("probability_up")
+    try:
+        probability_value = float(probability)
+    except (TypeError, ValueError, OverflowError):
+        probability_value = None
     if (
         isinstance(probability, (int, float))
         and not isinstance(probability, bool)
-        and math.isfinite(float(probability))
-        and 0 <= probability <= 1
+        and probability_value is not None
+        and math.isfinite(probability_value)
+        and 0 <= probability_value <= 1
     ):
-        judge["probability_up"] = float(probability)
+        judge["probability_up"] = probability_value
     else:
         judge["probability_up"] = None
 
