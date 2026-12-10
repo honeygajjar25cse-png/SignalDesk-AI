@@ -71,16 +71,24 @@ class AccessibilityContractTests(unittest.TestCase):
         ]
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
-    def test_secondary_text_and_links_meet_normal_text_contrast(self):
-        background = self._relative_luminance("#f4f7fb")
-        for foreground_hex in ("#52647b", "#174ea6"):
-            foreground = self._relative_luminance(foreground_hex)
-            lighter, darker = max(background, foreground), min(background, foreground)
-            ratio = (lighter + 0.05) / (darker + 0.05)
-            self.assertGreaterEqual(
-                ratio, 4.5,
-                f"{foreground_hex} contrast ratio {ratio:.2f}:1 is below 4.5:1.",
-            )
+    def test_secondary_text_and_links_meet_dark_workspace_contrast(self):
+        # The current app theme is dark; test both the page and panel surfaces.
+        for background_hex in ("#080d19", "#101a2b", "#0c1323"):
+            background = self._relative_luminance(background_hex)
+            for foreground_hex in ("#b6c4da", "#9ec5ff"):
+                foreground = self._relative_luminance(foreground_hex)
+                lighter, darker = max(background, foreground), min(background, foreground)
+                ratio = (lighter + 0.05) / (darker + 0.05)
+                self.assertGreaterEqual(
+                    ratio, 4.5,
+                    f"{foreground_hex} on {background_hex}: {ratio:.2f}:1 is below 4.5:1.",
+                )
+
+    def test_keyboard_and_choice_controls_have_large_targets(self):
+        self.assertIn(".stTabs [data-baseweb=\"tab\"]", self.source)
+        self.assertIn(".stRadio [role=\"radio\"]", self.source)
+        self.assertIn(".stCheckbox [role=\"checkbox\"]", self.source)
+        self.assertIn("min-height: 44px", self.source)
 
     def test_skip_link_allows_keyboard_users_to_bypass_sidebar(self):
         self.assertIn('class="skip-link"', self.source)
