@@ -175,6 +175,8 @@ def screen_news_articles(articles: list[dict]) -> tuple[list[dict], dict]:
             flags.append("Publisher domain could not be identified")
         else:
             domains.add(domain)
+        if publisher.strip().lower() in ("", "publisher not identified", "source not identified"):
+            flags.append("Publisher name is not identified")
         if not link.startswith(("https://", "http://")):
             flags.append("Original article URL is missing")
 
@@ -201,7 +203,10 @@ def calculate_return_metrics(close: pd.Series) -> dict:
     returns = values.pct_change().dropna()
     if len(values) < 2 or returns.empty:
         return {}
-    wealth = (1 + returns).cumprod()
+    wealth = pd.concat([
+        pd.Series([1.0]),
+        (1 + returns).reset_index(drop=True),
+    ], ignore_index=True)
     running_peak = wealth.cummax()
     drawdown = wealth / running_peak - 1
     annual_volatility = float(returns.std(ddof=1) * np.sqrt(252))
