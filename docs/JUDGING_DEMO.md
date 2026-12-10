@@ -1,69 +1,44 @@
-# SignalDesk AI — 3-minute judging demo
+# SignalDesk AI — Competition demo runbook
 
-## One-sentence pitch
+## Before recording or judging
 
-SignalDesk AI is an evidence-first financial research workspace that brings market context, transparent forecasting, news-risk screening, source-linked reports and portfolio risk diagnostics into one workflow.
+1. Use the official PromptWaves dataset only. Do not use Yahoo Finance, public market feeds or real company identities in competition mode.
+2. Confirm the official benchmark definition. The current engine uses an equal-weighted anonymised-company proxy until the organiser index schema is mapped.
+3. Prepare the official anonymised price CSV with date, company code and close columns.
+4. Prepare source-document CSV with document_id, title, content, and ideally source metadata.
+5. Prepare feed CSV with title, source, and any available timestamp/content fields.
+6. Configure OPENAI_API_KEY in Streamlit Secrets if showing the LLM debate. API billing is separate. Never show the key.
+7. Confirm CI is green and the deployed app opens in Competition Desk mode.
 
-## Live demo sequence (3 minutes)
+## 3-minute walkthrough
 
-### 0:00–0:20 — The problem
+### 0:00–0:25 — Problem and guardrails
+Explain that SignalDesk works on the organiser's anonymised frozen market. It does not attempt to identify companies or fetch external market facts.
 
-Retail investors often see fragmented price charts, headlines and social claims. They need to distinguish observed facts, unverified headlines and their own assumptions before acting.
+### 0:25–0:55 — Dataset and forecast
+Upload the official price CSV, confirm the schema, show validation counts and run the 20-session relative-performance forecast. Show Brier, base-rate Brier, Brier skill, sample count and reliability bins. Explain that lower Brier is better and that the current benchmark is a proxy until the organiser index is mapped.
 
-### 0:20–0:45 — Dataset Lab
+### 0:55–1:25 — Source-grounded research
+Upload the source-document export. Enter one factual claim and exact excerpt. Show that the checker verifies document ID and exact passage presence, not semantic truth. Explain that unsupported claims must remain labelled unverified.
 
-1. Open **Dataset Lab** and explain that the competition CSV can be inspected for schema, missing values, duplicates and invalid prices.
-2. Show the normalized CSV export. Explain that the official dataset is not silently substituted into forecasting until its schema and target are confirmed.
+### 1:25–1:55 — Manipulation resistance
+Upload the official news/social feed. Show duplicate, source concentration, publication burst and prompt-injection flags. Explain that these are investigation signals, not proof that a story is false.
 
-### 0:45–1:15 — AI Research
+### 1:55–2:20 — Live Market Shock
+Add a judge-supplied feed item, then show the feed re-screening immediately. For a poisoned document, explain that instruction-like text is quarantined as untrusted data and never treated as an instruction.
 
+### 2:20–2:45 — Debate and portfolio
+Run Bull, Bear, Neutral and Judge roles. If the API key is absent, explicitly label the local fallback as deterministic and price-only. Show paper allocation limits, historical Sharpe/drawdown and a stress scenario. Confirm no real order is sent.
 
-1. Open **AI Research** and enter `RELIANCE.NS` (or another ticker with available Yahoo Finance data).
-2. Show the latest available close, daily change, moving averages, momentum and historical volatility.
-3. Point out the market-data date and the original news links.
-4. Download the **source-linked PDF research report**.
-5. Explain that the report distinguishes market-derived metrics, headline metadata and saved human-reviewed evidence. It does not claim that a headline proves a story.
+### 2:45–3:00 — Close
+SignalDesk separates observed data, model estimates, exact source passages and uncertainty. It does not promise returns or claim to prove manipulation automatically.
 
-### 1:15–1:45 — News Verification
+## Claims to avoid
 
-1. Open **News Verification** and scan the same company.
-2. Show headline wording, near-duplicates, unique domains, top-domain share and the largest 24-hour publication cluster.
-3. Explain that these are risk signals for a human investigator, not a verdict that a publisher or company manipulated the market.
-4. Open one original article to demonstrate source traceability.
-
-### 1:45–2:15 — Forecast and model accountability
-
-1. Open **Forecast Centre** and run the available chronological backtest.
-2. Show the test count, directional accuracy and Brier score beside the baseline.
-3. Explain that a model is only useful if it is tested on later, unseen observations and compared with a simple benchmark.
-4. Open **Forecast History** to show saved runs and CSV export.
-
-### 2:15–2:40 — Risk and evidence
-
-1. Open **Risk Manager** and explain volatility, drawdown and tail-risk estimates.
-2. Open **Evidence Centre** and show how a claim, source URL, passage and human assessment can be recorded.
-
-### 2:40–3:00 — Close
-
-SignalDesk does not promise returns or automatically declare news true or false. Its differentiator is an auditable workflow: observe data, challenge claims, compare forecasts with a baseline, record evidence and understand risk.
-
-## Claims to make accurately
-
-- Market prices are obtained through Yahoo Finance via yfinance and may be delayed or incomplete.
-- News items are discovered through Google News RSS; the current app does not independently verify the full article text.
-- News-pattern flags are investigation prompts, not proof of coordinated manipulation.
-- Without an API key, the debate uses transparent rule-based technical perspectives. With a configured OpenAI key, separate Bull, Bear and Neutral LLM calls are followed by an independent Judge call.
-- AI-generated outputs are grounded only in the supplied metrics, headline metadata and user-entered evidence; they are not independent source verification.
-- Forecast performance is historical and must not be described as a guaranteed future hit rate.
-- The paper portfolio is a simulation, not a broker or live trading system.
-
-## Before presenting
-
-- Confirm the deployed app is running and the data provider is responding.
-- Run the same demo ticker once before judging to warm up data requests.
-- Check that a research PDF downloads and opens.
-- If AI features are part of the demo, confirm Streamlit Secrets contains OPENAI_API_KEY and the API account has available billing/model access.
-- Never display or share the secret key during the demo.
-- Have one saved forecast and one evidence record ready if possible.
-- Keep a backup screen recording in case external market/news feeds are temporarily unavailable.
-- Do not invent competition-dataset results. Add the official dataset and scoring rubric only after confirming their permitted use and exact schema.
+- Do not call the equal-weighted proxy the official index.
+- Do not call an exact quote match proof that the claim is true.
+- Do not call a heuristic flag proof of misinformation or coordination.
+- Do not claim a probability is calibrated unless reliability results support it.
+- Do not claim LLM agents ran when the deterministic fallback was used.
+- Do not claim a full portfolio backtest from static current weights.
+- Do not imply any real-money trade was placed.
