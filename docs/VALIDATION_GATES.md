@@ -88,3 +88,10 @@ Perform a manual pass at desktop and mobile widths:
 Capture issues with page, control, reproduction steps, expected behavior and actual behavior. Automated Python tests and static review cannot certify WCAG conformance.
 
 **Status:** checklist prepared; a browser and assistive-technology review has not been completed in this environment.
+
+
+## Automated real-browser regression
+
+A Chromium end-to-end test now launches the Streamlit app in Competition-only presentation, loads the labelled synthetic demo, verifies the judge evidence panel, downloads and inspects the evidence ZIP manifest, and clears the demo. CI runs this test after installing the development browser dependencies. This confirms a key local browser workflow but does not verify the public deployment or certify WCAG conformance.
+
+**Status:** automated local browser workflow is covered in CI. Public deployment verification and manual assistive-technology/accessibility review remain separate gates.
