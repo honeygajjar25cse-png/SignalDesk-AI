@@ -64,7 +64,7 @@ def score_manipulation_fixture(cases: Iterable[Mapping], screened_items: Iterabl
     tp = fp = tn = fn = 0
     for case, prediction in zip(case_rows, predictions):
         expected = bool(case.get("should_flag"))
-        observed = bool(prediction.get("review_required") or prediction.get("quarantined"))
+        observed = bool(prediction.get("quarantined") or (prediction.get("prompt_injection") or {}).get("flagged"))
         if expected and observed:
             tp += 1
         elif expected and not observed:
