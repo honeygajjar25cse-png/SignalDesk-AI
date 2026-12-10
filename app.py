@@ -627,13 +627,13 @@ with st.sidebar:
 
     st.markdown("""
     <div style="background:#f7faff;padding:14px;border-radius:14px;border:1px solid #e0e9f4;">
-        <div style="color:#4779b9;font-size:10px;font-weight:800;letter-spacing:2px;">
+        <div style="color:#174ea6;font-size:10px;font-weight:800;letter-spacing:2px;">
             WORKSPACE STATUS
         </div>
         <div style="color:#167a59;font-size:13px;font-weight:700;margin-top:9px;">
             ● Research workspace ready
         </div>
-        <div style="color:#718096;font-size:11px;line-height:1.55;margin-top:6px;">
+        <div style="color:#52647b;font-size:11px;line-height:1.55;margin-top:6px;">
             External quotes and headlines depend on third-party availability.
         </div>
     </div>
@@ -1009,6 +1009,144 @@ div[data-testid="stDataFrame"] { border: 1px solid #e2e9f2; border-radius: 14px;
   .hero { padding: 24px !important; }
   .hero-orb { width: 100px; height: 100px; right: 3%; opacity: .55; }
   .section-heading { font-size: 1.05rem !important; }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# -----------------------------------------
+# ACCESSIBILITY: CONSISTENT SURFACE, STATUS AND CHART CONTRAST
+# -----------------------------------------
+
+st.markdown("""
+<style>
+:root {
+    --a11y-text-primary: #243247;
+    --a11y-text-secondary: #52647b;
+    --a11y-link: #174ea6;
+    --a11y-success: #146c43;
+    --a11y-warning: #8a4b08;
+    --a11y-danger: #a61b1b;
+    --a11y-info: #164e80;
+    --a11y-focus: #155eef;
+    --a11y-surface: #ffffff;
+    --a11y-surface-muted: #f4f7fb;
+}
+
+/* The rendered application uses a light canvas, white cards and a white sidebar.
+   Scope text colors to those surfaces rather than applying dark-theme text globally. */
+.stApp,
+.stApp [data-testid="stMain"],
+.stApp .block-container {
+    color: var(--a11y-text-primary);
+}
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stHelp"],
+.stApp small,
+.stApp .stMarkdown small,
+.stApp .metric-name,
+.stApp .panel-subtitle,
+.stApp .stock-note,
+.stApp .signal-stat span,
+.stApp .workflow-card p,
+.stApp .footer,
+.stApp .stTabs [data-baseweb="tab"],
+.stApp [data-testid="stExpander"] summary {
+    color: var(--a11y-text-secondary) !important;
+}
+.stApp a,
+.stApp .hero-kicker,
+.stApp .signal-kicker,
+.stApp .workflow-card .step {
+    color: var(--a11y-link) !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Sidebar and all white/light information cards use dark readable text. */
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] *,
+.stApp .panel,
+.stApp .metric-card,
+.stApp .stock-chip,
+.stApp .signal-stat,
+.stApp .workflow-card,
+.stApp [data-testid="stDataFrame"],
+.stApp [data-testid="stTable"],
+.stApp [data-testid="stExpander"] {
+    color: var(--a11y-text-primary);
+}
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+section[data-testid="stSidebar"] small {
+    color: var(--a11y-text-secondary) !important;
+}
+
+/* Inputs, selections, tabs and disabled controls retain readable text. */
+.stApp input,
+.stApp textarea,
+.stApp [role="combobox"],
+.stApp [data-baseweb="select"] *,
+.stApp .stRadio label,
+.stApp .stCheckbox label,
+.stApp .stMultiSelect label,
+.stApp .stSelectbox label,
+.stApp .stTextInput label,
+.stApp .stNumberInput label,
+.stApp .stTextArea label,
+.stApp .stSlider label {
+    color: var(--a11y-text-primary) !important;
+}
+.stApp input::placeholder,
+.stApp textarea::placeholder {
+    color: var(--a11y-text-secondary) !important;
+    opacity: 1;
+}
+.stApp [aria-disabled="true"],
+.stApp button:disabled {
+    opacity: 1 !important;
+}
+.stApp .stTabs [aria-selected="true"] {
+    color: var(--a11y-link) !important;
+    border-bottom-color: var(--a11y-link) !important;
+}
+
+/* Status messages have one consistent readable foreground on a white surface. */
+.stApp div[data-testid="stAlert"] {
+    background: var(--a11y-surface) !important;
+    color: var(--a11y-text-primary) !important;
+    border: 1px solid #cbd5e1 !important;
+}
+.stApp div[data-testid="stAlert"] p,
+.stApp div[data-testid="stAlert"] span,
+.stApp div[data-testid="stAlert"] li {
+    color: var(--a11y-text-primary) !important;
+}
+.stApp div[data-testid="stAlert"] a {
+    color: var(--a11y-link) !important;
+}
+
+/* The app's built-in charts use Streamlit's light chart theme (see config.toml).
+   Keep chart containers light and provide readable SVG labels where exposed. */
+.stApp [data-testid="stVegaLiteChart"],
+.stApp [data-testid="stArrowVegaLiteChart"],
+.stApp [data-testid="stLineChart"],
+.stApp [data-testid="stBarChart"] {
+    background: var(--a11y-surface) !important;
+    color: var(--a11y-text-primary) !important;
+}
+.stApp [data-testid="stVegaLiteChart"] svg text,
+.stApp [data-testid="stArrowVegaLiteChart"] svg text,
+.stApp [data-testid="stLineChart"] svg text,
+.stApp [data-testid="stBarChart"] svg text {
+    fill: var(--a11y-text-secondary) !important;
+}
+
+/* High-contrast keyboard focus must remain visible on both white and muted surfaces. */
+:where(button, a, input, textarea, select, [role="button"], [role="radio"],
+       [role="tab"], [role="checkbox"], [role="combobox"], [tabindex]):focus-visible {
+    outline: 3px solid var(--a11y-focus) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 4px rgba(21, 94, 239, .18) !important;
 }
 </style>
 """, unsafe_allow_html=True)
