@@ -179,8 +179,11 @@ def build_judge_readiness_audit(
         explain_gaps.append("Generate a plain-language forecast interpretation.")
     explain_points += 3
     explain_evidence.append("Risk and synthetic-data limitations are disclosed in the interface.")
-    explain_points += 3
-    explain_evidence.append("Forecast and portfolio outputs have downloadable artifacts.")
+    if forecast or backtest:
+        explain_points += 3
+        explain_evidence.append("Forecast and/or portfolio outputs have downloadable artifacts.")
+    else:
+        explain_gaps.append("Generate forecast or portfolio outputs so downloadable evidence is available.")
     add("Explainability and UX", 15, explain_points, explain_evidence, explain_gaps)
 
     # Engineering points require CI status to be supplied by an actual CI result;
