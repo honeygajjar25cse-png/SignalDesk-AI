@@ -75,6 +75,21 @@ class AIAgentTests(unittest.TestCase):
             result = run_multi_agent_debate("test-key", "ABC", {}, [])
         self.assertIsNone(result["judge"]["probability_up"])
 
+    def test_citations_cannot_reference_records_omitted_from_bounded_context(self):
+        records = [
+            {"record_id": f"e{i}", "passage": "A source passage."}
+            for i in range(1, 10)
+        ]
+        fake = {
+            "stance": "UNRESOLVED", "summary": "Need more evidence.",
+            "key_points": [], "uncertainties": [],
+            "cited_record_ids": ["e9"],
+        }
+        with patch("ai_agents._call_gemini", return_value=fake):
+            result = run_multi_agent_debate("test-key", "ABC", {}, records)
+        self.assertEqual(result["roles"]["Bull"]["cited_record_ids"], [])
+        self.assertEqual(result["judge"]["cited_record_ids"], [])
+
     def test_three_role_calls_and_one_judge_call_are_made(self):
         fake = {
             "stance": "UNRESOLVED", "summary": "Need more evidence.",
