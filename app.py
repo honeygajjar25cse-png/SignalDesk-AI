@@ -904,7 +904,19 @@ if st.session_state.active_page == "Dataset Lab":
             st.error("The CSV could not be read. Check its encoding and file format.")
             uploaded_frame = None
 
+        if uploaded_frame is not None and len(uploaded_frame.columns) == 0:
+            st.error("This CSV has no column headers. Add a header row and upload it again.")
+            uploaded_frame = None
+
         if uploaded_frame is not None:
+            import hashlib
+            upload_fingerprint = hashlib.sha256(uploaded_dataset.getvalue()).hexdigest()
+            if st.session_state.get("dataset_lab_upload_fingerprint") != upload_fingerprint:
+                st.session_state.pop("dataset_lab_normalized", None)
+                st.session_state.pop("dataset_lab_quality", None)
+                st.session_state.pop("dataset_lab_filename", None)
+                st.session_state["dataset_lab_upload_fingerprint"] = upload_fingerprint
+
             profile = profile_dataset(uploaded_frame)
             st.markdown('<div class="section-heading">📊 Dataset overview</div>', unsafe_allow_html=True)
             p1, p2, p3, p4 = st.columns(4)
