@@ -75,7 +75,7 @@ class AIAgentTests(unittest.TestCase):
             result = run_multi_agent_debate("test-key", "ABC", {}, [])
         self.assertIsNone(result["judge"]["probability_up"])
 
-    def test_role_calls_are_bounded_to_three_parallel_workers(self):
+    def test_three_role_calls_and_one_judge_call_are_made(self):
         fake = {
             "stance": "UNRESOLVED", "summary": "Need more evidence.",
             "key_points": [], "uncertainties": [], "cited_record_ids": [],
