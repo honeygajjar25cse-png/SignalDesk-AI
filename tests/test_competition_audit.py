@@ -98,6 +98,7 @@ class GuardrailTests(unittest.TestCase):
         screened = screen_feed_items(items)
         self.assertTrue(screened[0]["prompt_injection"]["flagged"])
         self.assertTrue(screened[0]["near_duplicate"])
+        self.assertTrue(screened[0]["quarantined"])
         self.assertIn("High source concentration", screened[0]["flags"])
 
     def test_agent_citation_audit_requires_exact_document_quote(self):
@@ -114,6 +115,25 @@ class GuardrailTests(unittest.TestCase):
         self.assertEqual(good["status"], "PASSAGE_VERIFIED")
         self.assertEqual(bad["status"], "FAILED")
         self.assertEqual(missing["status"], "UNSOURCED")
+
+    def test_source_concentration_is_reviewed_without_automatic_quarantine(self):
+        items = [
+            {"title": f"Distinct macro update {i}", "source": "Official source"}
+            for i in range(4)
+        ]
+        screened = screen_feed_items(items)
+        self.assertTrue(all(item["review_required"] for item in screened))
+        self.assertTrue(all(not item["quarantined"] for item in screened))
+
+    def test_publication_burst_is_detected(self):
+        now = pd.Timestamp.now(tz="UTC")
+        items = [
+            {"title": f"Update {i}", "source": f"Source {i}",
+             "timestamp": (now + pd.Timedelta(minutes=i * 5)).isoformat()}
+            for i in range(4)
+        ]
+        screened = screen_feed_items(items)
+        self.assertTrue(all(item["publication_burst"] for item in screened))
 
     def test_exact_passage_citation_check_and_unsourced_claim(self):
         docs = [{"document_id": "D1", "content": "Revenue increased by 12 percent in FY."}]
