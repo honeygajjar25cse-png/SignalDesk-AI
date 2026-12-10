@@ -44,7 +44,7 @@ Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
 
 ## Storage
 
-Forecast runs and evidence records are stored in SQLite at `signaldesk_data.db` by default. Set `SIGNALDESK_DB_PATH` to choose another location. SQLite storage survives ordinary app reruns and browser sessions while the underlying filesystem remains available.
+Forecast runs, evidence records and the paper-trading portfolio are stored in SQLite at `signaldesk_data.db` by default. Set `SIGNALDESK_DB_PATH` to choose another location. SQLite storage survives ordinary app reruns and browser sessions while the underlying filesystem remains available. The current prototype uses one shared local database; do not expose it to multiple unrelated users or store private information until authentication and per-user data isolation are implemented.
 
 **Hosting note:** Some hosted app environments use ephemeral filesystems. For guaranteed long-term persistence, attach a persistent disk or connect a managed database before relying on the evidence library or forecast archive.
 
