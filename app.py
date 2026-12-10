@@ -1060,7 +1060,7 @@ if st.session_state.active_page == "AI Research":
     """, unsafe_allow_html=True)
 
     st.caption("This workspace uses market-price data, technical indicators and news headlines. It is not a full fundamental valuation and does not independently verify news.")
-    st.markdown('<div class="section-heading">⌕ Select a company to investigate</div>',
+    st.markdown('<h2 class="section-heading">⌕ Select a company to investigate</h2>',
                 unsafe_allow_html=True)
 
     with st.form("research_room_form"):
@@ -1141,7 +1141,7 @@ if st.session_state.active_page == "AI Research":
             technical_view = "Mixed technical trend"
             technical_color = "#f3c66b"
 
-        st.markdown('<div class="section-heading">◈ Company market snapshot</div>',
+        st.markdown('<h2 class="section-heading">◈ Company market snapshot</h2>',
                     unsafe_allow_html=True)
 
         a, b, c, d = st.columns(4)
@@ -1189,7 +1189,7 @@ if st.session_state.active_page == "AI Research":
         research_brief = build_evidence_brief(
             st.session_state.get("evidence_records", []), symbol
         )
-        st.markdown('<div class="section-heading">📚 Evidence linked to this research</div>', unsafe_allow_html=True)
+        st.markdown('<h2 class="section-heading">📚 Evidence linked to this research</h2>', unsafe_allow_html=True)
         st.info(
             f"{research_brief['summary']['balance']} · "
             f"{research_brief['summary']['total']} record(s) · "
@@ -1210,7 +1210,7 @@ if st.session_state.active_page == "AI Research":
             st.caption("No matching evidence yet. Submit a source and passage in Intelligence Trace to connect it to this research.")
 
         # PRICE CHART
-        st.markdown('<div class="section-heading">📈 Price performance</div>',
+        st.markdown('<h2 class="section-heading">📈 Price performance</h2>',
                     unsafe_allow_html=True)
 
         period = st.selectbox(
@@ -1234,7 +1234,7 @@ if st.session_state.active_page == "AI Research":
             st.warning("Chart data is temporarily unavailable.")
 
         # TECHNICAL ANALYSIS
-        st.markdown('<div class="section-heading">🧠 Technical intelligence</div>',
+        st.markdown('<h2 class="section-heading">🧠 Technical intelligence</h2>',
                     unsafe_allow_html=True)
 
         left, right = st.columns(2)
@@ -1270,7 +1270,7 @@ if st.session_state.active_page == "AI Research":
             st.markdown("</div>", unsafe_allow_html=True)
 
         # NEWS RESEARCH
-        st.markdown('<div class="section-heading">📰 Company news intelligence</div>',
+        st.markdown('<h2 class="section-heading">📰 Company news intelligence</h2>',
                     unsafe_allow_html=True)
 
         news_url = (
@@ -1318,7 +1318,7 @@ if st.session_state.active_page == "AI Research":
         # Evidence context is displayed alongside research; it does not change technical indicators.
         research_evidence = evidence_for_symbol(st.session_state.get("evidence_records", []), symbol)
         if research_evidence:
-            st.markdown('<div class="section-heading">📚 Linked evidence context</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">📚 Linked evidence context</h2>', unsafe_allow_html=True)
             research_evidence_summary = summarize_evidence(research_evidence)
             st.metric("Evidence records available", research_evidence_summary["total"])
             st.warning(f"{research_evidence_summary['balance']}. Assessments are user-entered and require human review; this context does not alter the technical signals.")
@@ -1330,7 +1330,7 @@ if st.session_state.active_page == "AI Research":
                         st.markdown(f"[Open source]({evidence_item['source_url']})")
 
         # RESEARCH SUMMARY
-        st.markdown('<div class="section-heading">✦ Research desk summary</div>',
+        st.markdown('<h2 class="section-heading">✦ Research desk summary</h2>',
                     unsafe_allow_html=True)
 
         st.markdown(f"""
@@ -1393,7 +1393,7 @@ elif st.session_state.active_page == "Agent Debate":
     """, unsafe_allow_html=True)
 
     st.markdown(
-        '<div class="section-heading">⚔️ Configure your debate</div>',
+        '<h2 class="section-heading">⚔️ Configure your debate</h2>',
         unsafe_allow_html=True
     )
 
@@ -1562,7 +1562,7 @@ elif st.session_state.active_page == "Agent Debate":
                 agreement = 50
 
             st.markdown(
-                '<div class="section-heading">⚖️ Meet the analysis perspectives</div>',
+                '<h2 class="section-heading">⚖️ Meet the analysis perspectives</h2>',
                 unsafe_allow_html=True
             )
 
@@ -1594,7 +1594,7 @@ elif st.session_state.active_page == "Agent Debate":
                     """, unsafe_allow_html=True)
 
             st.markdown(
-                '<div class="section-heading">💬 The debate</div>',
+                '<h2 class="section-heading">💬 The debate</h2>',
                 unsafe_allow_html=True
             )
 
@@ -1657,7 +1657,7 @@ elif st.session_state.active_page == "Agent Debate":
                 st.session_state.get("evidence_records", []), symbol
             )
             debate_evidence = evidence_brief["sources"]
-            st.markdown('<div class="section-heading">📚 Evidence brief for the Judge</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">📚 Evidence brief for the Judge</h2>', unsafe_allow_html=True)
             st.info(
                 f"{evidence_brief['summary']['balance']} · "
                 f"{evidence_brief['summary']['total']} matching record(s) · "
@@ -1687,7 +1687,7 @@ elif st.session_state.active_page == "Agent Debate":
 
             # JUDGE VERDICT
             st.markdown(
-                '<div class="section-heading">👑 Judge Agent — Final verdict</div>',
+                '<h2 class="section-heading">👑 Judge Agent — Final verdict</h2>',
                 unsafe_allow_html=True
             )
 
@@ -1718,7 +1718,7 @@ elif st.session_state.active_page == "Agent Debate":
                 "Its agreement indicator is not a probability or calibrated confidence."
             )
 
-            st.markdown('<div class="section-heading">✦ Advanced AI research panel</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">✦ Advanced AI research panel</h2>', unsafe_allow_html=True)
             st.caption(
                 "Optional: runs separate Bull, Bear, Skeptic and Judge prompts through one Gemini model. "
                 "These are role-separated model calls, not four independent models."
@@ -1915,7 +1915,7 @@ elif st.session_state.active_page == "Forecast Centre":
             else:
                 direction, direction_color = "UNCERTAIN", "#f3c66b"
 
-            st.markdown('<div class="section-heading">🔮 Current forecast</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">🔮 Current forecast</h2>', unsafe_allow_html=True)
             a, b, c, d = st.columns(4)
             with a:
                 st.markdown(f"""
@@ -1946,7 +1946,7 @@ elif st.session_state.active_page == "Forecast Centre":
                     <div class="metric-change neutral">Lower is better; 0 is perfect</div>
                 </div>""", unsafe_allow_html=True)
 
-            st.markdown('<div class="section-heading">🧪 Historical validation</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">🧪 Historical validation</h2>', unsafe_allow_html=True)
             m1, m2, m3, m4 = st.columns(4)
             m1.metric("Test predictions", results["test_count"])
             m2.metric("Directional accuracy", f'{results["accuracy"] * 100:.1f}%')
@@ -1961,11 +1961,11 @@ elif st.session_state.active_page == "Forecast Centre":
                 "historical base rate for every test case."
             )
 
-            st.markdown('<div class="section-heading">📈 Recent price history</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">📈 Recent price history</h2>', unsafe_allow_html=True)
             st.caption("Chart description: the company's recent adjusted closing prices over the historical window used for the forecast.")
             st.line_chart(close.tail(180), use_container_width=True)
 
-            st.markdown('<div class="section-heading">🧠 How to interpret this result</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="section-heading">🧠 How to interpret this result</h2>', unsafe_allow_html=True)
             forecast_key = f"{symbol}|{horizon}|{str(close.index[-1])}"
             if not any(item.get("run_key") == forecast_key for item in st.session_state.forecast_history):
                 st.session_state.forecast_history.append({
@@ -3531,7 +3531,7 @@ with hero_action_c:
     st.button("↗  Open the forecast centre", key="hero_forecast", use_container_width=True,
               on_click=navigate_to_page, args=("Forecast Centre",))
 
-st.markdown('<div class="section-heading">A research desk built around trust</div>', unsafe_allow_html=True)
+st.markdown('<h2 class="section-heading">A research desk built around trust</h2>', unsafe_allow_html=True)
 pillar_cols = st.columns(4)
 pillars = [
     ("10", "Connected workspaces", "A single flow from research to portfolio risk."),
@@ -3549,7 +3549,7 @@ for col, item in zip(pillar_cols, pillars):
         </div>
         """, unsafe_allow_html=True)
 
-st.markdown('<div class="section-heading">Find a company to investigate</div>', unsafe_allow_html=True)
+st.markdown('<h2 class="section-heading">Find a company to investigate</h2>', unsafe_allow_html=True)
 with st.form("stock_search_form"):
     search_col, button_col = st.columns([4, 1])
     with search_col:
@@ -3572,7 +3572,7 @@ with st.form("stock_search_form"):
 
 st.caption("For NSE listings, use the .NS suffix (for example, RELIANCE.NS). Quotes are provided by Yahoo Finance and may be delayed or unavailable.")
 
-st.markdown('<div class="section-heading">Market pulse</div>', unsafe_allow_html=True)
+st.markdown('<h2 class="section-heading">Market pulse</h2>', unsafe_allow_html=True)
 st.caption("Latest available index quotes · Not an execution feed or investment recommendation.")
 market_cols = st.columns(4)
 market_items = [("NIFTY 50", "^NSEI"), ("SENSEX", "^BSESN"), ("S&P 500", "^GSPC"), ("NASDAQ", "^IXIC")]
@@ -3580,7 +3580,7 @@ for col, item in zip(market_cols, market_items):
     with col:
         show_market_card(item[0], item[1])
 
-st.markdown('<div class="section-heading">Your research desk</div>', unsafe_allow_html=True)
+st.markdown('<h2 class="section-heading">Your research desk</h2>', unsafe_allow_html=True)
 left_col, right_col = st.columns([1.45, 1])
 
 with left_col:
@@ -3663,7 +3663,7 @@ with right_col:
     </div>
     """, unsafe_allow_html=True)
 
-st.markdown('<div class="section-heading">Explore the intelligence workspaces</div>', unsafe_allow_html=True)
+st.markdown('<h2 class="section-heading">Explore the intelligence workspaces</h2>', unsafe_allow_html=True)
 feature_cols = st.columns(3)
 features = [
     ("01", "Research & evidence", "Explore a company and inspect the source material linked to its research.", "AI Research"),
