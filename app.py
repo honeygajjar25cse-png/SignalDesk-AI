@@ -24,7 +24,7 @@ from signaldesk_competition import (
     CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
     evaluate_and_forecast, rule_based_debate,
 )
-from signaldesk_guardrails import detect_prompt_injection, verify_citations, screen_feed_items
+from signaldesk_guardrails import detect_prompt_injection, verify_citations, screen_feed_items, audit_agent_citations
 from signaldesk_portfolio import assess_trade, portfolio_performance, stress_test
 
 initialize_database()
@@ -1186,6 +1186,13 @@ if st.session_state.active_page == "Competition Desk":
             for role in ("bull", "bear", "neutral", "judge"):
                 with st.expander(role.title() + " agent", expanded=(role == "judge")):
                     st.write(debate.get(role, "No output returned."))
+                    if st.session_state.get("competition_debate_mode") == "LLM-assisted":
+                        citation_audit = audit_agent_citations(debate.get(role, ""), documents)
+                        st.caption(
+                            f'Citation audit: {citation_audit["status"]} · '
+                            f'{citation_audit["verified_count"]}/{citation_audit["citation_count"]} exact quotes found'
+                        )
+                        st.caption(citation_audit["note"])
 
     st.divider()
     st.subheader("Paper portfolio risk gate")
