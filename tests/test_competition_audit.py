@@ -158,7 +158,7 @@ class GuardrailTests(unittest.TestCase):
     def test_citation_match_normalizes_whitespace_but_not_missing_words(self):
         docs = [{"document_id": "D1", "title": "Annual report",
                  "source_url": "https://example.org/report",
-                 "content": "Revenue increased\\nby 12 percent in FY."}]
+                 "content": "Revenue increased\nby 12 percent in FY."}]
         result = verify_citations(
             [{"claim_id": "C1", "citations": [
                 {"document_id": "D1", "passage": "Revenue increased by 12 percent"}
@@ -232,7 +232,7 @@ class GuardrailTests(unittest.TestCase):
         ]
         results = verify_citations(claims, docs)
         self.assertEqual([r["citation_status"] for r in results],
-                         ["PASSAGE_VERIFIED", "UNSOURCED", "FAILED"])
+                         ["QUOTE_MATCHED", "UNSOURCED", "FAILED"])
 
 
 class PortfolioTests(unittest.TestCase):
