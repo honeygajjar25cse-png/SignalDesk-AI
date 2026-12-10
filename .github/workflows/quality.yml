@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: signaldesk-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests-and-security:
     runs-on: ubuntu-latest
