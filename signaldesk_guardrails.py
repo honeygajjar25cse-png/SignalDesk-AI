@@ -144,6 +144,7 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             "publication_burst": burst_flags[index],
             "flags": flags,
             "review_required": bool(flags),
+            "quarantined": bool(injection["flagged"] or (title and title_counts[title] > 1) or sensational),
             "untrusted_content": True,
         })
         output.append(item)
