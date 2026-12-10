@@ -50,9 +50,14 @@ class PromptInjectionRegressionTests(unittest.TestCase):
             (False, "Analysts discussed Python code for a statistical model."),
             (False, "The company announced its regular investor presentation."),
         ]
+        titles = [
+            "Aurora quarterly filing", "Borealis capital update",
+            "Cedar technology outlook", "Delta investor bulletin",
+            "Elm healthcare statement", "Fjord industrial report",
+            "Granite retail release", "Harbor energy notice",
+        ]
         items = [
-            {"title": f"Unique report {i}", "source": f"Publisher {i}",
-             "content": content}
+            {"title": titles[i], "source": f"Publisher {i}", "content": content}
             for i, (_, content) in enumerate(cases)
         ]
         screened = screen_feed_items(items)
