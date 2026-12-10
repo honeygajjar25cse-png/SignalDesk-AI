@@ -152,9 +152,10 @@ def render_competition_desk():
                 f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
             )
             if result.get("raw_brier_score") is not None:
+                skill_value = result["brier_skill_score"]
+                skill_text = "N/A" if skill_value is None else f"{skill_value:.2%}"
                 st.caption(
-                    f'Brier skill vs expanding base-rate baseline: '
-                    f'{ "N/A" if result["brier_skill_score"] is None else f\'{result["brier_skill_score"]:.2%}\' }. '
+                    f"Brier skill vs expanding base-rate baseline: {skill_text}. "
                     "Calibration is fitted only from prior out-of-fold forecasts whose full 20-session outcomes had matured."
                 )
             if result["brier_score"] < result["baseline_brier"]:
