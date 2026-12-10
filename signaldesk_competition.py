@@ -373,6 +373,8 @@ def rule_based_debate(
 
     safe_events = []
     for item in (feed_items or [])[:8]:
+        if item.get("quarantined", False):
+            continue
         event_text = str(item.get("title", "")) + " " + str(item.get("content", ""))
         if not detect_prompt_injection(event_text)["flagged"]:
             safe_events.append(
