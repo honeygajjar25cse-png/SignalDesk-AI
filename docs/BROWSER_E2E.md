@@ -22,6 +22,6 @@ python -m playwright install chromium
 python -m unittest discover -s tests -p e2e_judge_workflow.py -v
 ```
 
-This is an automated functional browser test, not a WCAG certification. Manual
+CI also runs `tests/test_accessibility_audit.py` using pinned axe-core 4.10.3 against WCAG 2.1 A/AA at 1440px and 375px widths; critical/serious violations fail the build. This is an automated functional/accessibility scan, not a WCAG certification. Manual
 keyboard-only, screen-reader, contrast, mobile reflow and 200% zoom review are
 still required on the actual deployed URL.

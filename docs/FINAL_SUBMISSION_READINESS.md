@@ -17,6 +17,12 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 - PR #24 Market Shock browser test passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48519388203 (87 unit/regression tests plus Chromium browser test, compilation, import checks, dependency consistency, Ruff, undefined-name scan, Bandit and pip-audit).
 - Main-branch post-merge CI for PR #23 passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518552064. The PR #24 merge's main-branch workflow should be checked separately.
 
+## Newly automated gates
+
+- CI now runs axe-core 4.10.3 WCAG 2.1 A/AA scans at desktop and mobile viewport widths; critical/serious violations fail the build. The portfolio comparison chart was upgraded with a descriptive title, chart description, axis labels, legend and data tooltips. This does not replace manual assistive-technology testing.
+- A scheduled deployment smoke workflow checks Streamlit health and homepage availability once `SIGNALDESK_DEPLOYMENT_URL` is configured as a repository Actions variable.
+- `tools/run_official_benchmark.py` creates SHA-256-stamped benchmark reports and refuses to use the anonymised-market proxy as an official benchmark.
+
 ## Before sending to judges
 
 1. Open the deployed Streamlit URL in a fresh private/incognito browser window.
@@ -37,15 +43,15 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 - Official benchmark/index mapping and final evaluation: requires organiser dataset, benchmark definition and scoring rules.
 - Real manipulation performance: requires a held-out organiser-labelled corpus, not only synthetic regression fixtures.
 - Independent semantic citation validation: requires reviewers and the original source corpus.
-- Live deployment verification: requires opening and testing the deployed app in a real browser and confirming its deployed commit. The public Streamlit URL was not reachable from the current verification environment; local Chromium tests do not substitute for public deployment verification.
-- Accessibility verification: requires manual browser and assistive-technology testing.
+- Live deployment verification: the automated health monitor must be configured with the canonical deployment URL and pass; a human must still open the public app, verify its deployed commit and complete a judge workflow.
+- Accessibility verification: automated axe-core WCAG 2.1 A/AA checks are now in CI; manual keyboard-only, screen-reader, contrast, 200% zoom/reflow and deployed-app review are still required.
 - Production account security: per-browser-session SQLite isolation is not authentication or account-level authorization.
 
 ## Safe claims to make
 
 - The repository has a complete research workspace and a dedicated Competition Desk.
 - The code includes probabilistic forecasting diagnostics, exact-passage citation checks, manipulation screening, multi-role debate, a session-scoped paper portfolio and risk controls.
-- Automated repository quality/security and Chromium browser checks passed on PR #23 and PR #24. PR #24 is merged; verify its post-merge main-branch workflow before final handoff.
+- Automated repository quality/security and Chromium browser checks passed on PR #23 and PR #24. New axe-core accessibility and scheduled deployment-health gates are added on a follow-up branch and must pass/merge before final handoff.
 - Synthetic demonstrations are labelled and must not be presented as organiser results.
 - Forecasting, manipulation detection and portfolio performance remain subject to validation on official challenge data.
 

@@ -6,6 +6,24 @@ This document distinguishes work that can be verified from this repository from 
 
 The repository contains synthetic fixtures and a documented CSV upload contract. It does not contain an organiser-issued price dataset, official index series, organiser-labelled attack/benign feed, source-document corpus, or an organiser benchmark specification. A synthetic dataset or public-market dataset is not a substitute. Do not report official benchmark performance until those inputs are supplied and their provenance is recorded.
 
+## Automated accessibility gate
+
+CI runs axe-core 4.10.3 against the judge-facing app at 1440px and 375px viewport widths, using WCAG 2.1 A/AA rules. The portfolio backtest comparison chart now has a descriptive title, description, axis labels, legend and data tooltips so its purpose is available beyond visual colour/shape alone. Critical and serious violations fail the build. The test is in `tests/test_accessibility_audit.py`. This is automated coverage only: complete keyboard-only navigation, screen-reader announcements, 200% zoom/reflow, focus order, target size and human contrast review on the deployed app remain required. A passing axe run is not a WCAG certification.
+
+## Deployment health monitoring
+
+`.github/workflows/deployment-smoke.yml` checks the Streamlit health endpoint (`/_stcore/health`) and homepage. Configure repository Actions variable `SIGNALDESK_DEPLOYMENT_URL` with the canonical HTTPS deployment URL. The check runs every six hours and can be run manually with a URL input. It verifies availability, not semantic correctness of the deployed commit; verify the commit/build identifier separately in Streamlit Cloud.
+
+## Reproducible official benchmark runner
+
+`tools/run_official_benchmark.py` accepts the exact date, anonymised company, close and organiser benchmark columns; it refuses to proceed without a valid organiser benchmark series. It writes a JSON report containing source-file SHA-256, schema/profile, model metrics, predictions, run timestamp and limitations. Example:
+
+```bash
+python tools/run_official_benchmark.py --prices organiser_prices.csv --date DATE --company COMPANY_CODE --close CLOSE --benchmark OFFICIAL_INDEX_CLOSE --output official_benchmark_report.json
+```
+
+This runner does not replace the organiser's sealed evaluation: confirm the scoring target, cutoff, missing-data policy and allowed forecast origins before interpreting its output.
+
 ## Official benchmark comparison — required procedure
 
 1. Obtain the organiser's frozen anonymised dataset, data dictionary, target definition, benchmark/index series and evaluation cutoff.
