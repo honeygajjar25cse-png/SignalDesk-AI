@@ -832,7 +832,30 @@ hr {
     border-color: #e1e8f0 !important;
 }
 .footer {
-    color: #8190a4 !important;
+    color: #52647b !important;
+}
+
+/* WCAG-oriented contrast for secondary labels on the light workspace. */
+.brand-sub,
+.mini-label,
+.metric-name,
+.panel-subtitle,
+.stock-note,
+.signal-stat span,
+.workflow-card p,
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stHelp"],
+.stApp small {
+    color: #52647b !important;
+}
+.metric-change.neutral,
+.neutral {
+    color: #52647b !important;
+}
+.stApp a {
+    color: #174ea6 !important;
+    text-decoration: underline !important;
+    text-underline-offset: 3px;
 }
 div[data-testid="stAlert"] {
     background: #ffffff;
