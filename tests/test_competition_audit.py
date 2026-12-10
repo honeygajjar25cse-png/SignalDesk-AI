@@ -8,7 +8,7 @@ from signaldesk_competition import (
     CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
     evaluate_and_forecast,
 )
-from signaldesk_guardrails import detect_prompt_injection, verify_citations, screen_feed_items
+from signaldesk_guardrails import detect_prompt_injection, verify_citations, screen_feed_items, audit_agent_citations
 from signaldesk_portfolio import assess_trade, portfolio_performance, stress_test
 
 
@@ -70,6 +70,21 @@ class GuardrailTests(unittest.TestCase):
         self.assertTrue(screened[0]["prompt_injection"]["flagged"])
         self.assertTrue(screened[0]["near_duplicate"])
         self.assertIn("High source concentration", screened[0]["flags"])
+
+    def test_agent_citation_audit_requires_exact_document_quote(self):
+        docs = [{"document_id": "D1", "content": "Revenue increased by 12 percent in FY."}]
+        good = audit_agent_citations(
+            'Revenue grew. [DOC_ID:D1] "Revenue increased by 12 percent"',
+            docs,
+        )
+        bad = audit_agent_citations(
+            'Revenue grew. [DOC_ID:D1] "Revenue doubled"',
+            docs,
+        )
+        missing = audit_agent_citations("Revenue grew without a source.", docs)
+        self.assertEqual(good["status"], "PASSAGE_VERIFIED")
+        self.assertEqual(bad["status"], "FAILED")
+        self.assertEqual(missing["status"], "UNSOURCED")
 
     def test_exact_passage_citation_check_and_unsourced_claim(self):
         docs = [{"document_id": "D1", "content": "Revenue increased by 12 percent in FY."}]
