@@ -43,14 +43,14 @@ jobs:
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Import competition modules and Streamlit view
-        run: python -c "import signaldesk_competition, signaldesk_guardrails, signaldesk_portfolio, signaldesk_ai, signaldesk_competition_ui, signaldesk_validation"
+        run: python -c "import signaldesk_competition, signaldesk_guardrails, signaldesk_portfolio, signaldesk_ai, signaldesk_competition_ui, signaldesk_judge_command_centre, signaldesk_validation"
       - name: Verify installed dependency consistency
         run: python -m pip check
       - name: Lint competition-critical modules
-        run: ruff check signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py tests/test_competition_audit.py --select E,F --ignore E501
+        run: ruff check signaldesk_competition.py signaldesk_competition_ui.py signaldesk_judge_command_centre.py signaldesk_guardrails.py signaldesk_portfolio.py tests/test_competition_audit.py --select E,F --ignore E501
       - name: Check undefined names across the full codebase
         run: ruff check . --select F821
       - name: Static security scan
-        run: bandit -q -r app.py signaldesk_ai.py signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py signaldesk_engine.py signaldesk_data.py signaldesk_reports.py signaldesk_validation.py -ll
+        run: bandit -q -r app.py signaldesk_ai.py signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py signaldesk_engine.py signaldesk_data.py signaldesk_reports.py signaldesk_judge_command_centre.py signaldesk_validation.py -ll
       - name: Dependency vulnerability audit
         run: pip-audit -r requirements-dev.txt
