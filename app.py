@@ -381,12 +381,12 @@ st.markdown("""
 .stApp [data-testid="stHelp"],
 .stApp small,
 .stApp .stMarkdown small {
-    color: #b6c4da !important;
+    color: #52647b !important;
 }
 
-/* Links remain visibly distinct and readable on the dark workspace. */
+/* Links remain visibly distinct and readable on the light workspace. */
 .stApp a {
-    color: #9ec5ff !important;
+    color: #174ea6 !important;
     text-decoration: underline;
     text-underline-offset: 3px;
 }
@@ -1079,6 +1079,12 @@ def run_walk_forward_forecast(close, horizon_days):
     original_positions = close.index.get_indexer(data.index)
 
     test_start = max(130, len(close) - 140)
+    # Build a positional lookup once instead of scanning the full index for
+    # every walk-forward prediction (avoids repeated O(n) searches).
+    position_to_row = {
+        int(position): row_index
+        for row_index, position in enumerate(original_positions)
+    }
     test_probabilities = []
     test_baseline_probabilities = []
     test_outcomes = []
@@ -1096,10 +1102,9 @@ def run_walk_forward_forecast(close, horizon_days):
             x_all[train_indices],
             y_all[train_indices]
         )
-        current_row_index = np.where(original_positions == position)[0]
-        if len(current_row_index) == 0:
+        row = position_to_row.get(position)
+        if row is None:
             continue
-        row = int(current_row_index[0])
         probability = predict_direction_probability(model, x_all[row])
         actual_return = float(forward_returns.loc[data.index[row]])
         if not np.isfinite(actual_return):
@@ -1132,7 +1137,7 @@ def run_walk_forward_forecast(close, horizon_days):
         x_all[matured_indices],
         y_all[matured_indices]
     )
-    latest_features = make_forecast_features(close).iloc[-1].to_numpy(dtype=float)
+    latest_features = features.iloc[-1].to_numpy(dtype=float)
     latest_probability = predict_direction_probability(final_model, latest_features)
 
     return {
