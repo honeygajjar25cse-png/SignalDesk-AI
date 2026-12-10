@@ -203,7 +203,8 @@ class GuardrailTests(unittest.TestCase):
         self.assertEqual(result["citation_status"], "QUOTE_MATCHED")
         self.assertFalse(result["citation_checks"][0]["source_url_valid"])
         self.assertIn("does not prove", result["note"])
-\n    def test_source_concentration_is_reviewed_without_automatic_quarantine(self):
+
+    def test_source_concentration_is_reviewed_without_automatic_quarantine(self):
         items = [
             {"title": f"Distinct macro update {i}", "source": "Official source"}
             for i in range(4)
