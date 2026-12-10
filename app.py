@@ -24,9 +24,9 @@ from signaldesk_data import profile_dataset, prepare_market_dataset
 from signaldesk_competition_ui import render_competition_desk
 from signaldesk_guardrails import escape_untrusted_html, safe_http_url
 
-# Competition-only mode is the safe default for a public judging deployment.
-# Set SIGNALDESK_COMPETITION_MODE=false only for a trusted local full-workspace run.
-COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "true").strip().lower() not in {"0", "false", "off"}
+# Full Research Desk remains available by default. Enable competition-only
+# presentation explicitly with SIGNALDESK_COMPETITION_MODE=true.
+COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "false").strip().lower() not in {"0", "false", "off"}
 
 # ----------------------------------------
 # PAGE CONFIGURATION
@@ -93,8 +93,8 @@ if "selected_stock" not in st.session_state:
     st.session_state.selected_stock = ""
 
 if "active_page" not in st.session_state:
-    # Lead with the competition experience while retaining every Research Desk page.
-    st.session_state.active_page = "Competition Desk"
+    # Keep the complete workspace as the default landing experience.
+    st.session_state.active_page = "Dashboard"
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
