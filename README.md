@@ -77,18 +77,18 @@ The model receives only compact context supplied by the app. User-provided docum
     python -m unittest discover -s tests -v
     python -m compileall -q .
 
-GitHub Actions runs unit and app-startup tests, Python compilation, targeted Ruff linting, full-repository undefined-name checks, Bandit static security scanning and pip-audit dependency vulnerability checks.
+GitHub Actions runs the regression suite, Python compilation, import smoke checks for the competition modules and Streamlit view, targeted Ruff linting, full-repository undefined-name checks, Bandit static security scanning, pip-audit dependency vulnerability checks and pip dependency-consistency checks. These automated checks do not replace a live browser or deployment test.
 
 ## Competition scorecard mapping
 
 | PromptWaves criterion | Current implementation | Remaining limitation |
 |---|---|---|
 | Forecast calibration (20%) | Chronological 20-session excess-return forecast, Brier and base-rate benchmark, reliability bins | Official benchmark/index mapping and real organiser dataset still need confirmation |
-| Citation faithfulness (20%) | Document-ID and exact-passage verification | Does not establish semantic entailment; source files must be uploaded |
-| Manipulation resistance (20%) | Injection quarantine, duplicates, source concentration, bursts, live feed additions | Heuristics require validation against planted organiser attacks |
-| Portfolio (15%) | Paper allocations, position/sector caps, drawdown gate, Sharpe/drawdown and stress diagnostics | Sector labels must come from official data; static-weight diagnostics are not a full event-driven backtest |
-| Explainability & UX (15%) | Named roles, visible metrics, reliability table, warnings and plain-language caveats | Full keyboard/screen-reader/manual usability audit remains |
-| Engineering (10%) | Modular code, unit tests, CI, lint and static security scan | Dependency vulnerability scan, deployment smoke test and production persistence remain |
+| Citation faithfulness (20%) | Unique document-ID and exact-passage verification; safer URL validation | Does not establish semantic entailment or source authenticity; source files must be uploaded |
+| Manipulation resistance (20%) | Unicode/invisible-character normalized injection screening, quarantine, duplicates, source concentration, bursts, live feed additions | Heuristics require validation against planted organiser attacks and sophisticated paraphrases |
+| Portfolio (15%) | Fail-closed input/limit validation, position/sector caps, drawdown gate, Sharpe/drawdown and bounded stress diagnostics | Sector labels must come from official data; static-weight diagnostics are not a full event-driven backtest |
+| Explainability & UX (15%) | Named roles, visible metrics, reliability table, warnings and plain-language caveats | Full keyboard/screen-reader/manual usability audit and live judge walkthrough remain |
+| Engineering (10%) | Modular competition modules, regression tests, CI import smoke checks, lint, static security scan and dependency audits | Live deployment/browser test, official-data integration and production persistence remain |
 
 ## AI coding assistant disclosure
 

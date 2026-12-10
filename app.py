@@ -41,9 +41,23 @@ st.set_page_config(
 # Visible keyboard focus, larger control targets and reduced-motion support.
 st.markdown("""
 <style>
-:focus-visible { outline: 3px solid #075fc7 !important; outline-offset: 3px !important; }
-.stButton > button, [role="button"], input, textarea, select { min-height: 42px; }
-a { text-decoration: underline; text-underline-offset: 2px; }
+:focus-visible { outline: 3px solid #ffd166 !important; outline-offset: 3px !important; }
+.stButton > button, [role="button"], input, textarea, select {
+  min-height: 44px;
+}
+.stApp label, .stApp [data-testid="stWidgetLabel"] {
+  color: #f0f4ff !important;
+  font-weight: 600 !important;
+}
+.stApp [data-testid="stCaptionContainer"] {
+  color: #bdc9dc !important;
+}
+a { color: #9cc5ff !important; text-decoration: underline; text-underline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 3px solid #ffd166 !important;
+  outline-offset: 3px !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -51,6 +65,10 @@ a { text-decoration: underline; text-underline-offset: 2px; }
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid CanvasText !important; }
+  a { color: LinkText !important; }
 }
 </style>
 """, unsafe_allow_html=True)
