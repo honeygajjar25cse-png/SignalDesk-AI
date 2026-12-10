@@ -109,6 +109,11 @@ def render_competition_desk():
             f'Volume features: {"enabled" if profile["volume_used"] else "not available"} · '
             f'Sector metadata: {"enabled" if profile["sector_used"] else "not available"}'
         )
+        if profile["sector_conflicting_companies"]:
+            st.warning(
+                f'{profile["sector_conflicting_companies"]} anonymised company codes have conflicting sector labels. '
+                "The paper-portfolio sector gate uses the most frequent label; verify the organiser data before trading."
+            )
         st.dataframe(prices.head(12), use_container_width=True, hide_index=True)
 
         if st.button("Run 4-week relative-performance forecast", type="primary", use_container_width=True):
