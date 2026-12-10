@@ -19,7 +19,7 @@ Run locally:
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
-python -m unittest discover -s tests -p test_browser_e2e.py -v
+python -m unittest discover -s tests -p e2e_judge_workflow.py -v
 ```
 
 This is an automated functional browser test, not a WCAG certification. Manual
