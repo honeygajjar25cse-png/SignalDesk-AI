@@ -188,6 +188,104 @@ def screen_claim(
     }
 
 
+
+def analyze_headline_clusters(
+    articles: Iterable[Mapping[str, Any]],
+    similarity_threshold: float = 0.84,
+    min_distinct_sources: int = 3,
+) -> dict[str, Any]:
+    """Flag similar claims repeated across distinct publishers.
+
+    Cross-source repetition can result from syndication or a shared release;
+    it is a verification prompt, never proof of coordinated manipulation.
+    """
+    if not 0.5 <= float(similarity_threshold) <= 1.0:
+        raise ValueError("similarity_threshold must be between 0.5 and 1.0")
+    if int(min_distinct_sources) < 2:
+        raise ValueError("min_distinct_sources must be at least 2")
+
+    rows = []
+    for item in list(articles)[:100]:
+        headline = str(item.get("headline", item.get("title", ""))).strip()
+        link = str(item.get("link", item.get("url", ""))).strip()
+        try:
+            domain = (urlparse(link).hostname or "").lower()
+        except ValueError:
+            domain = ""
+        if domain.startswith("www."):
+            domain = domain[4:]
+        rows.append({
+            "headline": headline,
+            "normalized": normalize_text(headline),
+            "domain": domain,
+            "flags": [],
+            "similar_domains": [],
+        })
+
+    for index, row in enumerate(rows):
+        if len(row["normalized"]) < 25 or not row["domain"]:
+            continue
+        similar_domains = set()
+        for other_index, other in enumerate(rows):
+            if index == other_index or not other["domain"] or other["domain"] == row["domain"]:
+                continue
+            if len(other["normalized"]) < 25:
+                continue
+            similarity = SequenceMatcher(
+                None, row["normalized"], other["normalized"]
+            ).ratio()
+            if similarity >= similarity_threshold:
+                similar_domains.add(other["domain"])
+        row["similar_domains"] = sorted(similar_domains)
+        if len(similar_domains) + 1 >= min_distinct_sources:
+            row["flags"].append("SIMILAR_HEADLINE_ACROSS_DISTINCT_PUBLISHERS")
+
+    domain_counts = {}
+    for row in rows:
+        if row["domain"]:
+            domain_counts[row["domain"]] = domain_counts.get(row["domain"], 0) + 1
+    total_with_domain = sum(domain_counts.values())
+    concentration = (
+        max(domain_counts.values()) / total_with_domain
+        if total_with_domain else 0.0
+    )
+    if total_with_domain >= 4 and concentration > 0.5:
+        dominant_count = max(domain_counts.values())
+        for row in rows:
+            if row["domain"] and domain_counts.get(row["domain"], 0) == dominant_count:
+                row["flags"].append("SOURCE_CONCENTRATION")
+
+    repeated = any(
+        "SIMILAR_HEADLINE_ACROSS_DISTINCT_PUBLISHERS" in row["flags"]
+        for row in rows
+    )
+    return {
+        "articles": [
+            {
+                "headline": row["headline"],
+                "domain": row["domain"],
+                "flags": row["flags"],
+                "similar_domains": row["similar_domains"],
+            }
+            for row in rows
+        ],
+        "unique_domains": len(domain_counts),
+        "source_concentration": round(concentration, 3),
+        "cross_source_repetition_detected": repeated,
+        "interpretation": (
+            "Similar headlines appear across multiple distinct publishers. "
+            "This may reflect syndication or a shared announcement; inspect "
+            "original reporting before treating it as independent corroboration."
+            if repeated else
+            "No cross-publisher near-duplicate pattern met the screening threshold. "
+            "This does not establish that the news is authentic."
+        ),
+        "disclaimer": (
+            "Pattern screening is not proof of coordination, manipulation, truth, "
+            "or falsehood. Publisher domains are not a measure of editorial independence."
+        ),
+    }
+
 def summarize_evidence(records: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Summarize human-assessed evidence without silently deciding truth."""
     rows = list(records)
