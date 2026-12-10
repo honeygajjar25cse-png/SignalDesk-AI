@@ -264,6 +264,7 @@ def render_competition_desk():
         st.dataframe(pd.DataFrame([{
             "Title": item.get("title", ""),
             "Source": item.get("source", ""),
+            "Type": item.get("event_type", "News / social"),
             "Duplicate": item.get("near_duplicate", False),
             "Prompt injection": item.get("prompt_injection", {}).get("flagged", False),
             "Review required": item.get("review_required", False),
@@ -328,7 +329,7 @@ def render_competition_desk():
                         st.session_state["competition_debate"] = run_multi_agent_debate(debate_context)
                     st.session_state["competition_debate_mode"] = "LLM-assisted"
                 else:
-                    st.session_state["competition_debate"] = rule_based_debate(prices, chosen_company)
+                    st.session_state["competition_debate"] = rule_based_debate(prices, chosen_company, safe_headlines)
                     st.session_state["competition_debate_mode"] = "Deterministic offline fallback"
             except (AIProviderError, CompetitionDataError) as error:
                 st.error(f"Debate could not run: {error}")
