@@ -105,7 +105,7 @@ def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
             continue
         raw_passage = str(item.get("passage", ""))
         raw_claim = str(item.get("claim", ""))
-        injection = detect_prompt_injection("\\n".join((raw_claim, str(item.get("source_title", "")), str(item.get("source_url", "")), raw_passage)))
+        injection = detect_prompt_injection("\\n".join((str(item.get("document_id", "")), raw_claim, str(item.get("source_title", "")), str(item.get("source_url", "")), raw_passage)))
         evidence.append({
             "document_id": str(item.get("document_id", ""))[:120],
             "claim": (
