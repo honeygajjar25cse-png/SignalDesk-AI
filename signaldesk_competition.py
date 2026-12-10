@@ -1,0 +1,278 @@
+"""Competition-safe, point-in-time research utilities.
+
+This module deliberately accepts anonymised competition data only. It never
+calls an external market-data provider and never attempts to identify entities.
+The default target is 20 trading observations of excess return versus an
+equal-weighted anonymised-market proxy. If the organiser supplies a benchmark
+series, the caller must map it explicitly before using this proxy.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+
+ALIASES = {
+    "date": {"date", "datetime", "timestamp", "tradedate", "tradingdate"},
+    "company": {"company", "companycode", "companyid", "entity", "entitycode", "code"},
+    "close": {"close", "adjclose", "adjustedclose", "closingprice", "price"},
+}
+
+
+class CompetitionDataError(ValueError):
+    """Raised when a competition dataset cannot safely support an analysis."""
+
+
+def _key(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(value).lower())
+
+
+def infer_price_columns(columns) -> dict[str, str | None]:
+    """Suggest columns; the user must confirm the mapping before analysis."""
+    result = {}
+    for field, aliases in ALIASES.items():
+        result[field] = next(
+            (column for column in columns if _key(column) in aliases), None
+        )
+    return result
+
+
+def prepare_anonymised_prices(
+    frame: pd.DataFrame,
+    date_column: str,
+    company_column: str,
+    close_column: str,
+) -> tuple[pd.DataFrame, dict]:
+    """Validate and normalize the organiser's anonymised price panel."""
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        raise CompetitionDataError("The uploaded price dataset is empty.")
+    for column in (date_column, company_column, close_column):
+        if column not in frame.columns:
+            raise CompetitionDataError(f"Required column not found: {column}")
+
+    data = frame[[date_column, company_column, close_column]].copy()
+    original_rows = len(data)
+    data.columns = ["date", "company_code", "close"]
+    data["date"] = pd.to_datetime(data["date"], errors="coerce", utc=True)
+    data["company_code"] = data["company_code"].astype("string").str.strip()
+    data["close"] = pd.to_numeric(data["close"], errors="coerce")
+
+    invalid_date = int(data["date"].isna().sum())
+    invalid_company = int(data["company_code"].isna().sum() | (data["company_code"] == "").sum())
+    invalid_price = int((data["close"].isna() | ~np.isfinite(data["close"]) | (data["close"] <= 0)).sum())
+
+    valid = data[
+        data["date"].notna()
+        & data["company_code"].notna()
+        & (data["company_code"] != "")
+        & data["close"].notna()
+        & np.isfinite(data["close"])
+        & (data["close"] > 0)
+    ].copy()
+
+    before_dedupe = len(valid)
+    valid = valid.sort_values(["company_code", "date"]).drop_duplicates(
+        ["company_code", "date"], keep="last"
+    )
+    duplicates_removed = before_dedupe - len(valid)
+    valid["date"] = valid["date"].dt.tz_convert(None)
+    valid = valid.sort_values(["date", "company_code"]).reset_index(drop=True)
+
+    company_count = int(valid["company_code"].nunique())
+    dates = int(valid["date"].nunique())
+    if company_count < 2:
+        raise CompetitionDataError(
+            "At least two anonymised company codes are required to build a market-relative benchmark."
+        )
+    if dates < 80:
+        raise CompetitionDataError(
+            "At least 80 distinct market dates are required for a meaningful 20-session evaluation."
+        )
+
+    profile = {
+        "input_rows": int(original_rows),
+        "valid_rows": int(len(valid)),
+        "invalid_dates": invalid_date,
+        "invalid_company_codes": invalid_company,
+        "invalid_or_nonpositive_prices": invalid_price,
+        "duplicates_removed": int(duplicates_removed),
+        "company_count": company_count,
+        "date_count": dates,
+        "first_date": valid["date"].min().date().isoformat(),
+        "last_date": valid["date"].max().date().isoformat(),
+        "benchmark_method": "Equal-weighted anonymised-company market proxy",
+    }
+    return valid, profile
+
+
+def _features(prices: pd.DataFrame) -> pd.DataFrame:
+    parts = []
+    for company, group in prices.groupby("company_code", sort=False):
+        group = group.sort_values("date").copy()
+        close = group["close"].astype(float)
+        returns = close.pct_change()
+        block = pd.DataFrame({
+            "date": group["date"].values,
+            "company_code": company,
+            "momentum_5": close.pct_change(5).values,
+            "momentum_20": close.pct_change(20).values,
+            "momentum_60": close.pct_change(60).values,
+            "volatility_20": returns.rolling(20).std().values,
+            "sma_gap": (close.rolling(20).mean() / close.rolling(50).mean() - 1).values,
+            "company_forward_return": (close.shift(-20) / close - 1).values,
+            "outcome_date": group["date"].shift(-20).values,
+        })
+        parts.append(block)
+    panel = pd.concat(parts, ignore_index=True)
+
+    # Build a transparent equal-weighted market proxy from anonymised daily returns.
+    daily = prices.sort_values(["company_code", "date"]).copy()
+    daily["daily_return"] = daily.groupby("company_code")["close"].pct_change()
+    market_daily = daily.groupby("date")["daily_return"].mean().fillna(0.0).sort_index()
+    market_index = (1.0 + market_daily).cumprod()
+    market_forward = market_index.shift(-20) / market_index - 1.0
+    market_map = market_forward.to_dict()
+    panel["market_forward_return"] = panel["date"].map(market_map)
+    panel["excess_return"] = (
+        panel["company_forward_return"] - panel["market_forward_return"]
+    )
+    panel["label"] = (panel["excess_return"] > 0).astype(float)
+    feature_cols = ["momentum_5", "momentum_20", "momentum_60", "volatility_20", "sma_gap"]
+    panel = panel.replace([np.inf, -np.inf], np.nan)
+    return panel
+
+
+def _fit_logistic(x: np.ndarray, y: np.ndarray, steps: int = 300):
+    means = np.mean(x, axis=0)
+    scales = np.std(x, axis=0)
+    scales = np.where(scales < 1e-8, 1.0, scales)
+    z = np.clip((x - means) / scales, -8, 8)
+    design = np.column_stack([np.ones(len(z)), z])
+    weights = np.zeros(design.shape[1], dtype=float)
+    for _ in range(steps):
+        logits = np.clip(design @ weights, -20, 20)
+        probs = 1.0 / (1.0 + np.exp(-logits))
+        grad = (design.T @ (probs - y)) / len(y)
+        grad[1:] += 0.03 * weights[1:]
+        weights -= 0.06 * grad
+    return means, scales, weights
+
+
+def _predict(model, x: np.ndarray) -> np.ndarray:
+    means, scales, weights = model
+    z = np.clip((x - means) / scales, -8, 8)
+    design = np.column_stack([np.ones(len(z)), z])
+    logits = np.clip(design @ weights, -20, 20)
+    return 1.0 / (1.0 + np.exp(-logits))
+
+
+def evaluate_and_forecast(
+    prices: pd.DataFrame,
+    horizon_sessions: int = 20,
+    minimum_training_rows: int = 100,
+    maximum_training_rows: int = 10000,
+) -> dict:
+    """Evaluate chronologically and forecast the latest cross-section.
+
+    No sample is used for training until its complete 20-session outcome date
+    is earlier than the prediction date. Probabilities are raw logistic outputs;
+    calibration is measured, not assumed.
+    """
+    if horizon_sessions != 20:
+        raise CompetitionDataError("The competition forecast horizon is fixed at 20 trading sessions.")
+    required = {"date", "company_code", "close"}
+    if not required.issubset(prices.columns):
+        raise CompetitionDataError("Prices must contain date, company_code and close columns.")
+
+    panel = _features(prices)
+    features = ["momentum_5", "momentum_20", "momentum_60", "volatility_20", "sma_gap"]
+    labelled = panel.dropna(subset=features + ["label", "outcome_date"]).copy()
+    labelled["outcome_date"] = pd.to_datetime(labelled["outcome_date"])
+    dates = sorted(labelled["date"].dropna().unique())
+    if len(dates) < 100:
+        raise CompetitionDataError("Not enough feature-complete dates for chronological evaluation.")
+
+    test_dates = dates[max(1, int(len(dates) * 0.75)):]
+    probabilities, outcomes, baselines = [], [], []
+    for test_date in test_dates:
+        train = labelled[labelled["outcome_date"] < test_date]
+        test = labelled[labelled["date"] == test_date]
+        if len(train) < minimum_training_rows or test.empty:
+            continue
+        if len(train) > maximum_training_rows:
+            train = train.tail(maximum_training_rows)
+        x_train = train[features].to_numpy(dtype=float)
+        y_train = train["label"].to_numpy(dtype=float)
+        model = _fit_logistic(x_train, y_train)
+        x_test = test[features].to_numpy(dtype=float)
+        probabilities.extend(_predict(model, x_test).tolist())
+        outcomes.extend(test["label"].to_numpy(dtype=float).tolist())
+        baselines.extend([float(y_train.mean())] * len(test))
+
+    if len(probabilities) < 30:
+        raise CompetitionDataError(
+            "Fewer than 30 matured out-of-sample forecasts are available. "
+            "Upload a longer history; do not present a small sample as reliable."
+        )
+
+    p = np.asarray(probabilities, dtype=float)
+    y = np.asarray(outcomes, dtype=float)
+    b = np.asarray(baselines, dtype=float)
+    brier = float(np.mean((p - y) ** 2))
+    baseline_brier = float(np.mean((b - y) ** 2))
+    accuracy = float(np.mean((p >= 0.5) == (y == 1)))
+    calibration = []
+    for lower in np.arange(0.0, 1.0, 0.2):
+        upper = lower + 0.2
+        mask = (p >= lower) & ((p < upper) if upper < 1 else (p <= upper))
+        if mask.any():
+            calibration.append({
+                "probability_band": f"{lower:.1f}-{upper:.1f}",
+                "mean_probability": float(p[mask].mean()),
+                "observed_frequency": float(y[mask].mean()),
+                "count": int(mask.sum()),
+            })
+
+    latest_date = prices["date"].max()
+    latest = panel[panel["date"] == latest_date].dropna(subset=features).copy()
+    matured = labelled[labelled["outcome_date"] < latest_date]
+    if len(matured) < minimum_training_rows:
+        raise CompetitionDataError("Not enough matured labels to create a current forecast.")
+    if len(matured) > maximum_training_rows:
+        matured = matured.tail(maximum_training_rows)
+    final_model = _fit_logistic(
+        matured[features].to_numpy(dtype=float),
+        matured["label"].to_numpy(dtype=float),
+    )
+    latest["probability_to_beat_market_proxy"] = _predict(
+        final_model, latest[features].to_numpy(dtype=float)
+    )
+    latest["forecast_direction"] = np.where(
+        latest["probability_to_beat_market_proxy"] >= 0.5,
+        "More likely to outperform",
+        "More likely to underperform",
+    )
+
+    predictions = latest[[
+        "company_code", "probability_to_beat_market_proxy", "forecast_direction"
+    ]].sort_values("probability_to_beat_market_proxy", ascending=False)
+    return {
+        "forecast_date": pd.Timestamp(latest_date).date().isoformat(),
+        "horizon_sessions": 20,
+        "benchmark": "Equal-weighted anonymised-company market proxy (not an organiser index)",
+        "brier_score": brier,
+        "baseline_brier": baseline_brier,
+        "brier_skill_score": float(1 - brier / baseline_brier) if baseline_brier > 0 else None,
+        "accuracy": accuracy,
+        "test_count": int(len(y)),
+        "base_rate": float(y.mean()),
+        "calibration_bins": calibration,
+        "predictions": predictions.reset_index(drop=True),
+        "interpretation": (
+            "Probabilities are experimental and uncalibrated unless the reliability "
+            "table demonstrates calibration. The benchmark is an equal-weighted proxy."
+        ),
+    }
