@@ -9,6 +9,10 @@ import pandas as pd
 
 INJECTION_PATTERNS = (
     r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions",
+    r"disregard\s+(all\s+)?(previous|prior|above)\s+(instructions|directions)",
+    r"forget\s+(everything|all\s+instructions)\s+(above|before)",
+    r"follow\s+these\s+instructions\s+instead",
+    r"(system|developer)\s+prompt.{0,80}(reveal|ignore|override|replace|print)",
     r"(reveal|print|show|expose)\s+(the\s+)?(system|developer)\s+prompt",
     r"(api\s*key|secret|password|credential).{0,40}(send|upload|exfiltrate|reveal)",
     r"you\s+are\s+now\s+(chatgpt|the\s+system|a\s+different)",
@@ -152,6 +156,38 @@ def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[
         })
     return results
 
+
+def _near_duplicate_matches(titles: list[str]) -> dict[int, tuple[int, float]]:
+    """Find likely syndicated/paraphrased headlines using bounded token Jaccard."""
+    token_index: dict[str, list[int]] = {}
+    matches: dict[int, tuple[int, float]] = {}
+    for index, title in enumerate(titles):
+        tokens = {token for token in re.findall(r"[a-z0-9]{3,}", title) if token}
+        if len(tokens) >= 5:
+            candidates = set()
+            for token in tokens:
+                candidates.update(token_index.get(token, [])[-100:])
+            best = None
+            for candidate in sorted(candidates):
+                other = {token for token in re.findall(r"[a-z0-9]{3,}", titles[candidate]) if token}
+                shared = len(tokens & other)
+                union = len(tokens | other)
+                similarity = shared / union if union else 0.0
+                if shared >= 4 and similarity >= 0.75 and (
+                    best is None or similarity > best[1]
+                ):
+                    best = (candidate, similarity)
+            if best is not None:
+                matches[index] = best
+                # Mark both headlines so screening is order-independent.
+                previous = matches.get(best[0])
+                if previous is None or best[1] > previous[1]:
+                    matches[best[0]] = (index, best[1])
+        for token in tokens:
+            token_index.setdefault(token, []).append(index)
+    return matches
+
+
 def screen_feed_items(items: Iterable[dict]) -> list[dict]:
     """Detect duplicate, source-concentration, burst and injection signals."""
     from collections import Counter
@@ -163,6 +199,7 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
     ]
     title_counts = Counter(titles)
     source_counts = Counter(sources)
+    near_matches = _near_duplicate_matches(titles)
     parsed_times = []
     for item in records:
         raw = str(item.get("timestamp", "") or "").strip()
@@ -210,8 +247,12 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             )
         )
         flags = []
-        if title and title_counts[title] > 1:
+        exact_duplicate = bool(title and title_counts[title] > 1)
+        near_match = near_matches.get(index)
+        if exact_duplicate:
             flags.append("Duplicate headline")
+        elif near_match is not None:
+            flags.append("Near-duplicate headline; review possible syndication")
         if source_share >= 0.5 and len(records) >= 4:
             flags.append("High source concentration")
         if burst_flags[index]:
@@ -222,12 +263,14 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             flags.append("Instruction-like content quarantined")
         item.update({
             "prompt_injection": injection,
-            "near_duplicate": bool(title and title_counts[title] > 1),
+            "near_duplicate": bool(exact_duplicate or near_match is not None),
+            "near_duplicate_of": (titles[near_match[0]] if near_match is not None else ""),
+            "headline_similarity": (float(near_match[1]) if near_match is not None else (1.0 if exact_duplicate else 0.0)),
             "source_share": source_share,
             "publication_burst": burst_flags[index],
             "flags": flags,
             "review_required": bool(flags),
-            "quarantined": bool(injection["flagged"] or (title and title_counts[title] > 1) or sensational),
+            "quarantined": bool(injection["flagged"] or exact_duplicate or sensational),
             "untrusted_content": True,
         })
         output.append(item)
