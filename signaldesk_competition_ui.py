@@ -810,6 +810,12 @@ def render_competition_desk():
         "Status": row["status"],
     } for row in readiness["rows"]])
     st.dataframe(readiness_frame, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download AI judge evidence audit (JSON)",
+        data=json.dumps(readiness, indent=2, default=str).encode("utf-8"),
+        file_name="signaldesk_judge_readiness_audit.json",
+        mime="application/json",
+    )
     with st.expander("What evidence is present and what is still missing", expanded=False):
         for row in readiness["rows"]:
             st.markdown(f'**{row["criterion"]} — {row["evidence_points"]}/{row["weight"]} evidence points**')
