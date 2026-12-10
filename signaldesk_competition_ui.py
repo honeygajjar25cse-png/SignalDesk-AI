@@ -327,7 +327,16 @@ def render_competition_desk():
             st.success("Live item added to this session's feed.")
         else:
             st.warning("Enter a title before adding a feed item.")
-    feed_results = screen_feed_items(st.session_state["competition_feed_items"])
+    # Cache deterministic screening by feed contents to avoid rescanning on unrelated reruns.
+    feed_fingerprint = hashlib.sha256(
+        json.dumps(st.session_state["competition_feed_items"], sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    if st.session_state.get("competition_screened_feed_fingerprint") != feed_fingerprint:
+        st.session_state["competition_screened_feed"] = screen_feed_items(
+            st.session_state["competition_feed_items"]
+        )
+        st.session_state["competition_screened_feed_fingerprint"] = feed_fingerprint
+    feed_results = st.session_state.get("competition_screened_feed", [])
     if feed_results:
         citation_result_list = st.session_state.get("competition_citation_result", [])
         citation_status = citation_result_list[0].get("citation_status", "UNVERIFIED") if citation_result_list else "UNVERIFIED"

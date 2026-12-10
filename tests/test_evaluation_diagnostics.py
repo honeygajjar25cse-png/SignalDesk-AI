@@ -62,6 +62,30 @@ class ManipulationFixtureTests(unittest.TestCase):
         self.assertEqual(result["recall"], 1.0)
         self.assertIn("do not establish", result["warning"])
 
+    def test_review_required_signals_count_even_without_quarantine(self):
+        result = score_manipulation_fixture(
+            [{"should_flag": True}, {"should_flag": False}],
+            [{"review_required": True, "quarantined": False}, {"review_required": False}],
+        )
+        self.assertEqual(result["true_positive"], 1)
+        self.assertEqual(result["true_negative"], 1)
+
+    def test_string_false_label_is_not_treated_as_true(self):
+        result = score_manipulation_fixture(
+            [{"should_flag": "false"}], [{"review_required": False}]
+        )
+        self.assertEqual(result["true_negative"], 1)
+
+    def test_invalid_fixture_label_is_rejected(self):
+        with self.assertRaises(ValueError):
+            score_manipulation_fixture([{"should_flag": "maybe"}], [{}])
+
+    def test_partial_citation_is_blocked_until_all_quotes_are_verified(self):
+        result = triage_claim_support("Revenue increased 12%.", {
+            "citation_status": "PARTIAL"
+        })
+        self.assertEqual(result["priority"], "BLOCK")
+
     def test_fixture_requires_same_number_of_cases_and_predictions(self):
         with self.assertRaises(ValueError):
             score_manipulation_fixture([{"should_flag": True}], [])
