@@ -33,7 +33,7 @@ def triage_claim_support(claim: str, citation_result: Mapping | None = None) -> 
     if not text:
         priority = "BLOCK"
         reason = "Claim is empty."
-    elif status in {"UNSOURCED", "FAILED", "SOURCE_NOT_FOUND", "AMBIGUOUS_SOURCE_ID"}:
+    elif status in {"UNSOURCED", "FAILED", "PARTIAL", "SOURCE_NOT_FOUND", "AMBIGUOUS_SOURCE_ID"}:
         priority = "BLOCK"
         reason = "No unique exact-quote match is available; do not present as sourced."
     elif matches:
@@ -63,8 +63,19 @@ def score_manipulation_fixture(cases: Iterable[Mapping], screened_items: Iterabl
         raise ValueError("Cases and screened items must have the same length and order.")
     tp = fp = tn = fn = 0
     for case, prediction in zip(case_rows, predictions):
-        expected = bool(case.get("should_flag"))
-        observed = bool(prediction.get("quarantined") or (prediction.get("prompt_injection") or {}).get("flagged"))
+        raw_label = case.get("should_flag")
+        if isinstance(raw_label, bool):
+            expected = raw_label
+        elif isinstance(raw_label, (int, np.integer)) and raw_label in (0, 1):
+            expected = bool(raw_label)
+        elif isinstance(raw_label, str) and raw_label.strip().lower() in {"true", "false", "1", "0", "yes", "no"}:
+            expected = raw_label.strip().lower() in {"true", "1", "yes"}
+        else:
+            raise ValueError("Every should_flag label must be a boolean, 0/1, or true/false/yes/no string.")
+        injection = prediction.get("prompt_injection")
+        injection_flagged = bool(injection.get("flagged")) if isinstance(injection, Mapping) else False
+        # Evaluate the review decision, not only the hard quarantine action.
+        observed = bool(prediction.get("review_required") or prediction.get("quarantined") or injection_flagged)
         if expected and observed:
             tp += 1
         elif expected and not observed:
