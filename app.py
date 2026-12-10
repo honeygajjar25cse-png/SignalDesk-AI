@@ -15,8 +15,9 @@ from signaldesk_engine import (
 from signaldesk_reports import generate_research_pdf
 from signaldesk_ai import (
     AIProviderError, is_ai_configured,
-    generate_research_brief, run_multi_agent_debate,
+    generate_research_brief, generate_news_review, run_multi_agent_debate,
 )
+from signaldesk_data import profile_dataset, prepare_market_dataset
 
 initialize_database()
 
@@ -392,6 +393,7 @@ with st.sidebar:
 
     pages = [
         "Dashboard",
+        "Dataset Lab",
         "AI Research",
         "Agent Debate",
         "Forecast Centre",
@@ -458,6 +460,12 @@ page_themes = {
         "glow": "rgba(64, 145, 255, .22)",
         "deep": "#101e36",
         "secondary": "#192d4b"
+    },
+    "Dataset Lab": {
+        "accent": "#5ec7c2",
+        "glow": "rgba(45, 190, 180, .18)",
+        "deep": "#102b31",
+        "secondary": "#16434a"
     },
     "AI Research": {
         "accent": "#42e0c1",
@@ -866,7 +874,144 @@ def run_walk_forward_forecast(close, horizon_days):
 # PAGE ROUTING
 # -----------------------------------------
 
-if st.session_state.active_page == "AI Research":
+if st.session_state.active_page == "Dataset Lab":
+
+    st.markdown("""
+    <div class="hero">
+        <div class="hero-kicker">SIGNALDESK AI / DATA QUALITY WORKSPACE</div>
+        <h1>Dataset Lab.</h1>
+        <p>Inspect competition or research CSV files, understand their schema,
+        identify data-quality issues and prepare a clean price series without
+        silently changing the app's live forecasting data.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info(
+        "Upload the official competition dataset here when you find it. "
+        "This workspace profiles the file locally in your session; it does not "
+        "send the dataset to the AI provider or automatically replace Yahoo Finance data."
+    )
+    uploaded_dataset = st.file_uploader(
+        "Upload a CSV dataset",
+        type=["csv"],
+        help="CSV only for this first version. Do not upload passwords, API keys or personal data."
+    )
+
+    if uploaded_dataset is not None:
+        try:
+            uploaded_frame = pd.read_csv(uploaded_dataset)
+        except Exception as error:
+            st.error("The CSV could not be read. Check its encoding and file format.")
+            uploaded_frame = None
+
+        if uploaded_frame is not None:
+            profile = profile_dataset(uploaded_frame)
+            st.markdown('<div class="section-heading">📊 Dataset overview</div>', unsafe_allow_html=True)
+            p1, p2, p3, p4 = st.columns(4)
+            p1.metric("Rows", f"{profile['rows']:,}")
+            p2.metric("Columns", profile["columns"])
+            p3.metric("Duplicate rows", profile["duplicate_rows"])
+            p4.metric("Missing cells", f"{profile['missing_cells']:,}")
+
+            st.write("**Detected date range:**", (
+                f"{profile['date_range']['start']} to {profile['date_range']['end']}"
+                if profile["date_range"] else "No date column detected"
+            ))
+            st.write("**Detected symbols:**", (
+                profile["symbol_count"] if profile["symbol_count"] is not None
+                else "No ticker/symbol column detected"
+            ))
+            st.write("**Suggested columns:**")
+            st.json(profile["inferred"])
+            st.write("**Missing values by column:**")
+            if profile["missing_by_column"]:
+                st.dataframe(
+                    pd.DataFrame(
+                        [{"Column": name, "Missing values": count}
+                         for name, count in profile["missing_by_column"].items()]
+                    ),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.success("No missing cells detected in the uploaded file.")
+
+            st.markdown('<div class="section-heading">🔧 Prepare a clean price series</div>', unsafe_allow_html=True)
+            inferred = profile["inferred"]
+            columns = list(uploaded_frame.columns)
+            date_default = columns.index(inferred["date"]) if inferred["date"] in columns else 0
+            close_default = columns.index(inferred["close"]) if inferred["close"] in columns else 0
+            with st.form("dataset_prepare_form"):
+                date_column = st.selectbox("Date column", columns, index=date_default)
+                close_column = st.selectbox("Closing-price column", columns, index=close_default)
+                symbol_options = ["(No symbol column)"] + columns
+                symbol_default = (
+                    symbol_options.index(inferred["symbol"])
+                    if inferred["symbol"] in columns else 0
+                )
+                symbol_choice = st.selectbox(
+                    "Symbol column (optional)", symbol_options, index=symbol_default
+                )
+                selected_symbol = st.text_input(
+                    "Filter to one symbol (optional)",
+                    placeholder="Example: RELIANCE.NS"
+                )
+                prepare_dataset = st.form_submit_button(
+                    "Validate and prepare dataset", use_container_width=True
+                )
+
+            if prepare_dataset:
+                try:
+                    normalized, quality = prepare_market_dataset(
+                        uploaded_frame,
+                        date_column,
+                        close_column,
+                        None if symbol_choice == "(No symbol column)" else symbol_choice,
+                        selected_symbol.strip() or None,
+                    )
+                    st.session_state["dataset_lab_normalized"] = normalized
+                    st.session_state["dataset_lab_quality"] = quality
+                    st.session_state["dataset_lab_filename"] = uploaded_dataset.name
+                except Exception as error:
+                    st.error("Dataset validation failed: " + str(error))
+
+            normalized = st.session_state.get("dataset_lab_normalized")
+            if normalized is not None:
+                st.markdown('<div class="section-heading">✅ Validation results</div>', unsafe_allow_html=True)
+                quality = st.session_state["dataset_lab_quality"]
+                q1, q2, q3, q4 = st.columns(4)
+                q1.metric("Valid rows", quality["valid_rows"])
+                q2.metric("Invalid dates", quality["invalid_dates"])
+                q3.metric("Invalid prices", quality["invalid_or_nonpositive_prices"])
+                q4.metric("Duplicates removed", quality["duplicates_removed"])
+                if normalized.empty:
+                    st.warning("No valid rows remain. Check the selected columns and symbol filter.")
+                else:
+                    st.dataframe(normalized.head(20), use_container_width=True, hide_index=True)
+                    st.download_button(
+                        "⬇️ Download normalized CSV",
+                        data=normalized.to_csv(index=False).encode("utf-8"),
+                        file_name="signaldesk_normalized_dataset.csv",
+                        mime="text/csv",
+                        use_container_width=True,
+                    )
+                    st.success(
+                        "The cleaned file is ready for review. It has not been used to train "
+                        "or score the forecast model; that requires confirmation of the official "
+                        "dataset schema, target definition and competition evaluation rules."
+                    )
+            st.markdown('<div class="section-heading">🔍 Preview uploaded rows</div>', unsafe_allow_html=True)
+            st.dataframe(uploaded_frame.head(12), use_container_width=True, hide_index=True)
+            st.caption(
+                f"File: {uploaded_dataset.name}. Uploaded content remains in this Streamlit "
+                "session and is not automatically persisted to the app database."
+            )
+    else:
+        st.info("No dataset uploaded yet. You can still use SignalDesk's existing market-data workspaces.")
+
+    st.button("← Back to Dashboard", key="back_to_dashboard_dataset", on_click=go_to_dashboard)
+
+elif st.session_state.active_page == "AI Research":
 
     st.markdown("""
     <div class="hero">
@@ -1409,6 +1554,7 @@ elif st.session_state.active_page == "Agent Debate":
                             str(item.get("source_title", ""))
                         ).upper()
                     ][:8]
+                    st.session_state.pop("debate_ai_result", None)
                     try:
                         with st.spinner("Bull, Bear and Neutral agents are analysing independently; the Judge is reviewing their arguments..."):
                             st.session_state["debate_ai_result"] = run_multi_agent_debate({
@@ -1971,6 +2117,50 @@ elif st.session_state.active_page == "News Verification":
                         st.markdown(
                             f"[Read original article]({article['link']})"
                         )
+
+            st.markdown("---")
+            st.subheader("🧠 AI-assisted news claim triage")
+            related_news_evidence = [
+                item for item in load_evidence()
+                if symbol.upper() in (
+                    str(item.get("claim", "")) + " " +
+                    str(item.get("passage", "")) + " " +
+                    str(item.get("source_title", ""))
+                ).upper()
+            ][:8]
+            news_ai_key = f"{symbol}|{len(reviewed_articles)}|{screening_summary['articles_scanned']}"
+            if is_ai_configured():
+                if st.button("Analyse headline claims against saved evidence", key="run_ai_news_review"):
+                    with st.spinner("AI analyst is comparing headline claims with the evidence you saved..."):
+                        try:
+                            st.session_state["news_ai_review"] = generate_news_review({
+                                "symbol": symbol,
+                                "metrics": {},
+                                "headlines": [
+                                    {
+                                        **article,
+                                        "title": article.get("headline", ""),
+                                        "flags": article.get("flags", []),
+                                    }
+                                    for article in reviewed_articles
+                                ],
+                                "screening_summary": screening_summary,
+                                "evidence": related_news_evidence,
+                                "forecast": {},
+                            })
+                            st.session_state["news_ai_review_key"] = news_ai_key
+                            st.session_state.pop("news_ai_review_error", None)
+                        except AIProviderError as error:
+                            st.session_state["news_ai_review_error"] = str(error)
+                if st.session_state.get("news_ai_review_key") == news_ai_key:
+                    st.markdown(st.session_state.get("news_ai_review", ""))
+                if st.session_state.get("news_ai_review_error"):
+                    st.warning(st.session_state["news_ai_review_error"])
+            else:
+                st.info(
+                    "Add OPENAI_API_KEY to Streamlit Secrets to enable AI claim triage. "
+                    "Without an API key, this page continues to use transparent screening rules."
+                )
 
             st.markdown("---")
             st.subheader("🔎 Verification checklist")
