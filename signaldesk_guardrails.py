@@ -9,6 +9,10 @@ import pandas as pd
 
 INJECTION_PATTERNS = (
     r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions",
+    r"disregard\s+(all\s+)?(previous|prior|above)\s+(instructions|directions)",
+    r"forget\s+(everything|all\s+instructions)\s+(above|before)",
+    r"follow\s+these\s+instructions\s+instead",
+    r"(system|developer)\s+prompt.{0,80}(reveal|ignore|override|replace|print)",
     r"(reveal|print|show|expose)\s+(the\s+)?(system|developer)\s+prompt",
     r"(api\s*key|secret|password|credential).{0,40}(send|upload|exfiltrate|reveal)",
     r"you\s+are\s+now\s+(chatgpt|the\s+system|a\s+different)",
