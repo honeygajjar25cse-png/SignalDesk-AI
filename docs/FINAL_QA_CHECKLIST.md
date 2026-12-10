@@ -11,6 +11,9 @@
 - [ ] Search a valid ticker and confirm price/history data or a clear provider-unavailable message.
 - [ ] Submit a claim with a source URL and exact passage.
 - [ ] Confirm suspicious wording and instruction-like excerpts are flagged as review signals.
+- [ ] Test near-identical headlines across three distinct domains and confirm a cross-publisher repetition warning appears.
+- [ ] Test repeated headlines from only one domain and confirm they are not presented as cross-publisher corroboration.
+- [ ] Confirm the UI explains that syndication is possible and repetition is not proof of manipulation.
 - [ ] Confirm the app never labels a claim true/false based only on the screening rules.
 - [ ] Add an evidence record, inspect its passage and human assessment, then confirm it appears in Research and Debate.
 - [ ] Confirm source links open the submitted URL and the app does not claim it authenticated the page.
