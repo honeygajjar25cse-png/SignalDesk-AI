@@ -118,8 +118,10 @@ def render_competition_desk():
             "Never submit these generated results as PromptWaves evaluation evidence."
         )
     st.warning(
-        "Competition mode is active. External market-data and public-news pages are disabled. "
-        "Do not upload files that contain real company identities or shifted-date mappings."
+        "This Competition Desk uses only the uploaded anonymised dataset and does not call "
+        "external market-data or public-news providers. A dedicated competition-only deployment "
+        "can disable the separate Research Desk workspaces. Do not upload real company identities "
+        "or shifted-date mappings."
     )
     st.info(
         "Upload the organiser's anonymised price CSV. The app will not guess identities, "
