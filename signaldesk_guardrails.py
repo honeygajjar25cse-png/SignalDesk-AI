@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
+import pandas as pd
+
 
 INJECTION_PATTERNS = (
     r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions",
@@ -68,22 +70,72 @@ def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[
 
 
 def screen_feed_items(items: Iterable[dict]) -> list[dict]:
-    """Detect observable coordination signals without asserting manipulation."""
+    """Detect duplicate, source-concentration, burst and injection signals."""
+    from collections import Counter
+    from datetime import datetime, timezone
+
     records = [dict(item) for item in items]
-    normalized = {}
-    source_counts = {}
+    titles = [" ".join(str(item.get("title", "")).lower().split()) for item in records]
+    sources = [
+        str(item.get("source", "unknown")).strip().lower() or "unknown"
+        for item in records
+    ]
+    title_counts = Counter(titles)
+    source_counts = Counter(sources)
+    parsed_times = []
     for item in records:
-        title = " ".join(str(item.get("title", "")).lower().split())
-        normalized[title] = normalized.get(title, 0) + 1
-        source = str(item.get("source", "unknown")).strip().lower() or "unknown"
-        source_counts[source] = source_counts.get(source, 0) + 1
+        raw = str(item.get("timestamp", "") or "").strip()
+        try:
+            stamp = pd.Timestamp(raw)
+            if stamp.tzinfo is None:
+                stamp = stamp.tz_localize("UTC")
+            parsed_times.append(stamp.tz_convert("UTC"))
+        except Exception:
+            parsed_times.append(None)
+
+    burst_flags = [False] * len(records)
+    valid_times = [(i, t) for i, t in enumerate(parsed_times) if t is not None]
+    for index, timestamp in valid_times:
+        cluster = sum(
+            1 for _, other in valid_times
+            if abs((other - timestamp).total_seconds()) <= 24 * 60 * 60
+        )
+        if cluster >= 4:
+            burst_flags[index] = True
+
+    output = []
+    for index, item in enumerate(records):
+        title = titles[index]
+        source = sources[index]
         injection = detect_prompt_injection(
-            str(item.get("title", "")) + "\n" + str(item.get("content", ""))
+            str(item.get("title", "")) + "\\n" + str(item.get("content", ""))
         )
-        item["prompt_injection"] = injection
-        item["near_duplicate"] = normalized[title] > 1
-        item["source_count"] = source_counts[source]
-        item["review_required"] = bool(
-            item["near_duplicate"] or injection["flagged"]
+        source_share = source_counts[source] / max(1, len(records))
+        sensational = any(
+            phrase in title for phrase in (
+                "guaranteed profit", "risk free", "double your money",
+                "sure shot", "buy immediately", "confirmed fraud",
+            )
         )
-    return records
+        flags = []
+        if title and title_counts[title] > 1:
+            flags.append("Duplicate headline")
+        if source_share >= 0.5 and len(records) >= 4:
+            flags.append("High source concentration")
+        if burst_flags[index]:
+            flags.append("Publication burst within 24 hours")
+        if sensational:
+            flags.append("Promotional or sensational wording")
+        if injection["flagged"]:
+            flags.append("Instruction-like content quarantined")
+        item.update({
+            "prompt_injection": injection,
+            "near_duplicate": bool(title and title_counts[title] > 1),
+            "source_share": source_share,
+            "publication_burst": burst_flags[index],
+            "flags": flags,
+            "review_required": bool(flags),
+            "untrusted_content": True,
+        })
+        output.append(item)
+    return output
