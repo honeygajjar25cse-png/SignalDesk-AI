@@ -71,11 +71,11 @@ class AccessibilityContractTests(unittest.TestCase):
         ]
         return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
-    def test_secondary_text_and_links_meet_dark_workspace_contrast(self):
-        # The current app theme is dark; test both the page and panel surfaces.
-        for background_hex in ("#080d19", "#101a2b", "#0c1323"):
+    def test_secondary_text_and_links_meet_light_workspace_contrast(self):
+        # The final interface override is light; verify page, panel and sidebar surfaces.
+        for background_hex in ("#f4f7fb", "#ffffff", "#f7faff"):
             background = self._relative_luminance(background_hex)
-            for foreground_hex in ("#b6c4da", "#9ec5ff"):
+            for foreground_hex in ("#52647b", "#174ea6"):
                 foreground = self._relative_luminance(foreground_hex)
                 lighter, darker = max(background, foreground), min(background, foreground)
                 ratio = (lighter + 0.05) / (darker + 0.05)
