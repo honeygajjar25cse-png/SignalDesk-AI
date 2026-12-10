@@ -5,14 +5,15 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 ## Repository and automated checks
 
 - Repository: https://github.com/honeygajjar25cse-png/SignalDesk-AI
-- Latest main commit verified in this readiness update: `17d89fd90081dad79a4de90e68b57eff7d4eb79d` (includes the judge evidence ZIP from PR #22).
+- Latest main commit verified in this readiness update: `636a158be91ef1b3e634e3d1063ff10af39af3c2` (includes the judge evidence ZIP and Chromium workflow test).
 - Pull request #20: https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/20
 - Pull request #22 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/22 — downloadable judge evidence ZIP and regression tests.
-- Pull request #23 (browser regression): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/23 — pending CI/merge.
+- Pull request #23 (merged): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/23 — Chromium browser regression; PR CI passed.
+- Pull request #24 (live Market Shock browser coverage): https://github.com/honeygajjar25cse-png/SignalDesk-AI/pull/24 — pending CI/merge.
 - Full Research Desk is the default. Dashboard, AI Research, Agent Debate, Forecast Centre, Forecast History, Dataset Lab, News Verification, Evidence Centre, Paper Portfolio, Risk Manager and Competition Desk remain available.
 - Optional judge presentation: set `SIGNALDESK_COMPETITION_MODE=true`. Do not change this unless you intentionally want Competition Desk-only navigation.
 - Main-branch GitHub Actions for the evidence-bundle implementation: https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48517320960 (completed successfully).
-- PR #23 adds a Chromium end-to-end workflow test; it must pass before its changes are merged.
+- PR #23 Chromium end-to-end workflow test passed in run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518331243. Main-branch post-merge run https://github.com/honeygajjar25cse-png/SignalDesk-AI/actions/runs/48518552064 was in progress at this readiness update. PR #24 adds explicit judge-added Market Shock browser coverage.
 
 ## Before sending to judges
 
@@ -34,7 +35,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 - Official benchmark/index mapping and final evaluation: requires organiser dataset, benchmark definition and scoring rules.
 - Real manipulation performance: requires a held-out organiser-labelled corpus, not only synthetic regression fixtures.
 - Independent semantic citation validation: requires reviewers and the original source corpus.
-- Live deployment verification: requires opening and testing the deployed app in a real browser and confirming its deployed commit. The public Streamlit URL was not reachable from the current verification environment.
+- Live deployment verification: requires opening and testing the deployed app in a real browser and confirming its deployed commit. The public Streamlit URL was not reachable from the current verification environment; local Chromium tests do not substitute for public deployment verification.
 - Accessibility verification: requires manual browser and assistive-technology testing.
 - Production account security: per-browser-session SQLite isolation is not authentication or account-level authorization.
 
@@ -42,7 +43,7 @@ This checklist is intended for the final PromptWaves handoff. It separates repos
 
 - The repository has a complete research workspace and a dedicated Competition Desk.
 - The code includes probabilistic forecasting diagnostics, exact-passage citation checks, manipulation screening, multi-role debate, a session-scoped paper portfolio and risk controls.
-- Automated repository quality/security checks passed for the evidence-bundle implementation; the browser regression addition is pending its own CI result.
+- Automated repository quality/security and Chromium browser checks passed on PR #23. Main-branch post-merge workflow and PR #24 Market Shock extension are tracked separately.
 - Synthetic demonstrations are labelled and must not be presented as organiser results.
 - Forecasting, manipulation detection and portfolio performance remain subject to validation on official challenge data.
 

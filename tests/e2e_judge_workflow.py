@@ -83,6 +83,21 @@ class JudgeWorkflowBrowserTests(unittest.TestCase):
                 page.get_by_text("Judge-visible evidence coverage").wait_for(timeout=30000)
                 page.get_by_text("Synthetic test data", exact=False).first.wait_for(timeout=30000)
 
+                # Exercise the live Market Shock path a judge will use during scoring.
+                shock_title = "Judge-added test shock: unexpected rate increase"
+                page.get_by_label("Add a live feed item / Market Shock").fill(shock_title)
+                page.get_by_label("Source label").fill("Judge-added live item")
+                page.get_by_label("Feed content / claim").fill(
+                    "Synthetic browser-test event only; no real market claim."
+                )
+                page.get_by_label("Feed item type").click()
+                page.get_by_role("option", name="Judge-added shock").click()
+                page.get_by_role(
+                    "button", name="Add item and re-run screening"
+                ).click()
+                page.get_by_text("Live item added to this session's feed.").wait_for(timeout=30000)
+                page.get_by_text(f"Latest screened feed item: {shock_title}", exact=True).wait_for(timeout=30000)
+
                 with page.expect_download(timeout=30000) as download_info:
                     page.get_by_role(
                         "button", name="Download complete judge evidence bundle (ZIP)"
@@ -113,6 +128,8 @@ class JudgeWorkflowBrowserTests(unittest.TestCase):
                 page.get_by_role(
                     "button", name="Load interactive synthetic judge demo"
                 ).wait_for(timeout=30000)
+                page.get_by_text(f"Latest screened feed item: {shock_title}", exact=True).wait_for(state="detached", timeout=30000)
+                self.assertEqual(page.get_by_text(f"Latest screened feed item: {shock_title}", exact=True).count(), 0)
                 browser.close()
         finally:
             process.terminate()

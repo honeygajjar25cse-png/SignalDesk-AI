@@ -92,6 +92,6 @@ Capture issues with page, control, reproduction steps, expected behavior and act
 
 ## Automated real-browser regression
 
-A Chromium end-to-end test now launches the Streamlit app in Competition-only presentation, loads the labelled synthetic demo, verifies the judge evidence panel, downloads and inspects the evidence ZIP manifest, and clears the demo. CI runs this test after installing the development browser dependencies. This confirms a key local browser workflow but does not verify the public deployment or certify WCAG conformance.
+A Chromium end-to-end test now launches the Streamlit app in Competition-only presentation, loads the labelled synthetic demo, submits a judge-added Market Shock feed item and verifies that it appears in the re-screened feed, verifies the judge evidence panel, downloads and inspects the evidence ZIP manifest, and clears the demo. CI runs this test after installing the development browser dependencies. This confirms a key local browser workflow but does not verify the public deployment or certify WCAG conformance.
 
 **Status:** automated local browser workflow is covered in CI. Public deployment verification and manual assistive-technology/accessibility review remain separate gates.
