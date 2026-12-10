@@ -99,7 +99,8 @@ def render_competition_desk():
         for demo_key in (
             "competition_demo_mode", "competition_prices", "competition_profile",
             "competition_price_fingerprint", "competition_documents",
-            "competition_documents_fingerprint", "competition_feed_items",
+            "competition_documents_fingerprint", "competition_citation_result",
+            "competition_citation_claim_text", "competition_feed_items",
             "competition_feed_fingerprint", "competition_screened_feed",
             "competition_screened_feed_fingerprint", "competition_forecast",
             "competition_debate", "competition_debate_mode",
