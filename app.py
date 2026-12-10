@@ -20,6 +20,7 @@ from signaldesk_ai import (
 )
 from signaldesk_data import profile_dataset, prepare_market_dataset
 from signaldesk_competition_ui import render_competition_desk
+from signaldesk_guardrails import escape_untrusted_html, safe_http_url
 
 initialize_database()
 
@@ -89,9 +90,13 @@ if "active_page" not in st.session_state:
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
 
-# Keep Competition Desk as the landing page, but allow the user to open
-# the other existing workspaces. Legacy public-market pages are explicitly
-# labelled as outside the organiser-data competition workflow below.
+# Competition mode is an allowlist, not just a warning: stale session state
+# from a previous visit cannot reopen a legacy public-market workspace.
+if COMPETITION_MODE:
+    st.session_state.active_page = "Competition Desk"
+    st.session_state.page_navigation = "Competition Desk"
+
+# Legacy research workspaces remain available only when competition mode is off.
 
 # Restore the paper portfolio from SQLite once per browser session.
 if "paper_cash" not in st.session_state:
@@ -414,6 +419,8 @@ def show_market_card(title, symbol):
 
 def navigate_to_page(page):
     """Keep the sidebar widget and active page in sync."""
+    if COMPETITION_MODE and page != "Competition Desk":
+        page = "Competition Desk"
     st.session_state.page_navigation = page
     st.session_state.active_page = page
 
@@ -436,19 +443,16 @@ with st.sidebar:
 
     st.markdown("### WORKSPACE")
 
-    pages = [
-        "Competition Desk",
-        "Dataset Lab",
-        "Agent Debate",
-        "News Verification",
-        "Evidence Centre",
-        "Paper Portfolio",
-        "Risk Manager",
-        "Forecast History",
-        "AI Research",
-        "Forecast Centre",
-        "Dashboard",
-    ]
+    pages = (
+        ["Competition Desk"]
+        if COMPETITION_MODE
+        else [
+            "Competition Desk", "Dataset Lab", "Agent Debate",
+            "News Verification", "Evidence Centre", "Paper Portfolio",
+            "Risk Manager", "Forecast History", "AI Research",
+            "Forecast Centre", "Dashboard",
+        ]
+    )
 
     selected_page = st.radio(
         "Navigation",
@@ -477,7 +481,7 @@ with st.sidebar:
     st.divider()
 
     if COMPETITION_MODE:
-        st.info("Competition Desk uses the organiser-data workflow. Other workspaces are available for separate exploration; do not use public-market data from them in a competition submission.")
+        st.info("Competition mode is isolated: only the organiser-data Competition Desk is available. Legacy public-market and external-feed workspaces are disabled.")
     else:
         st.markdown("""
         <div style="background:#14233b;padding:14px;border-radius:13px;border:1px solid #2a4166;">
@@ -924,14 +928,10 @@ def run_walk_forward_forecast(close, horizon_days):
     }
 
 
-# Competition-mode guardrail: legacy workspaces are retained for exploration,
-# but their public-market/external-feed outputs are not competition evidence.
-if COMPETITION_MODE and st.session_state.active_page not in {"Competition Desk", "Dataset Lab"}:
-    st.warning(
-        "LEGACY EXPLORATION WORKSPACE — this desk may use public-market data or "
-        "external feeds. Do not use its outputs in the PromptWaves submission. "
-        "Use Competition Desk for organiser-provided anonymised data."
-    )
+# Defense in depth: force competition sessions onto the only permitted page.
+if COMPETITION_MODE:
+    st.session_state.active_page = "Competition Desk"
+    st.session_state.page_navigation = "Competition Desk"
 
 # -----------------------------------------
 # PAGE ROUTING
@@ -1307,24 +1307,34 @@ elif st.session_state.active_page == "AI Research":
                 article_link = article.get("link", "")
                 published = article.get("published", "Date unavailable")
                 source = article.get("source", {}).get("title", "News source")
+                safe_headline = escape_untrusted_html(headline)
+                safe_source = escape_untrusted_html(source)
+                safe_published = escape_untrusted_html(published)
+                validated_link = safe_http_url(article_link)
                 research_articles.append({
-                    "title": headline, "link": article_link,
+                    "title": headline,
+                    "link": validated_link or "",
                     "published": published, "source": source,
                 })
 
+                link_markup = (
+                    f'<a href="{escape_untrusted_html(validated_link)}" '
+                    'target="_blank" rel="noopener noreferrer" '
+                    'style="color:#83b7ff;font-size:13px;">'
+                    'Read original article ↗</a>'
+                    if validated_link
+                    else '<span class="panel-subtitle">Link unavailable or unsafe</span>'
+                )
                 st.markdown(f"""
                 <div class="panel">
-                    <div class="mini-label">{source}</div>
+                    <div class="mini-label">{safe_source}</div>
                     <div class="panel-title" style="margin-top:8px;">
-                        {headline}
+                        {safe_headline}
                     </div>
                     <div class="panel-subtitle" style="margin-top:8px;">
-                        {published}
+                        {safe_published}
                     </div>
-                    <a href="{article_link}" target="_blank"
-                       style="color:#83b7ff;font-size:13px;">
-                       Read original article ↗
-                    </a>
+                    {link_markup}
                 </div>
                 """, unsafe_allow_html=True)
         else:
