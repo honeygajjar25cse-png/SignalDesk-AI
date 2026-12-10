@@ -49,6 +49,11 @@ class MarketProviderTests(unittest.TestCase):
     def test_history_fetch_returns_empty_frame_on_provider_error(self, _ticker_factory):
         self.assertTrue(fetch_history_data("ABC").empty)
 
+    @patch("market_data.yf.Ticker")
+    def test_history_fetch_rejects_invalid_symbol_before_provider_call(self, ticker_factory):
+        self.assertTrue(fetch_history_data("ABC;DROP").empty)
+        ticker_factory.assert_not_called()
+
     def test_batch_deduplicates_valid_symbols_and_caps_size(self):
         getter = Mock(side_effect=lambda symbol: (float(len(symbol)), 0.0, 0.0))
         symbols = ["reliance.ns", "RELIANCE.NS", "TCS.NS", "AAPL;DROP"] + [
@@ -74,6 +79,24 @@ class MarketProviderTests(unittest.TestCase):
 
 
 class NewsNormalizationTests(unittest.TestCase):
+    @patch("market_data.urllib.request.urlopen")
+    def test_fetch_news_parses_bounded_rss_response(self, urlopen):
+        from market_data import fetch_news_entries
+        rss = b'''<?xml version="1.0"?><rss version="2.0"><channel><title>News</title><item><title>Revenue grows</title><link>https://example.com/story</link><source>Example News</source></item></channel></rss>'''
+        response = urlopen.return_value.__enter__.return_value
+        response.read.return_value = rss
+        result = fetch_news_entries("ABC", limit=5)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["title"], "Revenue grows")
+        urlopen.assert_called_once()
+
+    @patch("market_data.urllib.request.urlopen")
+    def test_fetch_news_rejects_oversized_rss_payload(self, urlopen):
+        from market_data import NEWS_MAX_RESPONSE_BYTES, fetch_news_entries
+        response = urlopen.return_value.__enter__.return_value
+        response.read.return_value = b"x" * (NEWS_MAX_RESPONSE_BYTES + 1)
+        self.assertEqual(fetch_news_entries("ABC"), [])
+
     def test_news_entries_are_bounded_and_have_stable_fields(self):
         entries = [
             {"title": "Story one", "link": "https://example.com/1", "source": {"title": "Publisher"}},
