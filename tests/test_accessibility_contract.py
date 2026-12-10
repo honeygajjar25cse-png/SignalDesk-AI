@@ -110,10 +110,10 @@ class AccessibilityContractTests(unittest.TestCase):
     def test_dark_and_light_surfaces_are_scoped_separately(self):
         self.assertIn("--a11y-dark-primary: #edf2ff", self.source)
         self.assertIn("--a11y-dark-secondary: #b4c2dc", self.source)
-        self.assertIn("section[data-testid=\\\"stSidebar\\\"] *", self.source)
+        self.assertIn('section[data-testid="stSidebar"] *', self.source)
         self.assertIn(".stApp .workflow-card p", self.source)
         self.assertIn(".stApp .panel", self.source)
-        self.assertIn(".stApp div[data-testid=\\\"stAlert\\\"]", self.source)
+        self.assertIn('.stApp div[data-testid="stAlert"]', self.source)
 
     def test_button_gradient_and_sidebar_brand_have_readable_text(self):
         self._assert_contrast("#ffffff", "#1f5ec4")
