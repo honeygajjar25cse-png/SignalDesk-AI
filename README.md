@@ -47,7 +47,7 @@ The interface includes visible keyboard focus states, visible labels for interac
 
 ## Performance
 
-Market-history and Google News RSS requests are cached for five minutes to reduce repeated downloads. RSS requests have an eight-second network timeout and return a bounded, normalized set of headlines. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete.
+Market-history, market-quote batches and Google News RSS requests are cached for five minutes to reduce repeated downloads. The dashboard deduplicates index and watchlist symbols, then loads quote results concurrently with a fixed maximum of four workers instead of waiting for each symbol serially. The walk-forward forecast result is cached for one hour for an identical price-history input and horizon, avoiding repeated model fitting during ordinary Streamlit reruns. RSS requests have an eight-second network timeout and return a bounded, normalized set of headlines. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete. Cache lifetimes are freshness/performance trade-offs; market data may remain cached for up to five minutes and forecast results for up to one hour for identical inputs.
 
 ## PromptWaves requirement traceability
 
