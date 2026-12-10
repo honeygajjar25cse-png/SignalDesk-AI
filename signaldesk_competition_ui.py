@@ -246,13 +246,15 @@ def render_competition_desk():
     with st.form("live_market_shock_feed_form"):
         live_title = st.text_input("Add a live feed item / Market Shock")
         live_source = st.text_input("Source label", value="Judge-added live item")
+        live_event_type = st.selectbox("Feed item type", ["News / social", "Macro event", "Judge-added shock", "Other"])
         live_content = st.text_area("Feed content / claim")
         add_live_item = st.form_submit_button("Add item and re-run screening")
     if add_live_item:
         if live_title.strip():
             st.session_state["competition_feed_items"].append({
                 "title": live_title.strip(), "source": live_source.strip(),
-                "content": live_content.strip(), "timestamp": datetime.now(timezone.utc).isoformat(),
+                "content": live_content.strip(), "event_type": live_event_type,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             })
             st.success("Live item added to this session's feed.")
         else:
