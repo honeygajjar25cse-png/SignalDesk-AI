@@ -71,6 +71,8 @@ def evaluate_sell_order(
 ) -> dict[str, Any]:
     """Validate a paper sell before any portfolio state is changed."""
     values = (quantity_available, quantity_to_sell, sale_price)
+    if any(isinstance(value, bool) for value in values):
+        raise ValueError("Sell inputs must be numeric values, not booleans.")
     try:
         numeric = tuple(float(value) for value in values)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -80,6 +82,8 @@ def evaluate_sell_order(
     available, quantity, price = numeric
     if available <= 0 or quantity <= 0 or price <= 0:
         raise ValueError("Available quantity, sell quantity and price must be greater than zero.")
+    if not available.is_integer() or not quantity.is_integer():
+        raise ValueError("Paper share quantities must be whole numbers.")
     if quantity > available:
         raise ValueError("Cannot sell more shares than the paper portfolio holds.")
     return {
