@@ -2,7 +2,7 @@
 
 **An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The full Research Desk opens by default; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
+SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The Competition Desk opens first for judges, while the full Research Desk remains available in the sidebar; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
@@ -21,7 +21,7 @@ Run locally:
 
 Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-The complete Research Desk is the default. To run a dedicated competition-only instance, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
+The Competition Desk is the first page on a fresh session, and all Research Desk pages remain available unless `SIGNALDESK_COMPETITION_MODE=true` is set in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
 
 ### One-click judge demonstration
 
