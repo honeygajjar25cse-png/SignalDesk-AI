@@ -2,7 +2,7 @@
 
 **An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk includes a dedicated Competition Desk and a separate full Research Desk. Public deployments default to strict Competition-only navigation; the full Research Desk is available only when explicitly enabled for a trusted local environment.
+SignalDesk includes a dedicated Competition Desk and a separate full Research Desk. The full Research Desk is available by default. Operators can explicitly enable Competition-only presentation with `SIGNALDESK_COMPETITION_MODE=true`.
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
@@ -12,7 +12,7 @@ See [`docs/VALIDATION_GATES.md`](docs/VALIDATION_GATES.md) for the official benc
 
 ## Competition mode
 
-Competition-only mode is enabled by default. It exposes only Competition Desk and disables external-market and public-news workspaces. Set `SIGNALDESK_COMPETITION_MODE=false` only when intentionally running the full Research Desk in a trusted local environment.
+Full Workspace mode is enabled by default. To present only the judge-facing Competition Desk, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. This is a navigation/presentation setting; it does not delete or uninstall any workspace modules.
 
 Run locally:
 
@@ -25,7 +25,7 @@ Run locally:
 
 Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-The Competition Desk is the only page exposed on a fresh public session by default. The full Research Desk requires an explicit `SIGNALDESK_COMPETITION_MODE=false` override and should not be enabled on a shared public judging deployment.
+The full Research Desk opens on a fresh session by default, with Competition Desk available alongside every other page. A dedicated judge-facing presentation can be enabled with `SIGNALDESK_COMPETITION_MODE=true` without removing the underlying modules.
 
 ### One-click judge demonstration
 
@@ -96,7 +96,7 @@ The model receives only compact context supplied by the app. User-provided docum
 - API keys are read from environment variables or Streamlit secrets; secrets are ignored by Git.
 - Keyboard focus indicators, reduced-motion support, labelled controls and Streamlit-native tables/forms are included.
 - RSS headline, publisher and publication-date fields are HTML-escaped before rendering; article links are restricted to absolute HTTP(S) URLs without embedded credentials. Invalid links are shown as unavailable rather than rendered.
-- With `SIGNALDESK_COMPETITION_MODE=true` (the default), the sidebar exposes only Competition Desk and stale/direct navigation to public-market workspaces is forced back to Competition Desk. The full Research Desk requires the explicit `false` override.
+- With `SIGNALDESK_COMPETITION_MODE=true`, the sidebar exposes only Competition Desk for a focused judge presentation. By default (`false`), all Research Desk pages remain available.
 - This prototype does not implement user authentication or account-level multi-tenant identity. Session-scoped storage prevents cross-session SQLite access through the application, but does not replace authentication, authorization, encrypted managed storage or a production retention policy. Do not store personal or confidential information.
 - A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
