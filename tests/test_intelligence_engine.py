@@ -95,7 +95,7 @@ class IntelligenceEngineTests(unittest.TestCase):
         self.assertIn("UNTRUSTED_INSTRUCTIONS_IN_SOURCE", [f["code"] for f in result["flags"]])
 
     def test_duplicate_claim_threshold_is_validated(self):
-        for threshold in (-0.1, 1.1, float("nan"), "not-a-number"):
+        for threshold in (-0.1, 1.1, float("nan"), "not-a-number", True):
             with self.subTest(threshold=threshold):
                 with self.assertRaises(ValueError):
                     find_duplicate_claim("The company reported a major increase in quarterly revenue", [], threshold)
@@ -189,6 +189,7 @@ class IntelligenceEngineTests(unittest.TestCase):
         self.assertEqual(analyze_headline_clusters([])["unique_domains"], 0)
         for kwargs in (
             {"similarity_threshold": float("nan")},
+            {"similarity_threshold": True},
             {"similarity_threshold": 1.2},
             {"min_distinct_sources": 1},
             {"min_distinct_sources": 2.5},
