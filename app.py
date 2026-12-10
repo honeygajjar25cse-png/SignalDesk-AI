@@ -948,6 +948,11 @@ if COMPETITION_MODE:
 
 if st.session_state.active_page == "Competition Desk":
     render_competition_desk()
+    # Competition-only mode must not fall through into the legacy full-workspace
+    # dashboard below, which can render external market charts and bypass the
+    # competition page allowlist.
+    if COMPETITION_MODE:
+        st.stop()
 elif st.session_state.active_page == "Dataset Lab":
 
     st.markdown("""
