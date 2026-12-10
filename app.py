@@ -1081,6 +1081,27 @@ section[data-testid="stSidebar"] a {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
+
+/* Streamlit-native markdown, headings and metric widgets inherit the dark
+   workspace palette; explicit white cards and alerts are scoped below. */
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp [data-testid="stMarkdownContainer"] blockquote,
+.stApp h1,
+.stApp h2,
+.stApp h3,
+.stApp h4 {
+    color: var(--a11y-dark-primary);
+}
+.stApp .hero p {
+    color: var(--a11y-dark-secondary);
+}
+.stApp [data-testid="stMetricLabel"] p {
+    color: var(--a11y-dark-secondary) !important;
+}
+.stApp [data-testid="stMetricValue"] {
+    color: var(--a11y-dark-primary) !important;
+}
 .stApp .hero-kicker {
     color: #83b7ff !important;
 }
