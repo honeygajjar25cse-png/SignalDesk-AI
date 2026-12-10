@@ -63,9 +63,11 @@ def stress_test(weights: dict[str, float], shocks: dict[str, float]) -> dict:
     for key, weight in weights.items():
         shock = float(shocks.get(key, 0.0))
         weight = float(weight)
-        if not np.isfinite(weight) or not np.isfinite(shock):
-            raise ValueError("Weights and scenario shocks must be finite numbers.")
+        if not np.isfinite(weight) or not np.isfinite(shock) or weight < 0:
+            raise ValueError("Weights must be finite and non-negative; shocks must be finite.")
         contributions[str(key)] = weight * shock
+    if sum(float(weight) for weight in weights.values()) > 1.000001:
+        raise ValueError("Portfolio weights cannot exceed 100%.")
     return {
         "estimated_return": float(sum(contributions.values())),
         "contributions": contributions,
