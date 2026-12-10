@@ -375,9 +375,18 @@ def render_competition_desk():
                 if st.button("Run AI-assisted semantic support review", key="run_ai_semantic_review"):
                     with st.spinner("Comparing the claim with the supplied source passage..."):
                         try:
+                            cited_ids = {
+                                str(check.get("document_id", "")).strip()
+                                for check in citation_result.get("citation_checks", [])
+                                if check.get("quote_status") == "QUOTE_MATCHED"
+                            }
+                            cited_documents = [
+                                document for document in documents
+                                if str(document.get("document_id", "")).strip() in cited_ids
+                            ]
                             st.session_state["competition_semantic_review"] = review_claim_entailment(
                                 st.session_state.get("competition_citation_claim_text", ""),
-                                documents,
+                                cited_documents,
                             )
                         except AIProviderError as error:
                             st.error(str(error))
