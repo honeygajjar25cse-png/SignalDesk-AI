@@ -49,6 +49,16 @@ Report precision, recall, specificity, false-positive rate, false-negative rate 
 
 **Status:** expanded synthetic regression coverage is implemented; organiser-labelled performance remains unverified.
 
+## Public deployment privacy and mode defaults
+
+The app now defaults to `SIGNALDESK_COMPETITION_MODE=true` so a public judging deployment exposes only the Competition Desk unless an operator explicitly overrides the setting. The full Research Desk should be enabled only in a trusted local environment.
+
+The legacy Research Desk SQLite store is partitioned by an opaque, server-generated Streamlit browser-session namespace. The namespace is hashed before it is used in a database filename. Forecast history, evidence records and paper-portfolio state are therefore stored in separate SQLite files for separate active browser sessions. Regression tests verify that one session cannot read another session's test records through the storage API.
+
+This is session isolation, **not authentication**. It does not provide account identity, role-based access control, durable cross-device identity, managed encryption or production-grade retention. A new browser session may not recover its prior database. Before adding persistent accounts or confidential data, integrate a real authentication provider and a managed multi-tenant database with server-enforced authorization.
+
+**Repository status:** implemented with regression tests. **Live deployment status:** still requires a browser check to confirm the deployed environment uses the latest commit and keeps competition-only mode enabled.
+
 ## Live deployment verification
 
 A deployment is verified only after a real browser session confirms:
@@ -62,7 +72,7 @@ A deployment is verified only after a real browser session confirms:
 
 Record the URL, UTC timestamp, deployed commit, browser/OS, screenshots, tested controls and failures. A successful GitHub Actions run is not proof of a successful Streamlit deployment.
 
-**Status:** repository CI is green; live browser/deployment verification remains pending until the app can be reached and exercised in a browser. Do not infer deployment success from a GitHub merge.
+**Status:** repository configuration now defaults to Competition-only mode and session-scoped SQLite storage is covered by regression tests. Live browser/deployment verification remains pending until the app can be reached and exercised in a browser. Confirm the deployed commit and effective environment setting; do not infer deployment success from a GitHub merge.
 
 ## Accessibility and judge usability
 
