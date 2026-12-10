@@ -113,7 +113,7 @@ class AccessibilityContractTests(unittest.TestCase):
             "--a11y-success: #146c43",
             "--a11y-warning: #8a4b08",
             "--a11y-danger: #a61b1b",
-            "div[data-testid=\\"stAlert\\"]",
+            'div[data-testid="stAlert"]',
             '[data-testid="stVegaLiteChart"]',
             '[data-testid="stDataFrame"]',
             '[aria-disabled="true"]',
@@ -152,7 +152,7 @@ class AccessibilityContractTests(unittest.TestCase):
             5,
             "Each static table needs a nearby plain-language explanation.",
         )
-\n    def test_charts_have_text_descriptions(self):
+    def test_charts_have_text_descriptions(self):
         lines = self.source.splitlines()
         chart_lines = [
             index for index, line in enumerate(lines)
