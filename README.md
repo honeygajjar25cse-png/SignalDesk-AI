@@ -23,6 +23,12 @@ Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
 The complete Research Desk is the default. To run a dedicated competition-only instance, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
 
+### One-click judge demonstration
+
+The Competition Desk includes **Load interactive synthetic judge demo**. It loads a deterministic, clearly labelled fictional dataset (50 simulated companies), synthetic source documents and a feed containing duplicate and prompt-injection test examples. The evaluator can then run the forecast, citation check, feed screening, agent debate and walk-forward portfolio tools without waiting for organiser files.
+
+The banner explicitly identifies this as synthetic test data. Its metrics are for demonstrating software behavior only and must never be represented as PromptWaves data, official benchmark performance or competition evidence. Use **Clear demo** to reset the demonstration session before loading real organiser files.
+
 ## Competition Desk workflow
 
 1. Upload the organiser's anonymised price CSV (maximum 20 MB).
