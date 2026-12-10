@@ -381,13 +381,23 @@ st.markdown("""
 .stApp [data-testid="stHelp"],
 .stApp small,
 .stApp .stMarkdown small {
-    color: #52647b !important;
+    color: #b6c4da !important;
 }
 
-/* Give controls comfortable touch/click targets. */
+/* Links remain visibly distinct and readable on the dark workspace. */
+.stApp a {
+    color: #9ec5ff !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Give controls comfortable touch/click targets, including tabs and choices. */
 .stButton > button,
 .stFormSubmitButton > button,
-.stDownloadButton > button {
+.stDownloadButton > button,
+.stTabs [data-baseweb="tab"],
+.stRadio [role="radio"],
+.stCheckbox [role="checkbox"] {
     min-height: 44px !important;
 }
 .stTextInput input,
@@ -395,12 +405,6 @@ st.markdown("""
 .stNumberInput input,
 div[data-baseweb="select"] > div {
     min-height: 44px !important;
-}
-
-/* Underline links so meaning is not communicated by colour alone. */
-.stApp a {
-    text-decoration: underline;
-    text-underline-offset: 3px;
 }
 
 /* Honour the visitor's operating-system reduced-motion preference. */
@@ -515,7 +519,9 @@ def get_news_entries(query, limit=10):
     try:
         # Bound network wait so an unavailable RSS provider cannot stall a page.
         with urllib.request.urlopen(news_url, timeout=8) as response:
-            parsed = feedparser.parse(response.read())
+            # Bound downloaded bytes as well as parsed entry count to limit
+            # memory use if an upstream feed unexpectedly becomes very large.
+            parsed = feedparser.parse(response.read(1_000_000))
         rows = []
         for entry in parsed.entries[:max(1, min(int(limit), 30))]:
             source = entry.get("source") or {}
