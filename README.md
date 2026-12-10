@@ -2,7 +2,7 @@
 
 **An evidence-first financial research workspace for Indian retail-market research.**
 
-SignalDesk brings market context, explainable technical analysis, chronological forecasting experiments, headline screening, a claim-and-source library, paper trading and portfolio risk diagnostics into one Streamlit application.
+SignalDesk brings market context, optional LLM-assisted research and multi-agent debate, dataset quality inspection, chronological forecasting experiments, news-claim triage, a claim-and-source library, paper trading and portfolio risk diagnostics into one Streamlit application.
 
 > **Important:** SignalDesk is an educational research prototype, not investment advice, a broker, or a market-manipulation detector. Historical performance does not guarantee future results. News screening flags patterns for human review; it does not decide whether an article or claim is true.
 
@@ -11,8 +11,10 @@ SignalDesk brings market context, explainable technical analysis, chronological 
 | Module | What it does |
 |---|---|
 | Dashboard | Market pulse, watchlist and research shortcuts |
-| AI Research | Company/market research view with price context, source links and downloadable source-linked PDF report |
-| Agent Debate | Explainable bullish, bearish, neutral and judge-style technical perspectives |
+| Dataset Lab | CSV schema profiling, missing-value and duplicate checks, price-series validation and normalized CSV export |
+| AI Research | Company/market research view, optional source-bounded AI brief, source links and downloadable PDF report |
+| Agent Debate | Rule-based technical scorecard plus optional independent OpenAI Bull, Bear, Neutral and Judge agents |
+| News Verification | Heuristic headline screening plus optional AI claim triage against saved evidence |
 | Forecast Centre | Logistic direction model with chronological walk-forward validation |
 | News Verification | Screens promotional wording, near-duplicate headlines, stale coverage, publisher-domain concentration and publication-time bursts |
 | Evidence Centre | Stores claims, source URLs, excerpts and human-entered assessments |
@@ -35,6 +37,20 @@ streamlit run app.py
 
 Windows PowerShell activation: `.venv\\Scripts\\Activate.ps1`.
 
+## Optional OpenAI integration
+
+AI Research, AI-assisted news claim triage and the four-role Agent Debate can use the OpenAI Responses API. The API key is optional: without it, the deterministic research tools and rule-based debate remain available.
+
+For local development, create `.streamlit/secrets.toml` (this file is ignored by Git) with:
+
+```toml
+OPENAI_API_KEY = "your-secret-key"
+```
+
+For Streamlit Community Cloud, open the app's **Settings → Secrets** and add the same TOML entry. Never commit the key, put it in source code, or paste it into an issue or chat. API usage is billed separately by the API provider. Set `SIGNALDESK_OPENAI_MODEL` to select an account-enabled model; the default is `gpt-6.2-astra`.
+
+The LLM receives only compact market metrics, RSS headline metadata and saved evidence excerpts supplied by the app. Headlines are not treated as verified article text, and saved evidence remains user-entered until independently checked. Agent outputs are interpretations, not facts or investment recommendations.
+
 ## Data sources and methodology
 
 - **Market prices:** Yahoo Finance through `yfinance`. Quotes may be delayed, incomplete or unavailable.
@@ -52,20 +68,19 @@ Forecast runs, evidence records and the paper-trading portfolio are stored in SQ
 
 ```bash
 python -m unittest discover -s tests -v
-python -m compileall -q app.py signaldesk_engine.py
+python -m compileall -q .
 ```
 
 GitHub Actions runs these checks for pushes to the main/feature branches and pull requests.
 
-## Current limitations / next integration steps
+## Remaining competition-critical work
 
-1. Connect the official competition dataset once its file, schema, scoring rubric and permitted-use rules are available. The app must not substitute synthetic data for the official evaluation dataset.
+1. Upload the official competition dataset in Dataset Lab and confirm its schema, target definition, permitted use and judging rubric before using it for evaluation.
 2. Add outcome-maturity tracking so saved forecasts can be scored after their horizon completes.
-3. Add optional LLM-assisted evidence synthesis only with a configured provider key, citations and explicit source-grounding checks. The current debate module is transparent and rule-based.
-4. Expand the PDF research report after article-text retrieval and primary-source connectors are added; current news entries are headline metadata only.
-5. Use the judging demo guide in `docs/JUDGING_DEMO.md` for a repeatable three-minute walkthrough.
-4. Use a persistent managed database for multi-user hosted deployments.
-5. Add source-level reputation/ownership data only from a documented, maintainable provider.
+3. Add article-body and primary-source retrieval before claiming that news content has been independently verified.
+4. Add a managed database and per-user authentication/isolation before multi-user public deployment.
+5. Validate the app against the official competition evaluator; unit tests are not a substitute for a judging score.
+6. Use the judging demo guide in `docs/JUDGING_DEMO.md` for a repeatable walkthrough.
 
 ## Responsible-use principles
 
