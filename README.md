@@ -33,9 +33,9 @@ flowchart TD
 | Dashboard | Market overview, watchlist and workspace navigation | Market quotes may be delayed or unavailable |
 | AI Research | Price history, technical indicators and news headlines | Not a full fundamental valuation; news is not independently verified |
 | Agent Debate | Deterministic technical baseline plus optional Gemini Bull, Bear, Skeptic and Judge role calls | Gemini calls use one configured model in separate prompts; not independent models, and AI probabilities are not calibrated |
-| Forecast Centre | NumPy logistic model with chronological walk-forward testing | Experimental historical model; probability may be poorly calibrated |
+| Forecast Centre | NumPy logistic model with chronological walk-forward testing, baseline Brier comparison and reliability-bin calibration diagnostics | Experimental historical model; probability may be poorly calibrated |
 | Forecast History | Logs forecast runs and checks whether a forecast horizon has matured, then scores its realized direction with Brier score and hit rate | Session-scoped; outcome checks depend on later Yahoo Finance prices and are not proof of predictive skill |
-| Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and instruction-like content | Screening is not fact-checking and does not fetch source pages |
+| Intelligence Trace | Accepts user-submitted claims and screens wording, missing source fields, duplicate text and broader instruction-like content | Screening is not fact-checking and does not fetch source pages |
 | News Verification | Screens Google News RSS headlines for alarming language, near-duplicate headlines across distinct domains and source concentration | Pattern signals can reflect syndication; the app does not authenticate publishers, verify article contents or prove coordination |
 | Evidence Centre | Stores source titles, URLs, passages and human-entered assessments in a workspace-scoped SQLite store | Records are not independently authenticated; hosted local storage may reset when the app container is rebuilt |
 | Paper Portfolio | Simulated cash, holdings, trades and P/L with configurable single-stock and manually classified sector limits enforced at buy time | No real orders; sector labels are user-entered; hosted local storage may reset on container rebuild |
@@ -43,11 +43,11 @@ flowchart TD
 
 ## Accessibility and usability
 
-The interface includes visible keyboard focus states, visible labels for interactive controls, semantic section headings, high-contrast secondary text and underlined links. Interactive controls use larger minimum target heights, chart sections include nearby text descriptions, and reduced-motion preferences are respected. A static accessibility contract test runs in CI to catch missing or collapsed widget labels and missing chart descriptions. These are practical accessibility improvements, not a claim of full WCAG conformance; a manual screen-reader and browser audit is still required.
+The interface uses separate contrast palettes for the dark research canvas/sidebar and the light cards, alerts, charts and tables. It includes visible keyboard focus states, visible labels for interactive controls, semantic section headings and underlined links. Interactive controls use larger minimum target heights, chart sections include nearby text descriptions, and reduced-motion preferences are respected. A static accessibility contract test runs in CI to catch missing or collapsed widget labels and missing chart descriptions. These are practical accessibility improvements, not a claim of full WCAG conformance; a manual screen-reader and browser audit is still required.
 
 ## Performance
 
-Market-history, market-quote batches and Google News RSS requests are cached for five minutes to reduce repeated downloads. The dashboard deduplicates index and watchlist symbols, then loads quote results concurrently with a fixed maximum of four workers instead of waiting for each symbol serially. The walk-forward forecast result is cached for one hour for an identical price-history input and horizon, avoiding repeated model fitting during ordinary Streamlit reruns. RSS requests have an eight-second network timeout, read at most 1 MB per response, and return a bounded, normalized set of headlines. Walk-forward forecast evaluation also uses a precomputed position lookup and reuses the already-built feature matrix for the latest prediction. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete. Cache lifetimes are freshness/performance trade-offs; market data may remain cached for up to five minutes and forecast results for up to one hour for identical inputs.
+Market-history, market-quote batches and Google News RSS requests are cached for five minutes to reduce repeated downloads. User-entered ticker strings are normalized and checked against a strict exchange-symbol character set before they reach the market-data provider. The dashboard deduplicates index and watchlist symbols, then loads quote results concurrently with a fixed maximum of four workers instead of waiting for each symbol serially. The walk-forward forecast result is cached for one hour for an identical price-history input and horizon, avoiding repeated model fitting during ordinary Streamlit reruns. RSS requests have an eight-second network timeout, read at most 1 MB per response, and return a bounded, normalized set of headlines. Walk-forward forecast evaluation uses a precomputed position lookup, binary-search-based matured-label windows instead of rebuilding a full training mask on every prediction, and reuses the already-built feature matrix for the latest prediction. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete. Cache lifetimes are freshness/performance trade-offs; market data may remain cached for up to five minutes and forecast results for up to one hour for identical inputs.
 
 ## PromptWaves requirement traceability
 
@@ -87,7 +87,7 @@ GEMINI_API_KEY = "your-own-api-key"
 GEMINI_MODEL = "gemini-2.5-flash"
 ```
 
-Without a key, the deterministic technical debate remains available. The AI workflow bounds supplied evidence, treats source passages as untrusted data, and only displays citation IDs that were present in the supplied evidence records.
+Without a key, the deterministic technical debate remains available. The AI workflow bounds supplied evidence, treats source passages as untrusted data, limits response size, and only displays citation IDs that were present in the exact evidence records sent to the model.
 
 ## Workspace storage
 
@@ -98,8 +98,8 @@ The app uses a small SQLite database to save evidence, claim records, forecast h
 - Screening flags are review prompts, not verdicts of truth or falsehood.
 - A missing flag does not mean a claim is true.
 - Similar headlines across domains may be syndication or shared-release coverage; they are not automatically independent corroboration or proof of coordinated manipulation.
-- Source URL checks validate URL format only; the app does not fetch or authenticate a destination.
-- Text copied from a source is treated as untrusted data. Instruction-like text inside a document must never override application instructions.
+- Source URL checks reject malformed URLs, embedded credentials, local/internal hostnames and non-public IP destinations. These are syntax/destination-shape checks only; the app does not fetch or authenticate a destination.
+- Text copied from a source is treated as untrusted data. Multiple instruction-like patterns are flagged for review, and such text must never override application instructions.
 - Human-entered evidence assessments are clearly distinguished from independently verified facts.
 - Forecast probabilities are model outputs, not guarantees.
 - Paper trading only. No broker connection or real-money orders.
