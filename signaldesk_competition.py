@@ -141,6 +141,10 @@ def prepare_anonymised_prices(
         "volume_used": "volume" in valid.columns,
         "sector_used": "sector" in valid.columns,
         "sector_count": int(valid["sector"].nunique()) if "sector" in valid.columns else None,
+        "sector_conflicting_companies": (
+            int((valid.groupby("company_code")["sector"].nunique() > 1).sum())
+            if "sector" in valid.columns else 0
+        ),
         "duplicates_removed": int(duplicates_removed),
         "company_count": company_count,
         "date_count": dates,
