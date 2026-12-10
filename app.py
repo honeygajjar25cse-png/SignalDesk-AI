@@ -935,6 +935,11 @@ hr {
     text-decoration: underline !important;
     text-underline-offset: 3px;
 }
+/* Ensure compact labels on white dashboard cards also meet text contrast. */
+.signal-kicker,
+.workflow-card .step {
+    color: #174ea6 !important;
+}
 div[data-testid="stAlert"] {
     background: #ffffff;
     border: 1px solid #e2e9f2;
