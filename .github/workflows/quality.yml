@@ -22,9 +22,12 @@ jobs:
       - name: Install dependencies and audit tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt ruff bandit pip-audit
+          pip install -r requirements-dev.txt ruff bandit pip-audit
+          python -m playwright install --with-deps chromium
       - name: Run unit and regression tests
         run: python -m unittest discover -s tests -v
+      - name: Run real-browser judge workflow regression
+        run: python -m unittest discover -s tests -p test_browser_e2e.py -v
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Import competition modules and Streamlit view
@@ -38,4 +41,4 @@ jobs:
       - name: Static security scan
         run: bandit -q -r app.py signaldesk_ai.py signaldesk_competition.py signaldesk_competition_ui.py signaldesk_guardrails.py signaldesk_portfolio.py signaldesk_engine.py signaldesk_data.py signaldesk_reports.py -ll
       - name: Dependency vulnerability audit
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements-dev.txt
