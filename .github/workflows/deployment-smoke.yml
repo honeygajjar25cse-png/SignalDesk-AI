@@ -1,0 +1,55 @@
+name: SignalDesk deployment smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Deployed Streamlit URL (leave blank to use repository variable SIGNALDESK_DEPLOYMENT_URL)"
+        required: false
+        type: string
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-health:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.SIGNALDESK_DEPLOYMENT_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve deployment URL
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.url }}
+          CONFIGURED_URL: ${{ vars.SIGNALDESK_DEPLOYMENT_URL }}
+        run: |
+          URL="${INPUT_URL:-$CONFIGURED_URL}"
+          if [ -z "$URL" ]; then
+            echo "::error::Set repository variable SIGNALDESK_DEPLOYMENT_URL or provide the workflow input."
+            exit 1
+          fi
+          case "$URL" in https://*) ;; *) echo "::error::Deployment URL must use HTTPS."; exit 1;; esac
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Check Streamlit health endpoint and app response
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+        run: |
+          set -euo pipefail
+          HEALTH="$BASE_URL/_stcore/health"
+          PAGE="$BASE_URL/"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 "$HEALTH" | grep -qi '^ok'; then
+              break
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "::error::Streamlit health endpoint did not return OK after 12 attempts."
+              exit 1
+            fi
+            sleep 10
+          done
+          STATUS=$(curl --silent --output /tmp/signaldesk-home.html --write-out '%{http_code}' --max-time 20 "$PAGE")
+          test "$STATUS" = "200"
+          grep -qi 'streamlit' /tmp/signaldesk-home.html
+          echo "Deployment health endpoint and homepage both responded successfully."
