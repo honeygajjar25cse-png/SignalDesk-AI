@@ -61,8 +61,8 @@ def prepare_anonymised_prices(
     data["close"] = pd.to_numeric(data["close"], errors="coerce")
 
     invalid_date = int(data["date"].isna().sum())
-    unsafe_company = data["company_code"].str.match(r"^\\s*[=+\\-@]", na=False)
-    invalid_company = int((data["company_code"].isna() | (data["company_code"] == "") | unsafe_company).sum())
+    unsafe_company = data["company_code"].str.match(r"^\s*[=+\-@]", na=False)
+    invalid_company = int((data["company_code"].isna() | (data["company_code"] == "") | unsafe_company | (data["company_code"].str.len() > 32)).sum())
     invalid_price = int((data["close"].isna() | ~np.isfinite(data["close"]) | (data["close"] <= 0)).sum())
 
     valid = data[
@@ -143,7 +143,6 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
         panel["company_forward_return"] - panel["market_forward_return"]
     )
     panel["label"] = (panel["excess_return"] > 0).astype(float)
-    feature_cols = ["momentum_5", "momentum_20", "momentum_60", "volatility_20", "sma_gap"]
     panel = panel.replace([np.inf, -np.inf], np.nan)
     return panel
 
