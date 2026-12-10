@@ -102,7 +102,10 @@ def render_competition_desk():
             "competition_documents_fingerprint", "competition_feed_items",
             "competition_feed_fingerprint", "competition_screened_feed",
             "competition_screened_feed_fingerprint", "competition_forecast",
-            "competition_debate", "competition_walk_forward",
+            "competition_debate", "competition_debate_mode",
+            "competition_walk_forward", "competition_manipulation_metrics",
+            "competition_semantic_review", "competition_forecast_error",
+            "competition_walk_forward_error",
         ):
             st.session_state.pop(demo_key, None)
         st.rerun()
@@ -138,6 +141,8 @@ def render_competition_desk():
                 "competition_feed_items", "competition_feed_fingerprint",
                 "competition_screened_feed", "competition_screened_feed_fingerprint",
                 "competition_citation_result", "competition_citation_claim_text",
+                "competition_semantic_review", "competition_manipulation_metrics",
+                "competition_debate", "competition_debate_mode",
             ):
                 st.session_state.pop(demo_key, None)
         st.session_state["competition_demo_mode"] = False
@@ -327,6 +332,7 @@ def render_competition_desk():
         if st.session_state.get("competition_documents_fingerprint") != document_fingerprint:
             st.session_state.pop("competition_documents", None)
             st.session_state.pop("competition_citation_result", None)
+            st.session_state.pop("competition_semantic_review", None)
             st.session_state["competition_documents_fingerprint"] = document_fingerprint
         if document_file.size > 20 * 1024 * 1024:
             st.error("Document file exceeds the 20 MB safety limit.")
@@ -433,6 +439,8 @@ def render_competition_desk():
                         st.session_state.pop("competition_feed_items", None)
                         st.session_state.pop("competition_citation_result", None)
                         st.session_state.pop("competition_citation_claim_text", None)
+                        st.session_state.pop("competition_semantic_review", None)
+                        st.session_state.pop("competition_manipulation_metrics", None)
                         st.session_state["competition_feed_items"] = feed_frame.to_dict("records")
                         st.session_state["competition_feed_fingerprint"] = feed_fingerprint
             except Exception:
