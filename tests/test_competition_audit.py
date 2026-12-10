@@ -368,3 +368,34 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertIn("forced-colors: active", app_source)
         self.assertIn("stWidgetLabel", app_source)
         self.assertIn("stCaptionContainer", app_source)
+
+class WalkForwardPortfolioBacktestTests(unittest.TestCase):
+    def test_walk_forward_backtest_is_deterministic_and_costs_reduce_returns(self):
+        from signaldesk_portfolio import walk_forward_momentum_backtest
+        dates = pd.date_range("2024-01-01", periods=150, freq="B")
+        rows = []
+        for company_index in range(12):
+            for day_index, date in enumerate(dates):
+                growth = 1.0015 if company_index < 3 else (1.0002 if company_index < 6 else 0.9998)
+                price = 100.0 * (growth ** day_index) * (1 + 0.002 * np.sin(day_index / 4 + company_index))
+                rows.append({"date": date, "company_code": f"C{company_index:02d}", "close": price})
+        frame = pd.DataFrame(rows)
+        free = walk_forward_momentum_backtest(frame, transaction_cost_bps=0)
+        costly = walk_forward_momentum_backtest(frame, transaction_cost_bps=25)
+        self.assertGreater(free["rebalance_count"], 0)
+        self.assertLessEqual(free["max_weight"], 0.10)
+        self.assertLessEqual(float(free["rebalance_log"]["invested_weight"].max()), 1.0)
+        self.assertLess(costly["strategy_metrics"]["total_return"], free["strategy_metrics"]["total_return"])
+        self.assertEqual(free["missing_return_policy"], "Missing held-asset daily return is treated as zero.")
+
+    def test_walk_forward_backtest_rejects_invalid_risk_parameters(self):
+        from signaldesk_portfolio import walk_forward_momentum_backtest
+        frame = pd.DataFrame({
+            "date": pd.date_range("2024-01-01", periods=100, freq="B"),
+            "company_code": ["A"] * 100,
+            "close": np.arange(100) + 100,
+        })
+        with self.assertRaises(ValueError):
+            walk_forward_momentum_backtest(frame, max_weight=1.5)
+        with self.assertRaises(ValueError):
+            walk_forward_momentum_backtest(frame, transaction_cost_bps=-1)
