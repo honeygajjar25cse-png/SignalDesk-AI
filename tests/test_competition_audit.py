@@ -1,7 +1,6 @@
 """Regression tests for competition data, evidence and portfolio guardrails."""
 import unittest
 
-import numpy as np
 import pandas as pd
 
 from signaldesk_competition import (
