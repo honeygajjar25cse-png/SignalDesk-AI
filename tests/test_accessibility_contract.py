@@ -1,5 +1,6 @@
 """Static accessibility guardrails for Streamlit widget labels."""
 import ast
+import re
 from pathlib import Path
 import unittest
 
@@ -126,6 +127,13 @@ class AccessibilityContractTests(unittest.TestCase):
         config_text = config.read_text(encoding="utf-8")
         self.assertIn('textColor = "#243247"', config_text)
         self.assertIn('backgroundColor = "#f4f7fb"', config_text)
+        chart_colors = []
+        for line in config_text.splitlines():
+            if line.startswith("chartCategoricalColors") or line.startswith("chartSequentialColors"):
+                chart_colors.extend(re.findall(r"#[0-9a-fA-F]{6}", line))
+        self.assertGreaterEqual(len(chart_colors), 8)
+        for chart_color in chart_colors:
+            self._assert_contrast(chart_color, "#ffffff", minimum=3.0)
 
     def test_keyboard_and_choice_controls_have_large_targets(self):
         self.assertIn(".stTabs [data-baseweb=\"tab\"]", self.source)
