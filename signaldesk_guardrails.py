@@ -195,6 +195,7 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
     ]
     title_counts = Counter(titles)
     source_counts = Counter(sources)
+    near_matches = _near_duplicate_matches(titles)
     parsed_times = []
     for item in records:
         raw = str(item.get("timestamp", "") or "").strip()
@@ -259,7 +260,8 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
         item.update({
             "prompt_injection": injection,
             "near_duplicate": bool(exact_duplicate or near_match is not None),
-            "near_duplicate_of": (titles[near_match[0]] if near_match is not None else ""),\n            "headline_similarity": (float(near_match[1]) if near_match is not None else (1.0 if exact_duplicate else 0.0)),
+            "near_duplicate_of": (titles[near_match[0]] if near_match is not None else ""),
+            "headline_similarity": (float(near_match[1]) if near_match is not None else (1.0 if exact_duplicate else 0.0)),
             "source_share": source_share,
             "publication_burst": burst_flags[index],
             "flags": flags,
