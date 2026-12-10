@@ -19,6 +19,10 @@ from signaldesk_guardrails import (
     detect_prompt_injection, verify_citations, screen_feed_items,
     audit_agent_citations,
 )
+from signaldesk_evaluation import (
+    build_judge_walkthrough, compare_portfolio_series,
+    score_manipulation_fixture, triage_claim_support,
+)
 from signaldesk_portfolio import (
     assess_trade, portfolio_performance, stress_test,
     walk_forward_momentum_backtest,
