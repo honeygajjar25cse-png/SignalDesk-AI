@@ -35,6 +35,11 @@ class CompetitionAppSmokeTests(unittest.TestCase):
             self.assertEqual(app.session_state["competition_profile"]["company_count"], 50)
             self.assertEqual(len(app.session_state["competition_documents"]), 3)
             self.assertEqual(len(app.session_state["competition_feed_items"]), 3)
+            self.assertIn("competition_forecast", app.session_state)
+            self.assertIn("competition_walk_forward", app.session_state)
+            self.assertEqual(app.session_state["competition_citation_result"][0]["citation_status"], "QUOTE_MATCHED")
+            self.assertEqual(app.session_state["competition_manipulation_metrics"]["cases"], 3)
+            self.assertTrue(app.session_state["competition_demo_mode"])
         finally:
             if previous is None:
                 os.environ.pop("SIGNALDESK_COMPETITION_MODE", None)
