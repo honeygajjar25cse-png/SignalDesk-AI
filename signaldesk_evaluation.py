@@ -94,6 +94,8 @@ def compare_portfolio_series(strategy_returns: pd.Series, benchmark_returns: pd.
     """Align dated return series and report comparative risk/return diagnostics."""
     if not isinstance(strategy_returns, pd.Series) or not isinstance(benchmark_returns, pd.Series):
         raise TypeError("Strategy and benchmark returns must be pandas Series indexed by date.")
+    if isinstance(periods_per_year, bool) or not isinstance(periods_per_year, (int, np.integer)) or periods_per_year <= 0:
+        raise ValueError("periods_per_year must be a positive integer.")
     strategy = pd.to_numeric(strategy_returns, errors="coerce").rename("strategy")
     benchmark = pd.to_numeric(benchmark_returns, errors="coerce").rename("benchmark")
     aligned = pd.concat([strategy, benchmark], axis=1).replace([np.inf, -np.inf], np.nan).dropna()
@@ -114,8 +116,6 @@ def compare_portfolio_series(strategy_returns: pd.Series, benchmark_returns: pd.
             "max_drawdown": float((wealth / peaks - 1).min()),
             "worst_period_return": float(series.min()),
         }
-    if isinstance(periods_per_year, bool) or int(periods_per_year) != periods_per_year or periods_per_year <= 0:
-        raise ValueError("periods_per_year must be a positive integer.")
     strategy = metrics(aligned["strategy"])
     benchmark = metrics(aligned["benchmark"])
     return {
