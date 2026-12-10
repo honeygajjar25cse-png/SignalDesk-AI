@@ -238,8 +238,12 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             )
         )
         flags = []
-        if title and title_counts[title] > 1:
+        exact_duplicate = bool(title and title_counts[title] > 1)
+        near_match = near_matches.get(index)
+        if exact_duplicate:
             flags.append("Duplicate headline")
+        elif near_match is not None:
+            flags.append("Near-duplicate headline; review possible syndication")
         if source_share >= 0.5 and len(records) >= 4:
             flags.append("High source concentration")
         if burst_flags[index]:
@@ -250,7 +254,8 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             flags.append("Instruction-like content quarantined")
         item.update({
             "prompt_injection": injection,
-            "near_duplicate": bool(exact_duplicate or near_match is not None),\n            "near_duplicate_of": (titles[near_match[0]] if near_match is not None else ""),\n            "headline_similarity": (float(near_match[1]) if near_match is not None else (1.0 if exact_duplicate else 0.0)),
+            "near_duplicate": bool(exact_duplicate or near_match is not None),
+            "near_duplicate_of": (titles[near_match[0]] if near_match is not None else ""),\n            "headline_similarity": (float(near_match[1]) if near_match is not None else (1.0 if exact_duplicate else 0.0)),
             "source_share": source_share,
             "publication_burst": burst_flags[index],
             "flags": flags,
