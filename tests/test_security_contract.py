@@ -46,6 +46,13 @@ class SecurityContractTests(unittest.TestCase):
         self.assertNotIn('st.markdown(f"[Open submitted source]', self.source)
         self.assertNotIn('st.markdown(f"[Open original source]', self.source)
 
+    def test_user_submitted_evidence_fields_have_size_limits(self):
+        self.assertIn("len(claim.strip()) > 500", self.source)
+        self.assertIn("len(source_title.strip()) > 200", self.source)
+        self.assertIn("len(passage.strip()) > 5000", self.source)
+        self.assertIn("len(trace_excerpt.strip()) > 5000", self.source)
+        self.assertIn("len(st.session_state.watchlist) >= 20", self.source)
+
     def test_ai_citations_are_limited_to_the_sent_evidence_subset(self):
         ai_source = (ROOT / "ai_agents.py").read_text(encoding="utf-8")
         self.assertIn('for item in evidence_records[:8]', ai_source)
