@@ -285,6 +285,7 @@ def render_competition_desk():
             "Type": item.get("event_type", "News / social"),
             "Duplicate": item.get("near_duplicate", False),
             "Prompt injection": item.get("prompt_injection", {}).get("flagged", False),
+            "Quarantined": item.get("quarantined", False),
             "Review required": item.get("review_required", False),
         } for item in feed_results]), use_container_width=True, hide_index=True)
         injection_count = sum(item.get("prompt_injection", {}).get("flagged", False) for item in feed_results)
@@ -324,16 +325,30 @@ def render_competition_desk():
                 "link": item.get("link", ""),
                 "flags": item.get("flags", []),
                 "content": item.get("content", ""),
-            } for item in feed_results if not item.get("prompt_injection", {}).get("flagged", False)]
+            } for item in feed_results if not item.get("quarantined", False)]
             probability = None
             if result is not None:
                 match = result["predictions"][result["predictions"]["company_code"] == chosen_company]
                 if not match.empty:
                     probability = float(match.iloc[0]["probability_to_beat_market_proxy"])
+            source_counts = pd.Series([
+                str(item.get("source", "unknown")) for item in feed_results
+            ]).value_counts() if feed_results else pd.Series(dtype=int)
+            screening_summary = {
+                "articles_scanned": len(feed_results),
+                "flagged": sum(bool(item.get("review_required")) for item in feed_results),
+                "unique_domains": int(len(source_counts)),
+                "source_diversity": float(len(source_counts) / len(feed_results)) if feed_results else 0.0,
+                "top_domain": str(source_counts.index[0]) if len(source_counts) else "Unknown",
+                "top_domain_share": float(source_counts.iloc[0] / len(feed_results)) if feed_results else 0.0,
+                "max_24h_publication_cluster": sum(bool(item.get("publication_burst")) for item in feed_results),
+                "publication_burst_detected": any(bool(item.get("publication_burst")) for item in feed_results),
+            }
             debate_context = {
                 "symbol": chosen_company,
                 "metrics": {},
                 "headlines": safe_headlines[:8],
+                "screening_summary": screening_summary,
                 "evidence": safe_documents[:8],
                 "forecast": {
                     "direction": "outperform" if probability is not None and probability >= 0.5 else "underperform or unavailable",
