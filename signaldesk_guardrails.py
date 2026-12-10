@@ -92,14 +92,25 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
             parsed_times.append(None)
 
     burst_flags = [False] * len(records)
-    valid_times = [(i, t) for i, t in enumerate(parsed_times) if t is not None]
-    for index, timestamp in valid_times:
-        cluster = sum(
-            1 for _, other in valid_times
-            if abs((other - timestamp).total_seconds()) <= 24 * 60 * 60
-        )
-        if cluster >= 4:
-            burst_flags[index] = True
+    valid_times = sorted(
+        [(i, t) for i, t in enumerate(parsed_times) if t is not None],
+        key=lambda pair: pair[1],
+    )
+    # Sliding-window detection is O(n log n), avoiding quadratic work on large feeds.
+    coverage_delta = [0] * (len(valid_times) + 1)
+    left = 0
+    for right, (_, timestamp) in enumerate(valid_times):
+        while (
+            timestamp - valid_times[left][1] > pd.Timedelta(hours=24)
+        ):
+            left += 1
+        if right - left + 1 >= 4:
+            coverage_delta[left] += 1
+            coverage_delta[right + 1] -= 1
+    coverage = 0
+    for position, (original_index, _) in enumerate(valid_times):
+        coverage += coverage_delta[position]
+        burst_flags[original_index] = coverage > 0
 
     output = []
     for index, item in enumerate(records):
