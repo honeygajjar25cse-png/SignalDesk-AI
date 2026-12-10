@@ -8,7 +8,7 @@ The repository contains synthetic fixtures and a documented CSV upload contract.
 
 ## Automated accessibility gate
 
-CI runs axe-core 4.10.3 against the judge-facing app at 1440px and 375px viewport widths, using WCAG 2.1 A/AA rules. Critical and serious violations fail the build. The test is in `tests/test_accessibility_audit.py`. This is automated coverage only: complete keyboard-only navigation, screen-reader announcements, 200% zoom/reflow, focus order, target size and human contrast review on the deployed app remain required. A passing axe run is not a WCAG certification.
+CI runs axe-core 4.10.3 against the judge-facing app at 1440px and 375px viewport widths, using WCAG 2.1 A/AA rules. The portfolio backtest comparison chart now has a descriptive title, description, axis labels, legend and data tooltips so its purpose is available beyond visual colour/shape alone. Critical and serious violations fail the build. The test is in `tests/test_accessibility_audit.py`. This is automated coverage only: complete keyboard-only navigation, screen-reader announcements, 200% zoom/reflow, focus order, target size and human contrast review on the deployed app remain required. A passing axe run is not a WCAG certification.
 
 ## Deployment health monitoring
 
