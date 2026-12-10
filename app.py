@@ -10,6 +10,7 @@ from signaldesk_engine import (
     initialize_database, save_forecast, load_forecasts,
     save_evidence, load_evidence, delete_evidence, clear_evidence,
     screen_news_articles, calculate_return_metrics,
+    load_portfolio, save_portfolio, is_valid_source_url,
 )
 
 initialize_database()
@@ -40,6 +41,13 @@ if "active_page" not in st.session_state:
 
 if "page_navigation" not in st.session_state:
     st.session_state.page_navigation = st.session_state.active_page
+
+# Restore the paper portfolio from SQLite once per browser session.
+if "paper_cash" not in st.session_state:
+    _portfolio_state = load_portfolio()
+    st.session_state.paper_cash = _portfolio_state["cash"]
+    st.session_state.paper_positions = _portfolio_state["positions"]
+    st.session_state.paper_transactions = _portfolio_state["transactions"]
 
 # -----------------------------------------
 # CUSTOM DESIGN
@@ -1876,7 +1884,7 @@ elif st.session_state.active_page == "Evidence Centre":
         elif not source_title.strip():
             st.error("Please enter the source title.")
 
-        elif not source_url.startswith(("https://", "http://")):
+        elif not is_valid_source_url(source_url):
             st.error("Please enter a valid source URL.")
 
         elif not passage.strip():
@@ -2190,6 +2198,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                         "Price": round(buy_price, 2),
                         "Value": round(trade_cost, 2)
                     })
+                    save_portfolio(st.session_state.paper_cash, positions, st.session_state.paper_transactions)
 
                     st.success(
                         f"Paper buy completed: {buy_quantity} "
@@ -2257,6 +2266,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                     if positions[sell_symbol]["quantity"] == 0:
                         del positions[sell_symbol]
 
+                    save_portfolio(st.session_state.paper_cash, positions, st.session_state.paper_transactions)
                     st.success("Paper sell completed!")
 
                     st.rerun()
@@ -2344,6 +2354,7 @@ elif st.session_state.active_page == "Paper Portfolio":
                 st.session_state.paper_cash = INITIAL_CAPITAL
                 st.session_state.paper_positions = {}
                 st.session_state.paper_transactions = []
+                save_portfolio(st.session_state.paper_cash, st.session_state.paper_positions, st.session_state.paper_transactions)
 
                 st.success("Paper portfolio reset successfully.")
 
@@ -2387,7 +2398,7 @@ elif st.session_state.active_page == "Risk Manager":
     # Risk limits
     st.subheader("⚙️ Risk Limits")
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2 = st.columns(2)
 
     with col1:
         max_stock_exposure = st.number_input(
@@ -2398,14 +2409,6 @@ elif st.session_state.active_page == "Risk Manager":
         )
 
     with col2:
-        max_sector_exposure = st.number_input(
-            "Maximum sector exposure (%)",
-            min_value=10,
-            max_value=100,
-            value=40
-        )
-
-    with col3:
         stress_loss = st.selectbox(
             "Stress test scenario",
             [-5, -10, -15, -20, -30],
@@ -2738,8 +2741,7 @@ elif st.session_state.active_page == "Risk Manager":
 
     st.caption(
         "SignalDesk AI Risk Manager | Educational simulation only. "
-        "Sector limits are displayed as settings but are not enforced "
-        "until sector classification is implemented."
+        "Sector concentration is not calculated because reliable sector classification is not connected."
     )
 
 elif st.session_state.active_page == "Forecast History":
