@@ -930,12 +930,15 @@ if st.session_state.active_page == "Competition Desk":
         st.session_state.pop("competition_prices", None)
         st.session_state.pop("competition_profile", None)
         st.session_state.pop("competition_forecast", None)
+        st.session_state.pop("competition_forecast_error", None)
+        st.session_state.pop("competition_price_fingerprint", None)
     if price_file is not None:
         fingerprint = hashlib.sha256(price_file.getvalue()).hexdigest()
         if st.session_state.get("competition_price_fingerprint") != fingerprint:
             st.session_state.pop("competition_prices", None)
             st.session_state.pop("competition_profile", None)
             st.session_state.pop("competition_forecast", None)
+            st.session_state.pop("competition_forecast_error", None)
             st.session_state.pop("competition_debate", None)
             st.session_state["competition_paper_positions"] = {}
             st.session_state["competition_paper_cash"] = 1000000.0
@@ -1024,7 +1027,15 @@ if st.session_state.active_page == "Competition Desk":
     st.subheader("Evidence and citation integrity")
     st.caption("Upload the organiser's source-document export with document_id, title, content and optional company_code/source fields.")
     document_file = st.file_uploader("Source documents CSV (optional)", type=["csv"], key="competition_documents")
+    if document_file is None:
+        st.session_state.pop("competition_documents", None)
+        st.session_state.pop("competition_citation_result", None)
+        st.session_state.pop("competition_documents_fingerprint", None)
     if document_file is not None:
+        document_fingerprint = hashlib.sha256(document_file.getvalue()).hexdigest()
+        if st.session_state.get("competition_documents_fingerprint") != document_fingerprint:
+            st.session_state.pop("competition_citation_result", None)
+            st.session_state["competition_documents_fingerprint"] = document_fingerprint
         if document_file.size > 20 * 1024 * 1024:
             st.error("Document file exceeds the 20 MB safety limit.")
         else:
@@ -1179,6 +1190,7 @@ if st.session_state.active_page == "Competition Desk":
     st.caption("The risk gate is a simulation only. Limits are conservative defaults, not organiser-prescribed thresholds.")
     if "competition_paper_cash" not in st.session_state:
         st.session_state["competition_paper_cash"] = 1000000.0
+    if "competition_paper_positions" not in st.session_state:
         st.session_state["competition_paper_positions"] = {}
     paper_cash = float(st.session_state["competition_paper_cash"])
     paper_positions = st.session_state["competition_paper_positions"]
