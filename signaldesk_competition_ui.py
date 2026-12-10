@@ -10,6 +10,7 @@ import streamlit as st
 
 from signaldesk_ai import (
     AIProviderError, is_ai_configured, run_multi_agent_debate,
+    review_claim_entailment,
 )
 from signaldesk_competition import (
     CompetitionDataError, infer_price_columns, prepare_anonymised_prices,
@@ -347,6 +348,7 @@ def render_competition_desk():
             )
             st.session_state["competition_citation_result"] = citation_results
             st.session_state["competition_citation_claim_text"] = claim_text.strip()
+            st.session_state.pop("competition_semantic_review", None)
         if st.session_state.get("competition_citation_result"):
             citation_result = st.session_state["competition_citation_result"][0]
             st.metric("Citation status", citation_result["citation_status"])
@@ -369,6 +371,21 @@ def render_competition_desk():
             if triage["numeric_expressions"]:
                 st.write("Numeric expressions detected:", ", ".join(triage["numeric_expressions"]))
             st.caption(triage["reason"] + " Semantic entailment remains a human-review task.")
+            if is_ai_configured():
+                if st.button("Run AI-assisted semantic support review", key="run_ai_semantic_review"):
+                    with st.spinner("Comparing the claim with the supplied source passage..."):
+                        try:
+                            st.session_state["competition_semantic_review"] = review_claim_entailment(
+                                st.session_state.get("competition_citation_claim_text", ""),
+                                documents,
+                            )
+                        except AIProviderError as error:
+                            st.error(str(error))
+                if st.session_state.get("competition_semantic_review"):
+                    st.markdown("**AI-assisted semantic review (not a definitive fact-check)**")
+                    st.write(st.session_state["competition_semantic_review"])
+            else:
+                st.caption("Optional AI-assisted semantic review is available when an OpenAI API key is configured. Exact quote matching remains separate from semantic support.")
     else:
         st.info("Citation checking is unavailable until the official source-document export is uploaded. Do not invent citations.")
 
@@ -405,6 +422,7 @@ def render_competition_desk():
         if live_title.strip():
             st.session_state.pop("competition_citation_result", None)
             st.session_state.pop("competition_citation_claim_text", None)
+            st.session_state.pop("competition_semantic_review", None)
             st.session_state["competition_feed_items"].append({
                 "title": live_title.strip(), "source": live_source.strip(),
                 "content": live_content.strip(), "event_type": live_event_type,
