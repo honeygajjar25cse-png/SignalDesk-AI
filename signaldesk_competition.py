@@ -147,7 +147,7 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
     return panel
 
 
-def _fit_logistic(x: np.ndarray, y: np.ndarray, steps: int = 300):
+def _fit_logistic(x: np.ndarray, y: np.ndarray, steps: int = 180):
     means = np.mean(x, axis=0)
     scales = np.std(x, axis=0)
     scales = np.where(scales < 1e-8, 1.0, scales)
@@ -175,7 +175,7 @@ def evaluate_and_forecast(
     prices: pd.DataFrame,
     horizon_sessions: int = 20,
     minimum_training_rows: int = 100,
-    maximum_training_rows: int = 10000,
+    maximum_training_rows: int = 5000,
 ) -> dict:
     """Evaluate chronologically and forecast the latest cross-section.
 
@@ -202,8 +202,12 @@ def evaluate_and_forecast(
         raise CompetitionDataError("Not enough feature-complete dates for chronological evaluation.")
 
     test_dates = dates[max(1, int(len(dates) * 0.75)):]
+    # Weekly origins reduce repeated retraining on highly overlapping 20-session labels.
+    evaluation_dates = test_dates[::5]
+    if test_dates and (not evaluation_dates or evaluation_dates[-1] != test_dates[-1]):
+        evaluation_dates.append(test_dates[-1])
     probabilities, outcomes, baselines = [], [], []
-    for test_date in test_dates:
+    for test_date in evaluation_dates:
         train = labelled[labelled["outcome_date"] < test_date]
         test = labelled[labelled["date"] == test_date]
         if len(train) < minimum_training_rows or test.empty:
