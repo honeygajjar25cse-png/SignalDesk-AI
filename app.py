@@ -931,7 +931,6 @@ def run_walk_forward_forecast(close, horizon_days):
 # Defense in depth: force competition sessions onto the only permitted page.
 if COMPETITION_MODE:
     st.session_state.active_page = "Competition Desk"
-    st.session_state.page_navigation = "Competition Desk"
 
 # -----------------------------------------
 # PAGE ROUTING
