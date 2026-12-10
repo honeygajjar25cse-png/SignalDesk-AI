@@ -19,6 +19,8 @@ ALIASES = {
     "date": {"date", "datetime", "timestamp", "tradedate", "tradingdate"},
     "company": {"company", "companycode", "companyid", "entity", "entitycode", "code"},
     "close": {"close", "adjclose", "adjustedclose", "closingprice", "price"},
+    "volume": {"volume", "vol", "tradedvolume", "totalvolume"},
+    "sector": {"sector", "industry", "industrygroup", "sectorname"},
 }
 
 
@@ -45,6 +47,8 @@ def prepare_anonymised_prices(
     date_column: str,
     company_column: str,
     close_column: str,
+    volume_column: str | None = None,
+    sector_column: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """Validate and normalize the organiser's anonymised price panel."""
     if not isinstance(frame, pd.DataFrame) or frame.empty:
@@ -53,17 +57,38 @@ def prepare_anonymised_prices(
         if column not in frame.columns:
             raise CompetitionDataError(f"Required column not found: {column}")
 
-    data = frame[[date_column, company_column, close_column]].copy()
+    selected_columns = [date_column, company_column, close_column]
+    if volume_column and volume_column not in selected_columns:
+        selected_columns.append(volume_column)
+    if sector_column and sector_column not in selected_columns:
+        selected_columns.append(sector_column)
+    data = frame[selected_columns].copy()
     original_rows = len(data)
-    data.columns = ["date", "company_code", "close"]
+    rename = {
+        date_column: "date",
+        company_column: "company_code",
+        close_column: "close",
+    }
+    if volume_column:
+        rename[volume_column] = "volume"
+    if sector_column:
+        rename[sector_column] = "sector"
+    data = data.rename(columns=rename)
     data["date"] = pd.to_datetime(data["date"], errors="coerce", utc=True)
     data["company_code"] = data["company_code"].astype("string").str.strip()
     data["close"] = pd.to_numeric(data["close"], errors="coerce")
+    if "volume" in data.columns:
+        data["volume"] = pd.to_numeric(data["volume"], errors="coerce")
+        data.loc[(data["volume"] < 0) | ~np.isfinite(data["volume"]), "volume"] = np.nan
+    if "sector" in data.columns:
+        data["sector"] = data["sector"].astype("string").str.strip().fillna("Unclassified")
+        data.loc[data["sector"] == "", "sector"] = "Unclassified"
 
     invalid_date = int(data["date"].isna().sum())
     unsafe_company = data["company_code"].str.lstrip().str.startswith(("=", "+", "-", "@"), na=False)
     invalid_company = int((data["company_code"].isna() | (data["company_code"] == "") | unsafe_company | (data["company_code"].str.len() > 32)).sum())
     invalid_price = int((data["close"].isna() | ~np.isfinite(data["close"]) | (data["close"] <= 0)).sum())
+    invalid_volume = int(data["volume"].isna().sum()) if "volume" in data.columns else 0
 
     valid = data[
         data["date"].notna()
@@ -101,6 +126,10 @@ def prepare_anonymised_prices(
         "invalid_dates": invalid_date,
         "invalid_company_codes": invalid_company,
         "invalid_or_nonpositive_prices": invalid_price,
+        "missing_or_invalid_volume_rows": invalid_volume,
+        "volume_used": "volume" in valid.columns,
+        "sector_used": "sector" in valid.columns,
+        "sector_count": int(valid["sector"].nunique()) if "sector" in valid.columns else None,
         "duplicates_removed": int(duplicates_removed),
         "company_count": company_count,
         "date_count": dates,
@@ -128,6 +157,12 @@ def _features(prices: pd.DataFrame) -> pd.DataFrame:
             "company_forward_return": (close.shift(-20) / close - 1).values,
             "outcome_date": group["date"].shift(-20).values,
         })
+        if "volume" in group.columns:
+            volume = pd.to_numeric(group["volume"], errors="coerce")
+            volume_mean = volume.rolling(20).mean()
+            volume_std = volume.rolling(20).std().replace(0, np.nan)
+            block["volume_zscore_20"] = ((volume - volume_mean) / volume_std).values
+            block["volume_ratio_20"] = (volume / volume_mean - 1).values
         parts.append(block)
     panel = pd.concat(parts, ignore_index=True)
 
@@ -191,6 +226,8 @@ def evaluate_and_forecast(
 
     panel = _features(prices)
     features = ["momentum_5", "momentum_20", "momentum_60", "volatility_20", "sma_gap"]
+    if "volume" in prices.columns:
+        features.extend(["volume_zscore_20", "volume_ratio_20"])
     labelled = panel.dropna(
         subset=features + ["excess_return", "company_forward_return",
                            "market_forward_return", "outcome_date"]
