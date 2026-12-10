@@ -194,7 +194,16 @@ def render_competition_desk():
     documents = st.session_state.get("competition_documents", [])
     if documents:
         with st.form("competition_claim_form"):
-            claim_text = st.text_area("Research claim to audit", help="Write one factual claim. The checker verifies source identity and exact passage presence, not whether the passage logically proves the claim.")
+            feed_titles = ["Manual claim"] + [
+                str(item.get("title", "")) for item in st.session_state.get("competition_feed_items", [])
+                if str(item.get("title", "")).strip()
+            ]
+            selected_feed_claim = st.selectbox("Feed claim to verify first", feed_titles)
+            claim_text = st.text_area(
+                "Research claim to audit",
+                value="" if selected_feed_claim == "Manual claim" else selected_feed_claim,
+                help="For a false fraud claim or rumour, select it above and check it against a supplied primary-source passage before treating it as factual."
+            )
             doc_ids = [str(doc.get("document_id", "")) for doc in documents]
             chosen_doc = st.selectbox("Source document", doc_ids)
             excerpt = st.text_area("Exact source passage")
