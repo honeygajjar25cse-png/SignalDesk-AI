@@ -47,7 +47,7 @@ The interface includes visible keyboard focus states, visible labels for interac
 
 ## Performance
 
-Market-history requests are cached for five minutes to reduce repeated downloads when users revisit the same symbol and period. The interface uses a system font stack rather than blocking on a third-party font download.
+Market-history and Google News RSS requests are cached for five minutes to reduce repeated downloads. RSS requests have an eight-second network timeout and return a bounded, normalized set of headlines. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete.
 
 ## A 90-second judge walkthrough
 
