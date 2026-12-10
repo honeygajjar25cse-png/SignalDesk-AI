@@ -7,6 +7,7 @@ from intelligence_engine import (
     find_duplicate_claim,
     build_evidence_brief,
     analyze_headline_clusters,
+    score_forecast_outcome,
 )
 
 
