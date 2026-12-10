@@ -1,22 +1,33 @@
-name: SignalDesk quality checks
+name: SignalDesk quality and security checks
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "competition-*"]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  tests:
+  tests-and-security:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - name: Run engine tests
+          cache: "pip"
+      - name: Install dependencies and audit tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff bandit
+      - name: Run unit and regression tests
         run: python -m unittest discover -s tests -v
-      - name: Compile Python files
+      - name: Compile all Python files
         run: python -m compileall -q .
+      - name: Lint competition-critical modules
+        run: ruff check signaldesk_competition.py signaldesk_guardrails.py signaldesk_portfolio.py tests/test_competition_audit.py --select E,F --ignore E501
+      - name: Static security scan of competition-critical modules
+        run: bandit -q -r signaldesk_competition.py signaldesk_guardrails.py signaldesk_portfolio.py -ll
