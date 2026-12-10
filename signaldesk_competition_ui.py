@@ -152,7 +152,7 @@ def render_competition_desk():
             else:
                 st.warning("The model did not beat the base-rate benchmark. Do not present it as a validated edge.")
             st.write(f'**Forecast date:** {result["forecast_date"]} · **Horizon:** 20 trading sessions')
-            st.write("**Target:** probability of outperforming the equal-weighted anonymised-company market proxy.")
+            st.write(f"**Target:** probability of outperforming {result['benchmark']}.")
             st.caption(result["interpretation"])
             st.info(
                 "How to read this: lower Brier is better. Brier skill above zero means "
@@ -188,7 +188,7 @@ def render_competition_desk():
                 file_name="signaldesk_forecast_commitment.json",
                 mime="application/json",
             )
-            st.caption("Important: the current implementation uses an equal-weighted anonymised-market proxy, not an organiser-provided index. Confirm the benchmark definition before final scoring.")
+            st.caption("The benchmark series selected above is used for the forecast target. Confirm it matches the organiser's exact index definition before final scoring.")
 
     st.divider()
     st.subheader("Evidence and citation integrity")
