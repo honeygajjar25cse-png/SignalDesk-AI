@@ -179,6 +179,10 @@ def _near_duplicate_matches(titles: list[str]) -> dict[int, tuple[int, float]]:
                     best = (candidate, similarity)
             if best is not None:
                 matches[index] = best
+                # Mark both headlines so screening is order-independent.
+                previous = matches.get(best[0])
+                if previous is None or best[1] > previous[1]:
+                    matches[best[0]] = (index, best[1])
         for token in tokens:
             token_index.setdefault(token, []).append(index)
     return matches
