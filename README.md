@@ -49,6 +49,21 @@ The interface includes visible keyboard focus states, visible labels for interac
 
 Market-history and Google News RSS requests are cached for five minutes to reduce repeated downloads. RSS requests have an eight-second network timeout and return a bounded, normalized set of headlines. The interface uses a system font stack rather than blocking on a third-party font download. The Bull, Bear and Skeptic Gemini requests run concurrently with a fixed three-worker limit; the Judge runs after those perspectives complete.
 
+## PromptWaves requirement traceability
+
+The dashboard includes a **PromptWaves requirement coverage** expander that maps the eight judging requirements to the relevant workspace and states the current limitations. Treat the status as a transparent implementation map, not a claim of full compliance:
+
+- Research: price history, technical indicators, headlines and user-submitted evidence.
+- Debates: Bull, Bear, Skeptic and Judge perspectives; one configured model is used for the optional LLM role calls.
+- Forecasts: directional probabilities, chronological walk-forward evaluation and matured-outcome scoring; calibration remains unproven.
+- Citations: source titles, URLs, passages and record IDs are retained; source authenticity is not independently established.
+- Manipulation resistance: language, duplicate, headline-pattern and prompt-injection screening; flags are not verdicts.
+- Risk: virtual-only paper trading, concentration checks and illustrative stress scenarios; sector classification is manual.
+- Explainability: plain-language context, chart descriptions, forecast metrics and visible limitations; no voice or regional-language mode yet.
+- Guardrails: educational-use disclosures and no real-money order execution.
+
+Use the expander during a demo to show both implemented behavior and remaining gaps. Do not describe partial capabilities as completed verification.
+
 ## A 90-second judge walkthrough
 
 1. Open **AI Research** and enter a ticker such as `RELIANCE.NS`.
