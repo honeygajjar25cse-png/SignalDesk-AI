@@ -18,6 +18,7 @@ class PerformanceContractTests(unittest.TestCase):
             "@st.cache_data(ttl=300, show_spinner=False)\ndef get_market_quote_batch",
             self.app,
         )
+        self.assertIn("unique_symbols = tuple(dict.fromkeys(str(symbol) for symbol in symbols if str(symbol)))[:25]", self.app)
         self.assertIn("worker_count = min(4, len(unique_symbols))", self.app)
         self.assertIn("ThreadPoolExecutor(max_workers=worker_count)", self.app)
 
