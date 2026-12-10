@@ -15,7 +15,8 @@ from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
 from risk_engine import evaluate_buy_order, evaluate_sell_order
 from input_validation import normalize_ticker_symbol
-from forecast_metrics import calibration_summary, matured_training_indices
+from forecast_metrics import calibration_summary
+from forecast_model import run_walk_forward_forecast as _run_walk_forward_forecast
 
 from intelligence_engine import (
     screen_claim,
@@ -1226,141 +1227,10 @@ section[data-testid="stSidebar"] a {
 # FORECAST MODEL: LEAKAGE-AWARE WALK-FORWARD TEST
 # -----------------------------------------
 
-def make_forecast_features(close):
-    """Create features using prices available on each prediction date only."""
-    close = close.astype(float).dropna()
-    returns = close.pct_change()
-    features = pd.DataFrame(index=close.index)
-    features["momentum_5"] = close.pct_change(5)
-    features["momentum_20"] = close.pct_change(20)
-    features["momentum_60"] = close.pct_change(60)
-    features["volatility_20"] = returns.rolling(20).std()
-    sma20 = close.rolling(20).mean()
-    sma50 = close.rolling(50).mean()
-    features["sma_gap"] = (sma20 / sma50) - 1
-    return features.replace([np.inf, -np.inf], np.nan)
-
-
-def fit_direction_model(x_train, y_train, steps=350):
-    """Small regularized logistic model implemented with NumPy."""
-    means = x_train.mean(axis=0)
-    scales = x_train.std(axis=0)
-    scales = np.where(scales < 1e-8, 1.0, scales)
-    x_scaled = (x_train - means) / scales
-    x_design = np.column_stack([np.ones(len(x_scaled)), x_scaled])
-    weights = np.zeros(x_design.shape[1], dtype=float)
-    for _ in range(steps):
-        logits = np.clip(x_design @ weights, -25, 25)
-        probabilities = 1.0 / (1.0 + np.exp(-logits))
-        gradient = (x_design.T @ (probabilities - y_train)) / len(y_train)
-        gradient[1:] += 0.02 * weights[1:]
-        weights -= 0.08 * gradient
-    return means, scales, weights
-
-
-def predict_direction_probability(model, x_row):
-    means, scales, weights = model
-    scaled = (x_row - means) / scales
-    design = np.concatenate([[1.0], scaled])
-    logit = float(np.clip(design @ weights, -25, 25))
-    return float(1.0 / (1.0 + np.exp(-logit)))
-
-
 @st.cache_data(ttl=3600, show_spinner=False)
 def run_walk_forward_forecast(close, horizon_days):
-    """
-    Cache deterministic walk-forward calculations for the same price history
-    and horizon so ordinary Streamlit reruns do not repeat model fitting.
-    Each test prediction only trains on labels whose full outcome was
-    already observable before that prediction date.
-    """
-    close = close.astype(float).dropna()
-    features = make_forecast_features(close)
-    forward_returns = close.shift(-horizon_days) / close - 1.0
-    labels = (forward_returns > 0).astype(float)
-
-    data = features.copy()
-    data["label"] = labels
-    data = data.dropna(subset=list(features.columns))
-    feature_names = list(features.columns)
-
-    if len(data) < 180:
-        raise ValueError("At least 180 usable historical observations are required.")
-
-    x_all = data[feature_names].to_numpy(dtype=float)
-    y_all = data["label"].to_numpy(dtype=float)
-    original_positions = close.index.get_indexer(data.index)
-
-    test_start = max(130, len(close) - 140)
-    # Build a positional lookup once instead of scanning the full index for
-    # every walk-forward prediction (avoids repeated O(n) searches).
-    position_to_row = {
-        int(position): row_index
-        for row_index, position in enumerate(original_positions)
-    }
-    test_probabilities = []
-    test_baseline_probabilities = []
-    test_outcomes = []
-
-    for position in range(test_start, len(close) - horizon_days):
-        # Only train on examples whose forward outcome ended before this date.
-        train_indices = matured_training_indices(
-            original_positions, position, horizon_days, max_samples=400
-        )
-        if len(train_indices) < 80:
-            continue
-
-        model = fit_direction_model(
-            x_all[train_indices],
-            y_all[train_indices]
-        )
-        row = position_to_row.get(position)
-        if row is None:
-            continue
-        probability = predict_direction_probability(model, x_all[row])
-        actual_return = float(forward_returns.loc[data.index[row]])
-        if not np.isfinite(actual_return):
-            continue
-        test_probabilities.append(probability)
-        # A fair benchmark uses only the training sample available at that date.
-        test_baseline_probabilities.append(float(np.mean(y_all[train_indices])))
-        test_outcomes.append(1.0 if actual_return > 0 else 0.0)
-
-    if len(test_probabilities) < 20:
-        raise ValueError("Not enough out-of-sample predictions for a meaningful score.")
-
-    probabilities = np.asarray(test_probabilities, dtype=float)
-    outcomes = np.asarray(test_outcomes, dtype=float)
-    baseline_probabilities = np.asarray(test_baseline_probabilities, dtype=float)
-    brier_score = float(np.mean((probabilities - outcomes) ** 2))
-    accuracy = float(np.mean((probabilities >= 0.5) == (outcomes == 1)))
-    base_rate = float(np.mean(outcomes))
-    baseline_brier = float(np.mean((baseline_probabilities - outcomes) ** 2))
-
-    # Train the current model only on fully matured historical labels.
-    matured_indices = matured_training_indices(
-        original_positions, len(close), horizon_days, max_samples=400
-    )
-    if len(matured_indices) < 80:
-        raise ValueError("Not enough matured historical examples for today's forecast.")
-
-    final_model = fit_direction_model(
-        x_all[matured_indices],
-        y_all[matured_indices]
-    )
-    latest_features = features.iloc[-1].to_numpy(dtype=float)
-    latest_probability = predict_direction_probability(final_model, latest_features)
-
-    return {
-        "probability_up": latest_probability,
-        "brier_score": brier_score,
-        "baseline_brier": baseline_brier,
-        "accuracy": accuracy,
-        "test_count": len(outcomes),
-        "base_rate": base_rate,
-        "probabilities": probabilities,
-        "outcomes": outcomes
-    }
+    """Cache the pure forecast calculation for identical history and horizon."""
+    return _run_walk_forward_forecast(close, horizon_days)
 
 
 # -----------------------------------------
