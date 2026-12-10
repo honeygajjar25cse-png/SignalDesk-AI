@@ -72,9 +72,18 @@ def render_competition_desk():
                     date_col = st.selectbox("Date column", columns, index=columns.index(suggested["date"]) if suggested["date"] in columns else 0)
                     company_col = st.selectbox("Anonymised company-code column", columns, index=columns.index(suggested["company"]) if suggested["company"] in columns else min(1, len(columns)-1))
                     close_col = st.selectbox("Closing-price column", columns, index=columns.index(suggested["close"]) if suggested["close"] in columns else min(2, len(columns)-1))
+                    optional_columns = ["(Not included)"] + columns
+                    volume_default = optional_columns.index(suggested["volume"]) if suggested["volume"] in optional_columns else 0
+                    sector_default = optional_columns.index(suggested["sector"]) if suggested["sector"] in optional_columns else 0
+                    volume_choice = st.selectbox("Volume column (optional)", optional_columns, index=volume_default)
+                    sector_choice = st.selectbox("Sector column (optional)", optional_columns, index=sector_default)
                     load_prices = st.form_submit_button("Validate organiser dataset", use_container_width=True)
                 if load_prices:
-                    clean_prices, profile = prepare_anonymised_prices(price_frame, date_col, company_col, close_col)
+                    clean_prices, profile = prepare_anonymised_prices(
+                        price_frame, date_col, company_col, close_col,
+                        None if volume_choice == "(Not included)" else volume_choice,
+                        None if sector_choice == "(Not included)" else sector_choice,
+                    )
                     st.session_state["competition_prices"] = clean_prices
                     st.session_state["competition_profile"] = profile
                     st.session_state.pop("competition_forecast", None)
@@ -95,6 +104,10 @@ def render_competition_desk():
         st.caption(
             f'Dataset window: {profile["first_date"]} to {profile["last_date"]}. '
             f'Benchmark: {profile["benchmark_method"]}.'
+        )
+        st.caption(
+            f'Volume features: {"enabled" if profile["volume_used"] else "not available"} · '
+            f'Sector metadata: {"enabled" if profile["sector_used"] else "not available"}'
         )
         st.dataframe(prices.head(12), use_container_width=True, hide_index=True)
 
