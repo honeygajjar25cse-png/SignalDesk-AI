@@ -39,6 +39,8 @@ class CompetitionAppSmokeTests(unittest.TestCase):
             self.assertIn("competition_walk_forward", app.session_state)
             self.assertEqual(app.session_state["competition_citation_result"][0]["citation_status"], "QUOTE_MATCHED")
             self.assertEqual(app.session_state["competition_manipulation_metrics"]["cases"], 3)
+            self.assertEqual(app.session_state["competition_debate_mode"], "Deterministic offline fallback")
+            self.assertTrue(all(app.session_state["competition_debate"].get(role) for role in ("bull", "bear", "neutral", "judge")))
             self.assertTrue(app.session_state["competition_demo_mode"])
         finally:
             if previous is None:
