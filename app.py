@@ -364,9 +364,9 @@ st.markdown("""
     color: #ffffff !important;
     font-weight: 700;
 }
-.skip-link:focus {
+ .skip-link:focus {
     left: 12px;
-    outline: 3px solid #155eef !important;
+    outline: 3px solid var(--a11y-focus) !important;
     outline-offset: 3px !important;
 }
 
