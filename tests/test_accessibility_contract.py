@@ -95,6 +95,8 @@ class AccessibilityContractTests(unittest.TestCase):
 
     def test_dark_skip_link_and_keyboard_focus_indicator_are_visible(self):
         self._assert_contrast("#ffffff", "#17263d")
+        self.assertIn(".skip-link:focus", self.source)
+        self.assertIn("outline: 3px solid var(--a11y-focus)", self.source)
         for background in ("#ffffff", "#f4f7fb", "#f7faff", "#080d19", "#0c1323"):
             self._assert_contrast("#3b82f6", background, minimum=3.0)
 
