@@ -28,7 +28,7 @@ def detect_prompt_injection(text: str) -> dict:
     normalized = unicodedata.normalize("NFKC", raw_content[:100_000])
     normalized = "".join(
         char for char in normalized
-        if unicodedata.category(char) not in {"Cf", "Cc"} or char in "\\n\\t"
+        if unicodedata.category(char) not in {"Cf", "Cc"}
     )
     normalized = " ".join(normalized.split())
     matches = [pattern.pattern for pattern in COMPILED_INJECTION if pattern.search(normalized)]
