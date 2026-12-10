@@ -42,6 +42,31 @@
 - [ ] Confirm reset requires explicit checkbox confirmation.
 - [ ] Confirm no real broker or order execution exists.
 
+
+## Security and input validation
+- [ ] Submit a malformed ticker such as `<script>`, `AAPL;DROP` or an overlong value; confirm it is rejected before a provider request.
+- [ ] Submit a valid NSE ticker and index symbol; confirm normal research still works.
+- [ ] Submit URL schemes such as `javascript:`, embedded credentials, localhost, private IPs and malformed ports; confirm no clickable source link is rendered.
+- [ ] Submit an instruction-like source passage; confirm it is flagged as untrusted data and is not followed.
+- [ ] With more than eight evidence records, confirm the AI cannot cite an ID outside the exact evidence subset sent to it.
+- [ ] Try an oversell, fractional quantity or invalid sell price in a unit test; confirm the paper portfolio state is not changed.
+
+## Forecast quality
+- [ ] Review Brier score against the training-period base-rate baseline for each horizon.
+- [ ] Review reliability bins and expected calibration error (ECE); check the forecast sample count in each bin.
+- [ ] Confirm small calibration samples are described as noisy and not proof of future calibration.
+- [ ] Check matured forecast outcomes after the full horizon; do not present a single result as proof of skill.
+
+## Accessibility manual audit
+- [ ] Keyboard-only: reach the skip link, sidebar navigation, all tabs, forms, buttons, expanders and links in a logical order.
+- [ ] Confirm the skip link moves focus into the main workspace rather than trapping focus at the top.
+- [ ] Test browser zoom at 200% and a narrow/mobile viewport without horizontal scrolling or clipped controls.
+- [ ] Inspect the dark canvas, sidebar, dark cards, white cards, alerts, charts, tables, focused controls, selected tabs and disabled controls in the rendered browser.
+- [ ] Check visible focus indicators on both dark and light surfaces.
+- [ ] Test reduced-motion settings.
+- [ ] Screen reader: use VoiceOver or NVDA to inspect landmarks, headings, labels, alert announcements, table headers and chart descriptions.
+- [ ] Record actual browser/screen-reader results; automated CSS and AST tests do not establish full WCAG 2.2 AA conformance.
+
 ## Final presentation
 - [ ] Check Dashboard and key pages at desktop and narrow/mobile widths.
 - [ ] Check empty states and third-party data-unavailable states.
