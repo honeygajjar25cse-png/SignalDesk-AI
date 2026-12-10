@@ -277,7 +277,7 @@ def render_competition_desk():
     st.divider()
     st.subheader("Evidence and citation integrity")
     st.caption("Upload the organiser's source-document export with document_id, title, content and optional company_code/source fields.")
-    document_file = st.file_uploader("Source documents CSV (optional)", type=["csv"], key="competition_documents")
+    document_file = st.file_uploader("Source documents CSV (optional)", type=["csv"], key="competition_documents_upload")
     if document_file is None and not st.session_state.get("competition_demo_mode"):
         st.session_state.pop("competition_documents", None)
         st.session_state.pop("competition_citation_result", None)
