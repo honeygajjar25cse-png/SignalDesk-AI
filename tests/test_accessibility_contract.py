@@ -95,8 +95,25 @@ class AccessibilityContractTests(unittest.TestCase):
 
     def test_dark_skip_link_and_keyboard_focus_indicator_are_visible(self):
         self._assert_contrast("#ffffff", "#17263d")
-        for background in ("#ffffff", "#f4f7fb", "#f7faff"):
-            self._assert_contrast("#155eef", background, minimum=3.0)
+        for background in ("#ffffff", "#f4f7fb", "#f7faff", "#080d19", "#0c1323"):
+            self._assert_contrast("#3b82f6", background, minimum=3.0)
+
+    def test_dark_surface_text_and_status_colors_meet_aa(self):
+        dark_surfaces = ("#080d19", "#0c1323", "#101a2b", "#121d31", "#172641")
+        dark_foregrounds = (
+            "#edf2ff", "#b4c2dc", "#9ec5ff", "#75d6a4", "#ff9ba7", "#ffd07a",
+        )
+        for background in dark_surfaces:
+            for foreground in dark_foregrounds:
+                self._assert_contrast(foreground, background)
+
+    def test_dark_and_light_surfaces_are_scoped_separately(self):
+        self.assertIn("--a11y-dark-primary: #edf2ff", self.source)
+        self.assertIn("--a11y-dark-secondary: #b4c2dc", self.source)
+        self.assertIn("section[data-testid=\\\"stSidebar\\\"] *", self.source)
+        self.assertIn(".stApp .workflow-card p", self.source)
+        self.assertIn(".stApp .panel", self.source)
+        self.assertIn(".stApp div[data-testid=\\\"stAlert\\\"]", self.source)
 
     def test_every_page_accent_keeps_button_text_legible(self):
         accents = (
