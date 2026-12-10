@@ -3610,6 +3610,22 @@ for col, item in zip(pillar_cols, pillars):
         </div>
         """, unsafe_allow_html=True)
 
+# PROMPTWAVES: make requirement coverage and honest limitations visible to judges.
+with st.expander("PromptWaves requirement coverage — implementation and boundaries", expanded=False):
+    st.markdown("""
+    | Requirement | What judges can inspect in SignalDesk | Current boundary |
+    |---|---|---|
+    | **Research** | AI Research combines available price history, technical indicators, headlines and submitted evidence. | This is not a complete fundamental-research terminal; provider data can be delayed or unavailable. |
+    | **Debates** | Bull, Bear, Skeptic and Judge perspectives are available through the debate workflow. | Role prompts use one configured model; perspectives are not independent models or independent evidence verification. |
+    | **Forecasts** | Forecast Centre reports direction, probability and chronological walk-forward metrics; Forecast History scores matured outcomes. | The model is experimental. Its probabilities are not proven calibrated and do not promise returns. |
+    | **Citations** | Evidence records preserve source title, URL, passage and record ID for review. | Users submit sources; destinations and passages are not independently authenticated, and not every generated statement has a verified citation. |
+    | **Manipulation resistance** | Screening flags pressure language, duplicate claims, repeated headlines and instruction-like source text. | These are review signals, not proof of falsehood, coordination or publisher reliability. |
+    | **Risk management** | Paper Portfolio enforces virtual-cash, single-stock and manually selected sector limits; Risk Manager shows stress scenarios. | No real orders. Sector labels are manual; stress scenarios are simplified and do not guarantee loss limits. |
+    | **Explainability** | The workspace provides plain-language context, chart descriptions, forecast metrics and visible limitations. | The current interface is English-only and does not provide voice or regional-language explanations. |
+    | **Guardrails** | Educational-use disclosures, experimental-forecast warnings and paper-only trading are built into the workflow. | SignalDesk is a prototype, not a regulated investment service or personalized financial adviser. |
+    """)
+    st.caption("A requirement is not treated as fully solved just because a related screen exists. Use the boundaries above when evaluating the prototype.")
+
 st.markdown('<h2 class="section-heading">Find a company to investigate</h2>', unsafe_allow_html=True)
 with st.form("stock_search_form"):
     search_col, button_col = st.columns([4, 1])
