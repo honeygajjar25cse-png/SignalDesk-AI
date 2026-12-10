@@ -136,8 +136,14 @@ def generate_research_pdf(
             source_line = f'<link href="{safe_link}" color="#1769aa">Open original source</link>'
         else:
             source_line = "Original link unavailable"
+        flags = article.get("flags", [])
+        flag_text = (
+            "<br/><b>Screening notes:</b> " + escape("; ".join(flags))
+            if flags else "<br/>No heuristic screening flags triggered"
+        )
         story.append(Paragraph(
-            f"<b>{index}. {title}</b><br/>{publisher} | {published}<br/>{source_line}",
+            f"<b>{index}. {title}</b><br/>{publisher} | {published}<br/>"
+            f"{source_line}{flag_text}",
             styles["SmallSignal"],
         ))
         story.append(Spacer(1, 5))
