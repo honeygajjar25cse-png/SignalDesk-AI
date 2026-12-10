@@ -10,6 +10,12 @@ SignalDesk includes a dedicated Competition Desk and a separate full Research De
 
 See [`docs/VALIDATION_GATES.md`](docs/VALIDATION_GATES.md) for the official benchmark evidence requirements, independent human semantic-review protocol, expanded adversarial/benign controls, live deployment verification checklist and accessibility review checklist. These gates distinguish repository tests from external validation that requires organiser data or a real browser session.
 
+## Accessibility, deployment and reproducible benchmark gates
+
+- CI installs pinned axe-core 4.10.3 and scans the judge-facing app at desktop and mobile widths against WCAG 2.1 A/AA rules. Critical and serious violations fail the workflow. This automated scan does not certify WCAG conformance; keyboard-only, screen-reader, zoom and human contrast review are still required.
+- Add the deployed HTTPS URL as the repository Actions variable `SIGNALDESK_DEPLOYMENT_URL` (Settings → Secrets and variables → Actions → Variables). The deployment smoke workflow checks Streamlit `/_stcore/health` and the homepage on a six-hour schedule; it can also be run manually with a URL.
+- Run `python tools/run_official_benchmark.py --prices organiser_prices.csv --date DATE --company COMPANY_CODE --close CLOSE --benchmark OFFICIAL_INDEX_CLOSE --output official_benchmark_report.json` to create a SHA-256-stamped evaluation report. Supply exact column names and the organiser's benchmark. The tool refuses to score using the internal market proxy. It is not an organiser-certified score and must respect the sealed cutoff.
+
 ## Competition mode
 
 Full Workspace mode is enabled by default. To present only the judge-facing Competition Desk, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. This is a navigation/presentation setting; it does not delete or uninstall any workspace modules.
