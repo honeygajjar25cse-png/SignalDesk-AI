@@ -2297,6 +2297,7 @@ elif st.session_state.active_page == "Forecast Centre":
                     "direction": direction,
                     "brier_score": results["brier_score"],
                     "baseline_brier": results["baseline_brier"],
+                    "calibration_error": calibration["expected_calibration_error"],
                     "accuracy": results["accuracy"],
                     "test_count": results["test_count"],
                 })
@@ -2417,7 +2418,7 @@ elif st.session_state.active_page == "Forecast History":
 
         display_columns = [
             "run_time", "symbol", "horizon", "direction", "probability_up",
-            "brier_score", "baseline_brier", "accuracy", "test_count",
+            "brier_score", "baseline_brier", "calibration_error", "accuracy", "test_count",
             "price_date", "outcome_status", "realized_direction",
             "realized_return_pct", "realized_brier", "outcome_date"
         ]
@@ -2430,6 +2431,8 @@ elif st.session_state.active_page == "Forecast History":
                 history_df[column] = (history_df[column] * 100).round(1).astype(str) + "%"
         if "realized_return_pct" in history_df:
             history_df["realized_return_pct"] = history_df["realized_return_pct"].map(lambda value: f"{value:.2f}%" if pd.notna(value) else "—")
+        if "calibration_error" in history_df:
+            history_df["calibration_error"] = history_df["calibration_error"].map(lambda value: f"{value:.3f}" if pd.notna(value) else "—")
         if "realized_brier" in history_df:
             history_df["realized_brier"] = history_df["realized_brier"].map(lambda value: f"{value:.3f}" if pd.notna(value) else "—")
         st.caption("Forecast history table: each row records a saved prediction and its matured outcome, when available.")
@@ -3886,10 +3889,10 @@ with st.expander("PromptWaves requirement coverage — implementation and bounda
     |---|---|---|
     | **Research** | AI Research combines available price history, technical indicators, headlines and submitted evidence. | This is not a complete fundamental-research terminal; provider data can be delayed or unavailable. |
     | **Debates** | Bull, Bear, Skeptic and Judge perspectives are available through the debate workflow. | Role prompts use one configured model; perspectives are not independent models or independent evidence verification. |
-    | **Forecasts** | Forecast Centre reports direction, probability and chronological walk-forward metrics; Forecast History scores matured outcomes. | The model is experimental. Its probabilities are not proven calibrated and do not promise returns. |
-    | **Citations** | Evidence records preserve source title, URL, passage and record ID for review. | Users submit sources; destinations and passages are not independently authenticated, and not every generated statement has a verified citation. |
-    | **Manipulation resistance** | Screening flags pressure language, duplicate claims, repeated headlines and instruction-like source text. | These are review signals, not proof of falsehood, coordination or publisher reliability. |
-    | **Risk management** | Paper Portfolio enforces virtual-cash, single-stock and manually selected sector limits; Risk Manager shows stress scenarios. | No real orders. Sector labels are manual; stress scenarios are simplified and do not guarantee loss limits. |
+    | **Forecasts** | Forecast Centre reports direction, probability, chronological walk-forward metrics and reliability-bin calibration diagnostics; Forecast History scores matured outcomes. | The model is experimental. Its probabilities are not proven calibrated and do not promise returns. |
+    | **Citations** | Evidence records preserve source title, URL, passage and record ID; AI citation IDs are limited to records sent in the bounded context. | Users submit sources; destinations and passages are not independently authenticated, and not every generated statement has a verified citation. |
+    | **Manipulation resistance** | Screening flags pressure language, duplicate claims, repeated headlines, unsafe source URL shapes and instruction-like source text. | These are review signals, not proof of falsehood, coordination or publisher reliability. |
+    | **Risk management** | Paper Portfolio validates buy limits and sell quantities before virtual balance changes; Risk Manager shows stress scenarios. | No real orders. Sector labels are manual; stress scenarios are simplified and do not guarantee loss limits. |
     | **Explainability** | The workspace provides plain-language context, chart descriptions, forecast metrics and visible limitations. | The current interface is English-only and does not provide voice or regional-language explanations. |
     | **Guardrails** | Educational-use disclosures, experimental-forecast warnings and paper-only trading are built into the workflow. | SignalDesk is a prototype, not a regulated investment service or personalized financial adviser. |
     """)
