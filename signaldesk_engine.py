@@ -183,6 +183,13 @@ def save_portfolio(cash: float, positions: dict, transactions: list[dict]) -> No
         ))
 
 
+def is_valid_ticker(value: str) -> bool:
+    """Validate a Yahoo Finance-style symbol before using it in data requests."""
+    import re
+    symbol = str(value).strip().upper()
+    return bool(re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=-]{0,24}", symbol))
+
+
 def is_valid_source_url(value: str) -> bool:
     """Accept only absolute HTTP(S) URLs with a hostname."""
     try:
@@ -261,15 +268,15 @@ def calculate_return_metrics(close: pd.Series) -> dict:
     running_peak = wealth.cummax()
     drawdown = wealth / running_peak - 1
     annual_volatility = float(returns.std(ddof=1) * np.sqrt(252))
-    downside = returns[returns < 0]
+    lower_tail_cutoff = float(np.quantile(returns, 0.05))
+    lower_tail = returns[returns <= lower_tail_cutoff]
     return {
         "observations": int(len(returns)),
         "total_return": float(values.iloc[-1] / values.iloc[0] - 1),
         "annualized_volatility": annual_volatility,
         "max_drawdown": float(drawdown.min()),
         "daily_var_95": float(np.quantile(returns, 0.05)),
-        "daily_expected_shortfall_95": float(downside[downside <= np.quantile(returns, 0.05)].mean())
-            if len(downside) else 0.0,
+        "daily_expected_shortfall_95": float(lower_tail.mean()) if len(lower_tail) else 0.0,
         "best_day": float(returns.max()),
         "worst_day": float(returns.min()),
     }
