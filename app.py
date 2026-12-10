@@ -24,9 +24,9 @@ from signaldesk_guardrails import escape_untrusted_html, safe_http_url
 
 initialize_database()
 
-# Competition mode is fail-closed by default: market facts must come from
-# the organiser-provided anonymised dataset, never external market feeds.
-COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "true").strip().lower() not in {"0", "false", "off"}
+# The full Research Desk is the default experience. Enable strict competition
+# isolation explicitly for a dedicated PromptWaves judging deployment.
+COMPETITION_MODE = os.environ.get("SIGNALDESK_COMPETITION_MODE", "false").strip().lower() not in {"0", "false", "off"}
 
 # ----------------------------------------
 # PAGE CONFIGURATION
@@ -95,8 +95,6 @@ if "page_navigation" not in st.session_state:
 if COMPETITION_MODE:
     st.session_state.active_page = "Competition Desk"
     st.session_state.page_navigation = "Competition Desk"
-
-# Legacy research workspaces remain available only when competition mode is off.
 
 # Restore the paper portfolio from SQLite once per browser session.
 if "paper_cash" not in st.session_state:
@@ -447,12 +445,15 @@ with st.sidebar:
         ["Competition Desk"]
         if COMPETITION_MODE
         else [
-            "Competition Desk", "Dataset Lab", "Agent Debate",
+            "Dashboard", "AI Research", "Agent Debate",
+            "Forecast Centre", "Forecast History", "Dataset Lab",
             "News Verification", "Evidence Centre", "Paper Portfolio",
-            "Risk Manager", "Forecast History", "AI Research",
-            "Forecast Centre", "Dashboard",
+            "Risk Manager", "Competition Desk",
         ]
     )
+    if st.session_state.page_navigation not in pages:
+        st.session_state.page_navigation = pages[0]
+        st.session_state.active_page = pages[0]
 
     selected_page = st.radio(
         "Navigation",

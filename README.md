@@ -2,13 +2,13 @@
 
 **An anonymised, evidence-first research prototype for the PromptWaves market-simulation challenge.**
 
-SignalDesk is designed to research a frozen market without trying to identify anonymised companies or importing outside market facts. Competition mode is enabled by default.
+SignalDesk combines a full research workspace with a dedicated, isolated Competition Desk. The full Research Desk opens by default; strict competition isolation can be enabled explicitly for a dedicated judging deployment.
 
 > **Important:** This is an educational research prototype, not investment advice. Forecast probabilities are uncertain, historical performance is not a guarantee, and all portfolio actions are simulated. No broker or real-money trading connection exists.
 
 ## Competition mode
 
-On startup, the app opens the **Competition Desk** and disables the legacy Yahoo Finance / public RSS workspaces. Competition-mode market facts must come from the organiser-provided anonymised files uploaded by the judge or presenter.
+Select **Competition Desk** from the full sidebar to work with organiser-provided anonymised files. For a dedicated judging deployment, set `SIGNALDESK_COMPETITION_MODE=true`; this fail-closed mode opens only Competition Desk and disables external-market and public-news workspaces.
 
 Run locally:
 
@@ -21,7 +21,7 @@ Run locally:
 
 Windows PowerShell activation: .venv\Scripts\Activate.ps1.
 
-Set SIGNALDESK_COMPETITION_MODE=false only to open the legacy research prototype. **Do not use legacy mode for the PromptWaves competition**, because it can display external market data and public news.
+The complete Research Desk is the default. To run a dedicated competition-only instance, set `SIGNALDESK_COMPETITION_MODE=true` in the deployment environment. The Competition Desk itself continues to use only the uploaded organiser dataset regardless of which navigation experience is enabled.
 
 ## Competition Desk workflow
 
@@ -81,7 +81,7 @@ The model receives only compact context supplied by the app. User-provided docum
 - API keys are read from environment variables or Streamlit secrets; secrets are ignored by Git.
 - Keyboard focus indicators, reduced-motion support, labelled controls and Streamlit-native tables/forms are included.
 - RSS headline, publisher and publication-date fields are HTML-escaped before rendering; article links are restricted to absolute HTTP(S) URLs without embedded credentials. Invalid links are shown as unavailable rather than rendered.
-- With `SIGNALDESK_COMPETITION_MODE=true` (the default), the sidebar exposes only Competition Desk and stale/direct navigation to legacy public-market workspaces is forced back to Competition Desk. Set the flag to `false` only for a separate, non-competition research deployment.
+- With `SIGNALDESK_COMPETITION_MODE=true`, the sidebar exposes only Competition Desk and stale/direct navigation to public-market workspaces is forced back to Competition Desk. The default (`false`) opens the full Research Desk while keeping the Competition Desk available as a separate workspace.
 - This prototype does not implement user authentication or multi-tenant accounts. Do not use it to store personal or confidential information or expose legacy database-backed workspaces to unrelated users.
 - A manual keyboard/screen-reader/contrast audit is still required; automated checks cannot certify full WCAG conformance.
 
