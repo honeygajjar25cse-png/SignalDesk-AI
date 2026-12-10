@@ -26,7 +26,7 @@ jobs:
           pip install -r requirements.txt
           pip install "ruff>=0.8,<1.0" "coverage>=7.6,<8"
       - name: Static quality checks
-        run: ruff check --select E4,E7,E9,F .
+        run: ruff check .
       - name: Compile Python files
         run: python -m compileall -q .
       - name: Run unit tests
