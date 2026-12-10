@@ -25,6 +25,7 @@ def free_port() -> int:
 
 
 class AccessibilityBrowserAudit(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("AXE_CORE_PATH"), "Run in the dedicated axe-core CI step.")
     def test_judge_desk_has_no_critical_or_serious_axe_violations(self):
         axe_path = os.environ.get("AXE_CORE_PATH")
         if not axe_path or not Path(axe_path).is_file():
