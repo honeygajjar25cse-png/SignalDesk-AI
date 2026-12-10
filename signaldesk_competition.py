@@ -61,7 +61,7 @@ def prepare_anonymised_prices(
     data["close"] = pd.to_numeric(data["close"], errors="coerce")
 
     invalid_date = int(data["date"].isna().sum())
-    invalid_company = int(data["company_code"].isna().sum() | (data["company_code"] == "").sum())
+    invalid_company = int((data["company_code"].isna() | (data["company_code"] == "")).sum())
     invalid_price = int((data["close"].isna() | ~np.isfinite(data["close"]) | (data["close"] <= 0)).sum())
 
     valid = data[
