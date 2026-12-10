@@ -311,11 +311,8 @@ def evaluate_and_forecast(
     # overlap between 20-session outcome windows and makes the calibration
     # sample less dependent than weekly overlapping origins.
     evaluation_dates = test_dates[::horizon_sessions]
-    if (
-        test_dates
-        and evaluation_dates
-        and (test_dates[-1] - evaluation_dates[-1]) >= horizon_sessions
-    ):
+    last_selected_index = (len(evaluation_dates) - 1) * horizon_sessions
+    if test_dates and (len(test_dates) - 1 - last_selected_index) >= horizon_sessions:
         evaluation_dates.append(test_dates[-1])
     probabilities, raw_probabilities, outcomes, baselines, outcome_dates = [], [], [], [], []
     for test_date in evaluation_dates:
