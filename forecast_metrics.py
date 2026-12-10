@@ -1,7 +1,6 @@
 """Pure helpers for leakage-safe walk-forward training and calibration diagnostics."""
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np
