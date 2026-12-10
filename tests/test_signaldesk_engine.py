@@ -8,7 +8,7 @@ from signaldesk_engine import (
     initialize_database, save_evidence, load_evidence,
     delete_evidence, clear_evidence, save_forecast, load_forecasts,
     screen_news_articles, calculate_return_metrics,
-    load_portfolio, save_portfolio, is_valid_source_url,
+    load_portfolio, save_portfolio, is_valid_source_url, is_valid_ticker,
 )
 
 class SignalDeskEngineTests(unittest.TestCase):
@@ -76,6 +76,12 @@ class SignalDeskEngineTests(unittest.TestCase):
         }
         save_portfolio(state["cash"], state["positions"], state["transactions"])
         self.assertEqual(load_portfolio(), state)
+
+    def test_ticker_validation(self):
+        for symbol in ("RELIANCE.NS", "TCS.NS", "^NSEI", "BRK-B", "ES=F"):
+            self.assertTrue(is_valid_ticker(symbol))
+        for symbol in ("", "RELIANCE/NS", "<script>", "TOO-LONG-" + "X" * 30):
+            self.assertFalse(is_valid_ticker(symbol))
 
     def test_source_url_validation(self):
         self.assertTrue(is_valid_source_url("https://example.com/report"))
