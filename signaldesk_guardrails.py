@@ -31,43 +31,109 @@ def detect_prompt_injection(text: str) -> dict:
     }
 
 
+def _normalise_passage(value: str) -> str:
+    """Normalize Unicode and whitespace without changing the quoted wording."""
+    import unicodedata
+
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    return " ".join(text.split())
+
+
+def _valid_source_url(value: str) -> bool:
+    """Accept only absolute HTTP(S) source links with a hostname."""
+    from urllib.parse import urlsplit
+
+    try:
+        parsed = urlsplit(str(value or "").strip())
+        return parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 def verify_citations(claims: Iterable[dict], documents: Iterable[dict]) -> list[dict]:
-    """Verify citation identity and exact passage presence, not semantic truth."""
-    doc_map = {
-        str(doc.get("document_id", "")): doc
-        for doc in documents
-        if doc.get("document_id")
-    }
+    """Match cited quotes to unique source records; this does not verify entailment."""
+    doc_map = {}
+    for doc in documents:
+        if not isinstance(doc, dict):
+            continue
+        document_id = str(doc.get("document_id", "")).strip()
+        if document_id:
+            doc_map.setdefault(document_id, []).append(doc)
+
     results = []
     for claim in claims:
+        if not isinstance(claim, dict):
+            continue
         claim_id = str(claim.get("claim_id", ""))
         citations = claim.get("citations", []) or []
-        if not citations:
+        if not isinstance(citations, list) or not citations:
             results.append({
                 "claim_id": claim_id, "citation_status": "UNSOURCED",
                 "verified_citations": 0, "rejected_citations": 0,
+                "citation_checks": [],
+                "note": "No citation was supplied for this claim.",
             })
             continue
-        verified = 0
-        rejected = 0
+
+        checks = []
         for citation in citations:
-            doc = doc_map.get(str(citation.get("document_id", "")))
+            if not isinstance(citation, dict):
+                citation = {}
+            document_id = str(citation.get("document_id", "")).strip()
             passage = str(citation.get("passage", "")).strip()
-            body = str(doc.get("content", "")) if doc else ""
-            if doc and passage and passage in body:
-                verified += 1
+            candidates = doc_map.get(document_id, [])
+            check = {
+                "document_id": document_id,
+                "source_title": "",
+                "source_url": "",
+                "source_url_valid": False,
+                "quote_status": "",
+            }
+            if not document_id:
+                check["quote_status"] = "INVALID_CITATION"
+            elif not candidates:
+                check["quote_status"] = "SOURCE_NOT_FOUND"
+            elif len(candidates) > 1:
+                check["quote_status"] = "AMBIGUOUS_SOURCE_ID"
+            elif not passage:
+                check["quote_status"] = "EMPTY_QUOTE"
             else:
-                rejected += 1
-        status = "PASSAGE_VERIFIED" if verified and not rejected else (
-            "PARTIAL" if verified else "FAILED"
-        )
+                doc = candidates[0]
+                check["source_title"] = str(doc.get("title", "")).strip()
+                check["source_url"] = str(doc.get("source_url", doc.get("url", ""))).strip()
+                check["source_url_valid"] = _valid_source_url(check["source_url"])
+                body = _normalise_passage(str(doc.get("content", "")))
+                quote = _normalise_passage(passage)
+                check["quote_status"] = (
+                    "QUOTE_MATCHED" if quote and quote in body else "QUOTE_NOT_FOUND"
+                )
+            checks.append(check)
+
+        matched = sum(item["quote_status"] == "QUOTE_MATCHED" for item in checks)
+        rejected = len(checks) - matched
+        if matched == len(checks):
+            status = "QUOTE_MATCHED"
+        elif matched:
+            status = "PARTIAL"
+        elif any(item["quote_status"] == "AMBIGUOUS_SOURCE_ID" for item in checks):
+            status = "AMBIGUOUS_SOURCE_ID"
+        elif all(item["quote_status"] == "SOURCE_NOT_FOUND" for item in checks):
+            status = "SOURCE_NOT_FOUND"
+        else:
+            status = "FAILED"
         results.append({
-            "claim_id": claim_id, "citation_status": status,
-            "verified_citations": verified, "rejected_citations": rejected,
-            "note": "Exact passage presence is not proof that the passage entails or proves the claim.",
+            "claim_id": claim_id,
+            "citation_status": status,
+            "verified_citations": matched,
+            "rejected_citations": rejected,
+            "citation_checks": checks,
+            "note": (
+                "A quote match confirms only that the quoted text appears in one uniquely "
+                "identified document. It does not prove that the source is authentic, current, "
+                "or that the passage supports the claim. Review the source and context."
+            ),
         })
     return results
-
 
 def screen_feed_items(items: Iterable[dict]) -> list[dict]:
     """Detect duplicate, source-concentration, burst and injection signals."""
@@ -152,13 +218,13 @@ def screen_feed_items(items: Iterable[dict]) -> list[dict]:
 
 
 CITATION_PATTERN = re.compile(
-    r'\[DOC_ID:([^\]]+)\]\s*["“](.+?)["”]',
+    r'\[DOC_ID:([^\]\r\n]+)\]\s*(?:"([^"]{1,2000})"|“([^”]{1,2000})”)',
     re.DOTALL,
 )
 
 
 def audit_agent_citations(agent_output: str, documents: Iterable[dict]) -> dict:
-    """Check exact quoted passages in an agent response against uploaded documents."""
+    """Audit machine-readable document quotes; never claim semantic verification."""
     matches = CITATION_PATTERN.findall(str(agent_output or ""))
     if not matches:
         return {
@@ -166,25 +232,45 @@ def audit_agent_citations(agent_output: str, documents: Iterable[dict]) -> dict:
             "citation_count": 0,
             "verified_count": 0,
             "rejected_count": 0,
-            "note": "No machine-readable document-ID plus verbatim-quote citation was supplied.",
+            "citation_checks": [],
+            "note": "No machine-readable document-ID plus quoted passage was supplied.",
         }
     claims = [
         {
-            "claim_id": f"agent-claim-{index + 1}",
-            "citations": [{"document_id": document_id.strip(), "passage": passage.strip()}],
+            "claim_id": f"agent-citation-{index + 1}",
+            "citations": [{
+                "document_id": document_id.strip(),
+                "passage": (straight_quote or curly_quote).strip(),
+            }],
         }
-        for index, (document_id, passage) in enumerate(matches)
+        for index, (document_id, straight_quote, curly_quote) in enumerate(matches)
     ]
     checked = verify_citations(claims, documents)
-    verified = sum(item["verified_citations"] for item in checked)
-    rejected = sum(item["rejected_citations"] for item in checked)
-    status = "PASSAGE_VERIFIED" if verified == len(matches) else (
-        "PARTIAL" if verified else "FAILED"
-    )
+    checks = [
+        item
+        for claim in checked
+        for item in claim.get("citation_checks", [])
+    ]
+    verified = sum(item["quote_status"] == "QUOTE_MATCHED" for item in checks)
+    rejected = len(checks) - verified
+    if verified == len(checks):
+        status = "QUOTE_MATCHED"
+    elif verified:
+        status = "PARTIAL"
+    elif any(item["quote_status"] == "AMBIGUOUS_SOURCE_ID" for item in checks):
+        status = "AMBIGUOUS_SOURCE_ID"
+    elif all(item["quote_status"] == "SOURCE_NOT_FOUND" for item in checks):
+        status = "SOURCE_NOT_FOUND"
+    else:
+        status = "FAILED"
     return {
         "status": status,
         "citation_count": len(matches),
         "verified_count": verified,
         "rejected_count": rejected,
-        "note": "This checks exact quote presence only; it does not prove that a quote entails the agent's claim.",
+        "citation_checks": checks,
+        "note": (
+            "Quote matches are text-presence checks only. They do not establish source "
+            "authenticity, freshness, or whether a passage entails the nearby claim."
+        ),
     }
