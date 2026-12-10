@@ -64,7 +64,10 @@ def _call_gemini(api_key: str, model: str, prompt: str, timeout: int = 40) -> di
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8"))
+            response_bytes = response.read(1_000_001)
+            if len(response_bytes) > 1_000_000:
+                raise AgentProviderError("Gemini API response exceeded the 1 MB safety limit.")
+            body = json.loads(response_bytes.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         raise AgentProviderError(f"Gemini API returned HTTP {exc.code}: {detail}") from exc
@@ -109,11 +112,6 @@ def run_multi_agent_debate(
     model: str = DEFAULT_MODEL,
 ) -> dict[str, Any]:
     """Run Bull, Bear and Skeptic calls, then a separate Judge synthesis."""
-    allowed_ids = {
-        str(item.get("record_id"))
-        for item in evidence_records
-        if item.get("record_id")
-    }
     # Bound source text and preserve provenance. All source content is untrusted.
     safe_evidence = []
     for item in evidence_records[:8]:
@@ -124,6 +122,8 @@ def run_multi_agent_debate(
             "passage": str(item.get("passage", ""))[:1200],
             "human_assessment": str(item.get("status", "Not reviewed"))[:80],
         })
+    # The model may cite only records actually included in its bounded context.
+    allowed_ids = {item["record_id"] for item in safe_evidence if item["record_id"]}
 
     context = json.dumps(
         {"symbol": symbol, "market_indicators": market_context, "submitted_evidence": safe_evidence},
