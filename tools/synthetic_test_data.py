@@ -52,6 +52,7 @@ def make_synthetic_documents() -> pd.DataFrame:
         {
             "document_id": "SYN-DOC-001",
             "title": "Synthetic quarterly operating note",
+            "source_url": "https://example.invalid/synthetic-doc-001",
             "content": "SIM-001 reported a fictional revenue increase of 8 percent.",
         },
         {
