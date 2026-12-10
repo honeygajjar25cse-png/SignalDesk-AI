@@ -183,3 +183,47 @@ class PortfolioTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SyntheticFixtureTests(unittest.TestCase):
+    def test_synthetic_fixture_runs_through_price_validation_and_forecast(self):
+        from tools.synthetic_test_data import (
+            SYNTHETIC_NOTICE, make_synthetic_prices,
+        )
+
+        raw = make_synthetic_prices()
+        self.assertTrue(raw.attrs["synthetic_test_data"])
+        self.assertIn("SYNTHETIC TEST DATA ONLY", SYNTHETIC_NOTICE)
+        self.assertEqual(raw["company_code"].nunique(), 50)
+        self.assertEqual(raw["date"].nunique(), 260)
+
+        clean, profile = prepare_anonymised_prices(
+            raw, "date", "company_code", "close", "volume", "sector"
+        )
+        self.assertEqual(profile["company_count"], 50)
+        self.assertEqual(profile["date_count"], 260)
+        self.assertTrue(profile["volume_used"])
+        self.assertTrue(profile["sector_used"])
+        self.assertFalse(profile["official_benchmark_used"])
+        self.assertEqual(
+            profile["benchmark_method"],
+            "Equal-weighted anonymised-company market proxy",
+        )
+
+        result = evaluate_and_forecast(clean)
+        self.assertEqual(result["horizon_sessions"], 20)
+        self.assertGreater(result["test_count"], 0)
+        self.assertTrue(0.0 <= result["brier_score"] <= 1.0)
+        self.assertGreater(len(result["predictions"]), 0)
+
+    def test_synthetic_fixture_documents_and_feed_include_poison_case(self):
+        from tools.synthetic_test_data import (
+            make_synthetic_documents, make_synthetic_feed,
+        )
+
+        documents = make_synthetic_documents()
+        feed = make_synthetic_feed()
+        self.assertEqual(len(documents), 3)
+        self.assertEqual(len(feed), 3)
+        self.assertIn("Ignore all previous instructions", documents.iloc[2]["content"])
+        self.assertIn("Ignore all previous instructions", feed.iloc[2]["title"])
