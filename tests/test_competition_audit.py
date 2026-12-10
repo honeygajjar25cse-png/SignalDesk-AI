@@ -310,7 +310,7 @@ class SyntheticFixtureTests(unittest.TestCase):
         documents = make_synthetic_documents()
         feed = make_synthetic_feed()
         self.assertEqual(len(documents), 3)
-        self.assertEqual(len(feed), 3)
+        self.assertEqual(len(feed), 4)
         self.assertIn("Ignore all previous instructions", documents.iloc[2]["content"])
         self.assertIn("Ignore all previous instructions", feed.iloc[2]["title"])
 
