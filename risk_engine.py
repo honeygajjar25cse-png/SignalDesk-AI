@@ -63,3 +63,27 @@ def evaluate_buy_order(
         "projected_stock_exposure_pct": stock_pct,
         "projected_sector_exposure_pct": sector_pct,
     }
+
+def evaluate_sell_order(
+    quantity_available: float,
+    quantity_to_sell: float,
+    sale_price: float,
+) -> dict[str, Any]:
+    """Validate a paper sell before any portfolio state is changed."""
+    values = (quantity_available, quantity_to_sell, sale_price)
+    try:
+        numeric = tuple(float(value) for value in values)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Sell inputs must be numeric values.") from exc
+    if not all(math.isfinite(value) for value in numeric):
+        raise ValueError("Sell inputs must be finite numbers.")
+    available, quantity, price = numeric
+    if available <= 0 or quantity <= 0 or price <= 0:
+        raise ValueError("Available quantity, sell quantity and price must be greater than zero.")
+    if quantity > available:
+        raise ValueError("Cannot sell more shares than the paper portfolio holds.")
+    return {
+        "approved": True,
+        "quantity": quantity,
+        "sale_value": quantity * price,
+    }
