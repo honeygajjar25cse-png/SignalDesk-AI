@@ -49,8 +49,18 @@ def render_competition_desk():
         demo_bytes = raw_demo.to_csv(index=False).encode("utf-8")
         st.session_state["competition_prices"] = clean_demo
         st.session_state["competition_profile"] = demo_profile
-        st.session_state["competition_price_fingerprint"] = hashlib.sha256(demo_bytes).hexdigest()
+        demo_fingerprint = hashlib.sha256(demo_bytes).hexdigest()
+        st.session_state["competition_price_fingerprint"] = demo_fingerprint
         st.session_state["competition_demo_mode"] = True
+        demo_forecast = evaluate_and_forecast(clean_demo)
+        demo_forecast["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
+        demo_forecast["dataset_sha256"] = demo_fingerprint
+        demo_forecast["model_version"] = "signaldesk-relative-performance-v2-calibrated"
+        st.session_state["competition_forecast"] = demo_forecast
+        st.session_state["competition_walk_forward"] = walk_forward_momentum_backtest(
+            clean_demo, lookback_sessions=20, rebalance_every=20,
+            top_n=10, max_weight=0.10, transaction_cost_bps=10.0,
+        )
         st.session_state["competition_documents"] = make_synthetic_documents().fillna("").to_dict("records")
         st.session_state["competition_documents_fingerprint"] = "synthetic-demo-documents-v1"
         demo_feed = make_synthetic_feed().rename(columns={"published_at": "timestamp"})
