@@ -115,6 +115,9 @@ class AccessibilityContractTests(unittest.TestCase):
         self.assertIn('section[data-testid="stSidebar"] *', self.source)
         self.assertIn(".stApp .workflow-card p", self.source)
         self.assertIn(".stApp .panel", self.source)
+        self.assertIn('[data-testid="stMarkdownContainer"] p', self.source)
+        self.assertIn('[data-testid="stMetricLabel"] p', self.source)
+        self.assertIn('[data-testid="stMetricValue"]', self.source)
         self.assertIn('.stApp div[data-testid="stAlert"]', self.source)
 
     def test_button_gradient_and_sidebar_brand_have_readable_text(self):
