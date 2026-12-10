@@ -8,6 +8,7 @@ from datetime import datetime
 from uuid import uuid4
 from html import escape
 import os
+import urllib.request
 
 from ai_agents import run_multi_agent_debate, AgentProviderError, DEFAULT_MODEL
 from storage import init_storage, load_state, save_state
@@ -465,6 +466,34 @@ def get_chart_data(symbol):
 
     except Exception:
         return pd.DataFrame()
+
+
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_news_entries(query, limit=10):
+    """Fetch and cache a small, normalized Google News RSS result set."""
+    news_url = (
+        "https://news.google.com/rss/search?q="
+        + quote(str(query), safe="")
+        + "&hl=en-IN&gl=IN&ceid=IN:en"
+    )
+    try:
+        # Bound network wait so an unavailable RSS provider cannot stall a page.
+        with urllib.request.urlopen(news_url, timeout=8) as response:
+            parsed = feedparser.parse(response.read())
+        rows = []
+        for entry in parsed.entries[:max(1, min(int(limit), 30))]:
+            source = entry.get("source") or {}
+            rows.append({
+                "title": str(entry.get("title", "Untitled article")),
+                "link": str(entry.get("link", "")),
+                "published": str(entry.get("published", "Date unavailable")),
+                "source": {"title": str(source.get("title", "News source"))},
+            })
+        return rows
+    except Exception:
+        return []
 
 
 def format_price(value):
@@ -1297,18 +1326,8 @@ if st.session_state.active_page == "AI Research":
         st.markdown('<h2 class="section-heading">📰 Company news intelligence</h2>',
                     unsafe_allow_html=True)
 
-        news_url = (
-            "https://news.google.com/rss/search?q="
-            + quote(symbol + " stock company", safe="")
-            + "&hl=en-IN&gl=IN&ceid=IN:en"
-        )
-
         with st.spinner("Searching recent news..."):
-            try:
-                news_feed = feedparser.parse(news_url)
-                news_entries = news_feed.entries[:8]
-            except Exception:
-                news_entries = []
+            news_entries = get_news_entries(symbol + " stock company", limit=8)
 
         if news_entries:
             for article in news_entries:
@@ -2310,19 +2329,8 @@ elif st.session_state.active_page == "News Verification":
         st.markdown("---")
         st.subheader(f"News scan: {symbol}")
 
-        news_url = (
-            "https://news.google.com/rss/search?q="
-            + quote(f"{symbol} stock finance company")
-            + "&hl=en-IN&gl=IN&ceid=IN:en"
-        )
-
         with st.spinner("Collecting and screening headlines..."):
-            try:
-                news_feed = feedparser.parse(news_url)
-                articles = news_feed.entries[:20]
-            except Exception as news_error:
-                articles = []
-                st.error(f"News provider is temporarily unavailable: {news_error}")
+            articles = get_news_entries(f"{symbol} stock finance company", limit=20)
 
         if not articles:
             st.warning(
@@ -2722,7 +2730,6 @@ elif st.session_state.active_page == "Paper Portfolio":
     def get_paper_price(symbol):
 
         try:
-            ticker = yf.Ticker(symbol)
             history = get_history_data(symbol, period="5d")
 
             if history.empty:
