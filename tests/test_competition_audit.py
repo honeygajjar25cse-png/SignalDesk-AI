@@ -48,6 +48,22 @@ class CompetitionTests(unittest.TestCase):
         result = evaluate_and_forecast(clean)
         self.assertGreater(len(result["predictions"]), 0)
 
+    def test_organiser_benchmark_series_replaces_market_proxy(self):
+        frame = self.make_prices()
+        dates = pd.bdate_range("2024-01-01", periods=260)
+        benchmark = pd.Series(
+            1000.0 * np.cumprod(1 + np.random.default_rng(99).normal(0.0003, 0.004, len(dates))),
+            index=dates,
+        )
+        frame["Official Benchmark"] = pd.to_datetime(frame["Date"]).map(benchmark)
+        clean, profile = prepare_anonymised_prices(
+            frame, "Date", "Company Code", "Close",
+            benchmark_column="Official Benchmark",
+        )
+        self.assertTrue(profile["official_benchmark_used"])
+        result = evaluate_and_forecast(clean)
+        self.assertEqual(result["benchmark"], "Organiser-provided benchmark series")
+
     def test_formula_like_company_codes_are_rejected(self):
         frame = self.make_prices()
         frame.loc[0, "Company Code"] = "=HYPERLINK(1)"
