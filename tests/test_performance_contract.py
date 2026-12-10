@@ -35,6 +35,12 @@ class PerformanceContractTests(unittest.TestCase):
             self.app,
         )
 
+    def test_walk_forward_forecast_uses_precomputed_position_lookup(self):
+        self.assertIn("position_to_row = {", self.app)
+        self.assertIn("row = position_to_row.get(position)", self.app)
+        self.assertNotIn("np.where(original_positions == position)", self.app)
+        self.assertIn("latest_features = features.iloc[-1]", self.app)
+
     def test_readme_documents_performance_tradeoffs(self):
         self.assertIn("maximum of four workers", self.readme)
         self.assertIn("cached for one hour", self.readme)
