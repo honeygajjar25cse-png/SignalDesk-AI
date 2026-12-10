@@ -82,6 +82,12 @@ class AccessibilityContractTests(unittest.TestCase):
                 f"{foreground_hex} contrast ratio {ratio:.2f}:1 is below 4.5:1.",
             )
 
+    def test_skip_link_allows_keyboard_users_to_bypass_sidebar(self):
+        self.assertIn('class="skip-link"', self.source)
+        self.assertIn('href="#main-content"', self.source)
+        self.assertIn('id="main-content" tabindex="-1"', self.source)
+        self.assertIn(".skip-link:focus", self.source)
+
     def test_interactive_targets_have_minimum_height(self):
         self.assertIn("min-height: 44px", self.source)
         self.assertIn("max-width: 640px", self.source)
