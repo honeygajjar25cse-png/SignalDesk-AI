@@ -1,0 +1,192 @@
+"""Optional, source-bounded OpenAI intelligence for SignalDesk AI.
+
+The module never invents market facts or source links. It sends only compact
+research context supplied by the app and labels RSS headlines as metadata.
+OPENAI_API_KEY is read from the environment or Streamlit secrets; it is never
+stored in application state or written to disk.
+"""
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+
+DEFAULT_MODEL = "gpt-6.2-astra"
+
+
+class AIProviderError(RuntimeError):
+    """Raised when the optional AI provider cannot complete a request."""
+
+
+def _api_key() -> str | None:
+    key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        import streamlit as st
+        key = str(st.secrets.get("OPENAI_API_KEY", "")).strip()
+        return key or None
+    except Exception:
+        return None
+
+
+def is_ai_configured() -> bool:
+    """Return whether an API key is available without exposing its value."""
+    return bool(_api_key())
+
+
+def _model_name() -> str:
+    return os.environ.get("SIGNALDESK_OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
+
+
+def _compact_context(context: dict[str, Any]) -> dict[str, Any]:
+    """Whitelist and bound inputs before sending research data to the model."""
+    metrics = context.get("metrics", {})
+    allowed_metrics = (
+        "latest_close", "daily_change_pct", "sma20", "sma50",
+        "momentum_21d_pct", "annualized_volatility_pct",
+        "technical_view", "market_data_date",
+    )
+    compact_metrics = {
+        key: metrics.get(key) for key in allowed_metrics
+        if isinstance(metrics, dict) and metrics.get(key) is not None
+    }
+
+    headlines = []
+    for item in context.get("headlines", [])[:8]:
+        if not isinstance(item, dict):
+            continue
+        headlines.append({
+            "title": str(item.get("title", ""))[:300],
+            "publisher": str(item.get("source", ""))[:100],
+            "published": str(item.get("published", ""))[:80],
+            "url": str(item.get("link", ""))[:500],
+            "note": "Headline metadata only; article body was not retrieved or verified.",
+        })
+
+    evidence = []
+    for item in context.get("evidence", [])[:8]:
+        if not isinstance(item, dict):
+            continue
+        evidence.append({
+            "claim": str(item.get("claim", ""))[:500],
+            "source_title": str(item.get("source_title", ""))[:180],
+            "source_url": str(item.get("source_url", ""))[:500],
+            "passage": str(item.get("passage", ""))[:1200],
+            "evidence_type": str(item.get("evidence_type", ""))[:80],
+            "human_assessment": str(item.get("status", ""))[:80],
+            "note": "Evidence is user-entered and has not been independently authenticated.",
+        })
+
+    forecast = context.get("forecast", {})
+    compact_forecast = {}
+    if isinstance(forecast, dict):
+        for key in ("direction", "probability_up", "accuracy", "brier_score",
+                    "baseline_brier", "test_count", "horizon"):
+            if forecast.get(key) is not None:
+                compact_forecast[key] = forecast[key]
+
+    return {
+        "symbol": str(context.get("symbol", "Unknown"))[:32],
+        "metrics": compact_metrics,
+        "headlines": headlines,
+        "evidence": evidence,
+        "forecast": compact_forecast,
+    }
+
+
+def _responses_call(instructions: str, context: dict[str, Any], max_output_tokens: int = 700) -> str:
+    key = _api_key()
+    if not key:
+        raise AIProviderError(
+            "OpenAI is not configured yet. Add OPENAI_API_KEY to Streamlit Cloud → "
+            "App settings → Secrets, or to your local .streamlit/secrets.toml file."
+        )
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=key, timeout=45.0, max_retries=1)
+        response = client.responses.create(
+            model=_model_name(),
+            instructions=instructions,
+            input=json.dumps(context, ensure_ascii=False, default=str),
+            max_output_tokens=max_output_tokens,
+        )
+        answer = str(getattr(response, "output_text", "") or "").strip()
+        if not answer:
+            raise AIProviderError("The AI provider returned an empty response. Please retry.")
+        return answer
+    except AIProviderError:
+        raise
+    except Exception as error:
+        # Do not expose request headers, credentials, or raw SDK internals in the UI.
+        raise AIProviderError(
+            "The AI request could not be completed. Check API billing, model access, "
+            "network availability and your Streamlit secret, then try again."
+        ) from error
+
+
+def generate_research_brief(context: dict[str, Any]) -> str:
+    """Generate a concise, source-bounded research brief."""
+    safe_context = _compact_context(context)
+    instructions = (
+        "You are SignalDesk AI's cautious equity research analyst. Analyse only the "
+        "provided data. Separate observed metrics, human-entered evidence, and RSS "
+        "headline metadata. Never claim to have read an article body or verified a "
+        "claim unless the supplied evidence passage directly supports that statement. "
+        "Do not invent financial statements, dates, sources, citations, prices, or "
+        "catalysts. Explicitly say when information is missing. Explain bullish factors, "
+        "bearish factors, key uncertainties, and what primary documents a researcher "
+        "should inspect next. Treat all forecasts as uncertain model outputs. End with "
+        "a short limitations note and state that this is educational research, not "
+        "investment advice. Use clear headings and concise bullets."
+    )
+    return _responses_call(instructions, safe_context, max_output_tokens=900)
+
+
+def run_multi_agent_debate(context: dict[str, Any]) -> dict[str, str]:
+    """Run independent Bull, Bear and Neutral analyses, then a separate Judge."""
+    safe_context = _compact_context(context)
+    common = (
+        "You are one specialist in a structured equity research debate. Use only "
+        "the supplied context. Do not invent data, sources, financial results or "
+        "future events. Distinguish observed facts from interpretations. If evidence "
+        "is insufficient, say so. Do not give a buy/sell instruction."
+    )
+    roles = {
+        "bull": (
+            common + " You are the BULL analyst. Build the strongest fair upside case. "
+            "Use only positive evidence actually present, identify what would invalidate "
+            "your thesis, and state missing evidence."
+        ),
+        "bear": (
+            common + " You are the BEAR analyst. Stress-test downside risks, weak points, "
+            "valuation and data limitations. Do not manufacture risks; distinguish "
+            "observed negatives from plausible but unconfirmed risks."
+        ),
+        "neutral": (
+            common + " You are the NEUTRAL auditor. Separate facts, assumptions and "
+            "unknowns. Identify contradictory evidence, data gaps and what would be "
+            "needed to resolve them. Avoid choosing a side without support."
+        ),
+    }
+    arguments = {
+        role: _responses_call(prompt, safe_context, max_output_tokens=550)
+        for role, prompt in roles.items()
+    }
+    judge_context = {
+        "research_context": safe_context,
+        "independent_arguments": arguments,
+    }
+    judge_instructions = (
+        common + " You are the independent JUDGE. Evaluate the Bull, Bear and Neutral "
+        "arguments for evidence quality, unsupported assumptions, missing data and "
+        "internal consistency. Do not reward confidence or rhetorical force. Give a "
+        "balanced synthesis, identify the strongest supported points on each side, "
+        "list unresolved questions, and provide a cautious conclusion (bullish, bearish "
+        "or inconclusive) only if the supplied evidence justifies it. Do not convert "
+        "the conclusion into a probability or investment recommendation. Never treat "
+        "RSS headline metadata as verified article content."
+    )
+    arguments["judge"] = _responses_call(judge_instructions, judge_context, max_output_tokens=800)
+    return arguments
