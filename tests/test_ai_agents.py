@@ -65,6 +65,16 @@ class AIAgentTests(unittest.TestCase):
             result = run_multi_agent_debate("test-key", "ABC", {}, [])
         self.assertIsNone(result["judge"]["probability_up"])
 
+    def test_extremely_large_probability_is_discarded(self):
+        fake = {
+            "stance": "UNRESOLVED", "summary": "Need more evidence.",
+            "key_points": [], "uncertainties": [], "cited_record_ids": [],
+            "probability_up": 10 ** 1000,
+        }
+        with patch("ai_agents._call_gemini", return_value=fake):
+            result = run_multi_agent_debate("test-key", "ABC", {}, [])
+        self.assertIsNone(result["judge"]["probability_up"])
+
     def test_role_calls_are_bounded_to_three_parallel_workers(self):
         fake = {
             "stance": "UNRESOLVED", "summary": "Need more evidence.",
