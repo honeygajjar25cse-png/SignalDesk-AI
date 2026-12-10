@@ -63,8 +63,9 @@ def prepare_anonymised_prices(
     for optional_column in (volume_column, sector_column, benchmark_column):
         if optional_column and optional_column not in frame.columns:
             raise CompetitionDataError(f"Optional column not found: {optional_column}")
-    if volume_column in {date_column, company_column, close_column} or sector_column in {date_column, company_column, close_column}:
-        raise CompetitionDataError("Optional volume/sector columns must differ from required columns.")
+    required_columns = {date_column, company_column, close_column}
+    if any(column in required_columns for column in (volume_column, sector_column, benchmark_column) if column):
+        raise CompetitionDataError("Optional volume/sector/benchmark columns must differ from required columns.")
     optional_selected = [column for column in (volume_column, sector_column, benchmark_column) if column]
     if len(optional_selected) != len(set(optional_selected)):
         raise CompetitionDataError("Optional volume, sector and benchmark columns must be different.")
@@ -97,7 +98,6 @@ def prepare_anonymised_prices(
         data["volume"] = pd.to_numeric(data["volume"], errors="coerce")
         data.loc[(data["volume"] < 0) | ~np.isfinite(data["volume"]), "volume"] = np.nan
     invalid_volume = int(data["volume"].isna().sum()) if "volume" in data.columns else 0
-    invalid_benchmark = int(data["benchmark_close"].isna().sum()) if "benchmark_close" in data.columns else 0
     if "volume" in data.columns and data["volume"].notna().mean() < 0.80:
         data = data.drop(columns=["volume"])
     if "benchmark_close" in data.columns:
@@ -107,8 +107,11 @@ def prepare_anonymised_prices(
         if (benchmark_conflicts > 1).any():
             raise CompetitionDataError("The selected benchmark column has conflicting values within the same date.")
         data["benchmark_close"] = data.groupby("date")["benchmark_close"].transform("first")
+        invalid_benchmark = int(data["benchmark_close"].isna().sum())
         if data["benchmark_close"].notna().sum() == 0:
             raise CompetitionDataError("The selected benchmark column contains no valid positive values.")
+    else:
+        invalid_benchmark = 0
     if "sector" in data.columns:
         data["sector"] = data["sector"].astype("string").str.strip().fillna("Unclassified")
         data.loc[data["sector"] == "", "sector"] = "Unclassified"
