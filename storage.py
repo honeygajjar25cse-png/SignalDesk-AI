@@ -14,13 +14,22 @@ from typing import Any
 
 
 def _database_path() -> str:
-    return os.environ.get("SIGNALDESK_DB_PATH", "signaldesk_data.sqlite3")
+    """Resolve configured paths consistently, including a leading home marker."""
+    configured = os.environ.get("SIGNALDESK_DB_PATH", "signaldesk_data.sqlite3").strip()
+    if not configured:
+        raise ValueError("SIGNALDESK_DB_PATH cannot be empty.")
+    if configured == ":memory:":
+        return configured
+    return str(Path(configured).expanduser().resolve())
 
 
 def _connect() -> sqlite3.Connection:
     path = _database_path()
-    if path != ":memory:":
-        Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+    if path == ":memory:":
+        raise ValueError(
+            "A per-connection in-memory database is not supported; use a temporary SQLite file for tests."
+        )
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
     connection.execute("PRAGMA journal_mode=WAL")
     connection.execute("PRAGMA foreign_keys=ON")
