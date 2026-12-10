@@ -131,7 +131,7 @@ def render_competition_desk():
                     forecast_record = evaluate_and_forecast(prices)
                     forecast_record["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
                     forecast_record["dataset_sha256"] = st.session_state.get("competition_price_fingerprint")
-                    forecast_record["model_version"] = "signaldesk-relative-performance-v1"
+                    forecast_record["model_version"] = "signaldesk-relative-performance-v2-calibrated"
                     st.session_state["competition_forecast"] = forecast_record
                 st.session_state["competition_forecast_error"] = None
             except CompetitionDataError as error:
@@ -143,10 +143,20 @@ def render_competition_desk():
         if result:
             st.subheader("Forecast calibration and out-of-sample results")
             a, b, c, d = st.columns(4)
-            a.metric("Brier score", f'{result["brier_score"]:.4f}', help="Lower is better; 0 is perfect.")
-            b.metric("Baseline Brier", f'{result["baseline_brier"]:.4f}')
-            c.metric("Brier skill", "N/A" if result["brier_skill_score"] is None else f'{result["brier_skill_score"]:.2%}')
+            a.metric("Brier score", f'{result["brier_score"]:.4f}', help="Lower is better; 0 is perfect. Uses leakage-safe calibrated probabilities where sufficient history exists.")
+            b.metric("Raw Brier", f'{result.get("raw_brier_score", result["brier_score"]):.4f}')
+            c.metric("Baseline Brier", f'{result["baseline_brier"]:.4f}')
             d.metric("Out-of-sample cases", f'{result["test_count"]:,}')
+            st.caption(
+                f'Probability calibration: {result.get("calibration_method", "Not reported")} · '
+                f'Matured historical calibration cases: {result.get("calibration_sample_count", 0):,}'
+            )
+            if result.get("raw_brier_score") is not None:
+                st.caption(
+                    f'Brier skill vs expanding base-rate baseline: '
+                    f'{ "N/A" if result["brier_skill_score"] is None else f\'{result["brier_skill_score"]:.2%}\' }. '
+                    "Calibration is fitted only from prior out-of-fold forecasts whose full 20-session outcomes had matured."
+                )
             if result["brier_score"] < result["baseline_brier"]:
                 st.success("The model beat the historical base-rate benchmark on this evaluation window.")
             else:
