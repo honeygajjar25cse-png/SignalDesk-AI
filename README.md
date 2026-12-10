@@ -144,7 +144,7 @@ Evidence screening and public-URL validation, Gemini citation provenance, market
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions also runs Ruff checks across the repository, compiles the Python files and measures branch coverage for the isolated core modules. The current verified branch-coverage report is 89% across 109 unit tests; CI enforces a minimum of 85% for those core modules. This coverage figure excludes the Streamlit page-rendering layer and is not a substitute for browser-level integration testing.
+GitHub Actions also runs Ruff checks across the repository, compiles the Python files and measures branch coverage for the isolated core modules. The current verified branch-coverage report is 91% across 114 unit tests; CI enforces a minimum of 85% for those core modules. This coverage figure excludes the Streamlit page-rendering layer and is not a substitute for browser-level integration testing.
 
 ## Deployment
 
