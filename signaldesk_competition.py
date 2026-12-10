@@ -274,6 +274,45 @@ def _apply_platt_calibrator(model, probabilities: np.ndarray) -> np.ndarray:
     logits = np.log(p / (1.0 - p)).reshape(-1, 1)
     return _predict(model, logits)
 
+def _cluster_bootstrap_brier_interval(
+    probabilities: np.ndarray,
+    outcomes: np.ndarray,
+    origin_dates: list[str],
+    *,
+    iterations: int = 500,
+    seed: int = 20261210,
+) -> dict | None:
+    """Descriptive percentile interval resampling whole forecast-origin dates."""
+    p = np.asarray(probabilities, dtype=float)
+    y = np.asarray(outcomes, dtype=float)
+    if len(p) != len(y) or len(p) != len(origin_dates):
+        raise ValueError("Probabilities, outcomes and origin dates must have equal lengths.")
+    groups: dict[str, np.ndarray] = {}
+    for date in sorted(set(origin_dates)):
+        groups[date] = np.flatnonzero(np.asarray(origin_dates, dtype=object) == date)
+    if len(groups) < 10:
+        return None
+    dates = list(groups)
+    rng = np.random.default_rng(seed)
+    scores = np.empty(iterations, dtype=float)
+    for iteration in range(iterations):
+        sampled_dates = rng.choice(dates, size=len(dates), replace=True)
+        sampled_indices = np.concatenate([groups[date] for date in sampled_dates])
+        scores[iteration] = float(np.mean((p[sampled_indices] - y[sampled_indices]) ** 2))
+    lower, upper = np.quantile(scores, [0.025, 0.975])
+    return {
+        "lower": float(lower),
+        "upper": float(upper),
+        "forecast_origin_clusters": int(len(groups)),
+        "bootstrap_iterations": int(iterations),
+        "method": "Percentile bootstrap resampling complete forecast-origin date clusters.",
+        "warning": (
+            "Descriptive interval only. Shared companies and overlapping 20-session "
+            "outcomes can still create serial dependence across forecast origins."
+        ),
+    }
+
+
 def evaluate_and_forecast(
     prices: pd.DataFrame,
     horizon_sessions: int = 20,
@@ -315,7 +354,7 @@ def evaluate_and_forecast(
     evaluation_dates = test_dates[::5]
     if test_dates and evaluation_dates[-1] != test_dates[-1]:
         evaluation_dates.append(test_dates[-1])
-    probabilities, raw_probabilities, outcomes, baselines, outcome_dates = [], [], [], [], []
+    probabilities, raw_probabilities, outcomes, baselines, outcome_dates, origin_dates = [], [], [], [], [], []
     for test_date in evaluation_dates:
         train = labelled[labelled["outcome_date"] < test_date]
         test = labelled[labelled["date"] == test_date]
@@ -350,6 +389,7 @@ def evaluate_and_forecast(
         outcomes.extend(test["label"].to_numpy(dtype=float).tolist())
         baselines.extend([float(y_train.mean())] * len(test))
         outcome_dates.extend(test["outcome_date"].tolist())
+        origin_dates.extend([pd.Timestamp(test_date).date().isoformat()] * len(test))
 
     if len(probabilities) < 30:
         raise CompetitionDataError(
@@ -437,6 +477,7 @@ def evaluate_and_forecast(
         (item["count"] / len(y)) * abs(item["mean_probability"] - item["observed_frequency"])
         for item in calibration
     )) if calibration else None
+    brier_interval = _cluster_bootstrap_brier_interval(p, y, origin_dates)
     benchmark_method = panel.attrs.get(
         "benchmark_method", "Equal-weighted anonymised-company market proxy"
     )
@@ -472,6 +513,7 @@ def evaluate_and_forecast(
         "log_loss": log_loss,
         "roc_auc": auc,
         "expected_calibration_error": expected_calibration_error,
+        "brier_cluster_bootstrap_interval": brier_interval,
         "majority_class_accuracy": float(max(y.mean(), 1.0 - y.mean())),
         "test_count": int(len(y)),
         "base_rate": float(y.mean()),
